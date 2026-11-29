@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ScoreViewModel } from "../../types/viewModels";
 import {
+  appendedToRevision,
   fromSongbookRevision,
   hasNewerVersion,
   numberSongbookItems,
@@ -155,6 +156,41 @@ describe("pinnedToRevision", () => {
     };
     const { content, note } = pinnedToRevision(current, "a", "a-r2", "Música A");
     expect(content).toEqual({ ...current, pins: { a: "a-r2", b: "b-r1" } });
+    expect(note).toBe("atualiza: Música A");
+  });
+});
+
+describe("appendedToRevision", () => {
+  it("adds the score at the end, numbered after the last one", () => {
+    const current = {
+      entries: [
+        { type: "score" as const, scoreId: "a", order: 0, index: 1 },
+        { type: "section" as const, title: "Bis", order: 1 },
+        { type: "score" as const, scoreId: "b", order: 2, index: 2 },
+      ],
+      pins: { a: "a-r1", b: "b-r1" },
+      covers: {},
+    };
+    const { content, note } = appendedToRevision(current, "c", "c-r1", "Música C");
+    expect(content.entries.at(-1)).toEqual({ type: "score", scoreId: "c", order: 3, index: 3 });
+    expect(content.entries.slice(0, 3)).toEqual(current.entries);
+    expect(content.pins).toEqual({ a: "a-r1", b: "b-r1", c: "c-r1" });
+    expect(note).toBe("adiciona: Música C");
+  });
+
+  it("starts an empty songbook at number 1", () => {
+    const { content } = appendedToRevision({ entries: [], pins: {}, covers: {} }, "c", "c-r1", "C");
+    expect(content.entries).toEqual([{ type: "score", scoreId: "c", order: 0, index: 1 }]);
+  });
+
+  it("only re-pins a score already in the songbook", () => {
+    const current = {
+      entries: [{ type: "score" as const, scoreId: "a", order: 0, index: 1 }],
+      pins: { a: "a-r1" },
+      covers: {},
+    };
+    const { content, note } = appendedToRevision(current, "a", "a-r2", "Música A");
+    expect(content).toEqual({ ...current, pins: { a: "a-r2" } });
     expect(note).toBe("atualiza: Música A");
   });
 });

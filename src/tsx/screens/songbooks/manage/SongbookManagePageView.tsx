@@ -19,6 +19,8 @@ import {
 import type { WithId } from "../../../../lib/db";
 import { projectPath, publicSongbookPath, scorePath, songbookEditPath, songbookScorePath } from "../../../../lib/routes";
 import { Link as ButtonLink } from "../../../atoms/Link";
+import { uploadPath } from "../../../../lib/uploadPath";
+import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
 import {
   canDeleteSongbook,
   canEditSongbook,
@@ -149,10 +151,13 @@ export function SongbookManagePageView({
   currentUser,
   role,
   components,
+  browserUpload = FEATURE_FLAG_BROWSER_UPLOAD,
 }: {
   services: SongbookManagePageServices;
   currentUser: import("firebase/auth").User | null;
   role: import("../../../../lib/roles").Role | "loading";
+  /** Editar's "Enviar partitura"; the browser upload flag by default. */
+  browserUpload?: boolean;
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
     SongbookPrintSettingsDialog: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsDialog").SongbookPrintSettingsDialog;
@@ -397,6 +402,7 @@ export function SongbookManagePageView({
             projectId={projectId}
             songbook={songbook}
             initialItems={items}
+            browserUpload={browserUpload}
             onDone={handleEditDone}
           />
           {/* Print settings (037): only in Editar, so only for those who can edit. */}
@@ -667,6 +673,7 @@ function SongbookEditor({
   projectId,
   songbook,
   initialItems,
+  browserUpload,
   onDone,
 }: {
   services: SongbookManagePageServices;
@@ -680,6 +687,7 @@ function SongbookEditor({
   projectId: string;
   songbook: WithId<SongbookDoc>;
   initialItems: SongbookItemViewModel[];
+  browserUpload: boolean;
   onDone: (saved: boolean) => void;
 }) {
   // Montar's Caderninho editor.
@@ -694,6 +702,26 @@ function SongbookEditor({
   const [showSave, setShowSave] = useState(false);
   // Montar's search, over the scores Partituras offers.
   const [query, setQuery] = useState("");
+  // "Enviar partitura" leaves the page: confirm first when there are changes.
+  const [confirmSend, setConfirmSend] = useState(false);
+  const navigate = useNavigate();
+  // A songbook without a score: the send adds the score to its end.
+  const sendPath = uploadPath({ projectId: songbook.projectId, songbookId: songbook.id });
+  const sendAction = browserUpload && (
+    <ButtonLink
+      to={sendPath}
+      size="sm"
+      variant="secondary"
+      onClick={(e) => {
+        if (editor.history.canUndo) {
+          e.preventDefault();
+          setConfirmSend(true);
+        }
+      }}
+    >
+      Enviar partitura
+    </ButtonLink>
+  );
 
   const handleSave = async () => {
     if (!currentUser) {
@@ -763,6 +791,7 @@ function SongbookEditor({
               projectId={projectId}
               selected={items}
               query={query}
+              action={sendAction}
               onAdd={(score) => editor.add(score)}
             />
           </div>
@@ -786,6 +815,28 @@ function SongbookEditor({
           </div>
         </div>
       </SongbookDragProvider>
+      <Modal
+        show={confirmSend}
+        onHide={() => setConfirmSend(false)}
+        aria-labelledby="songbook-send-score-title"
+        centered
+      >
+        <Modal.Header closeButton closeLabel="Fechar">
+          <Modal.Title id="songbook-send-score-title">Enviar partitura</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          As mudanças não salvas neste caderninho serão perdidas. A partitura
+          enviada é adicionada ao final da versão salva.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setConfirmSend(false)}>
+            Continuar editando
+          </Button>
+          <Button onClick={() => void navigate(sendPath)}>
+            Descartar e enviar
+          </Button>
+        </Modal.Footer>
+      </Modal>
       <Modal
         show={showSave}
         onHide={() => { if (!pending) { setShowSave(false); } }}
@@ -841,6 +892,7 @@ function ScorePicker({
   projectId,
   selected,
   query,
+  action,
   onAdd,
 }: {
   services: SongbookManagePageServices;
@@ -855,6 +907,8 @@ function ScorePicker({
   selected: SongbookItemViewModel[];
   /** What the search box above holds. */
   query: string;
+  /** Beside the title, e.g. "Enviar partitura". */
+  action?: React.ReactNode;
   onAdd: (score: ScoreViewModel) => void;
 }) {
   const uid = currentUser?.uid;
@@ -998,7 +1052,10 @@ function ScorePicker({
   return (
     <>
       {/* As Montar's "Resultados". */}
-      <h3 className="results songbook-editor-title">Partituras</h3>
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h3 className="results songbook-editor-title">Partituras</h3>
+        {action}
+      </div>
       <div ref={dropRef} className="score-card-list">
         {shown.slice((page - 1) * PICKER_PAGE_SIZE, page * PICKER_PAGE_SIZE).map((versions) => (
           <ScorePickerVersions

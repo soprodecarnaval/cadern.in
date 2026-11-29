@@ -2,6 +2,7 @@
 import type { User } from "firebase/auth";
 import { describe, expect, it, vi } from "vitest";
 import { commitUpload, prepareUpload, repinSongbook, uploadContextFromSearchParams, uploadPath } from "./uploadFlow";
+import { uploadSongbookEditPath } from "./uploadPath";
 import type { ParsedScore } from "./parseUploadedFiles";
 import type { UploadTargetLookups } from "./uploadTarget";
 
@@ -34,6 +35,15 @@ describe("upload context on the web route", () => {
     expect(context).toEqual({ projectId: "bloco", scoreId: "s", expectedScoreRevisionId: "r2", songbookId: "sb" });
     expect(uploadPath(context)).toBe("/bloco/enviar?partitura=s&versao=r2&caderninho=sb");
     expect(uploadPath({ projectId: "bloco" })).toBe("/bloco/enviar");
+  });
+});
+
+describe("send launched from Editar", () => {
+  it("leads back to Editar only for a songbook without a score", () => {
+    expect(uploadSongbookEditPath({ projectId: "p", songbookId: "p~carnaval" })).toBe("/p/carnaval/gerenciar?detalhes&editar");
+    expect(uploadSongbookEditPath({ projectId: "p", scoreId: "s", songbookId: "p~carnaval" })).toBeNull();
+    expect(uploadSongbookEditPath({ projectId: "p", songbookId: "q~carnaval" })).toBeNull();
+    expect(uploadSongbookEditPath({ projectId: "p" })).toBeNull();
   });
 });
 
@@ -181,12 +191,25 @@ describe("commitUpload", () => {
     expect(s.createSongbookRevision).not.toHaveBeenCalled();
   });
 
+  it("adds a new score to the songbook it was sent from, even if it moved on", async () => {
+    const s = services();
+    s.getSongbookById.mockResolvedValue({ id: "sb", projectId: "p", title: "C", currentRevisionId: "br3", deletedAt: null });
+    const context = { projectId: "p", songbookId: "sb", expectedSongbookRevisionId: "br2" };
+    expect(await repinSongbook(context, { scoreId: "n", revisionId: "n1" }, "Nova", "uid", s)).toBe("added");
+    expect(s.getSongbookRevision).toHaveBeenCalledWith("sb", "br3");
+    expect(s.createSongbookRevision).toHaveBeenCalledWith("sb",
+      expect.objectContaining({ entries: [{ type: "score", scoreId: "n", order: 0, index: 1 }], pins: { s: "r1", n: "n1" } }),
+      { createdBy: "uid", note: "adiciona: Nova" });
+    s.createSongbookRevision.mockRejectedValueOnce(new Error("permission-denied"));
+    expect(await repinSongbook(context, { scoreId: "n", revisionId: "n2" }, "Nova", "uid", s)).toBe("add-failed");
+  });
+
   it("skips the re-pin when the songbook moved on during the upload", async () => {
     const s = services();
     s.getSongbookById.mockResolvedValueOnce({ id: "sb", projectId: "p", title: "C", currentRevisionId: "br2", deletedAt: null });
     s.getSongbookById.mockResolvedValue({ id: "sb", projectId: "p", title: "C", currentRevisionId: "br3", deletedAt: null });
-    expect(await repinSongbook({ projectId: "p", songbookId: "sb", expectedSongbookRevisionId: "br2" }, { scoreId: "s", revisionId: "r3" }, "M", "uid", s)).toBe("updated");
-    expect(await repinSongbook({ projectId: "p", songbookId: "sb", expectedSongbookRevisionId: "br2" }, { scoreId: "s", revisionId: "r3" }, "M", "uid", s)).toBe("skipped-stale");
+    expect(await repinSongbook({ projectId: "p", scoreId: "s", songbookId: "sb", expectedSongbookRevisionId: "br2" }, { scoreId: "s", revisionId: "r3" }, "M", "uid", s)).toBe("updated");
+    expect(await repinSongbook({ projectId: "p", scoreId: "s", songbookId: "sb", expectedSongbookRevisionId: "br2" }, { scoreId: "s", revisionId: "r3" }, "M", "uid", s)).toBe("skipped-stale");
     expect(await repinSongbook({ projectId: "p" }, { scoreId: "s", revisionId: "r3" }, "M", "uid", s)).toBe("none");
   });
 });

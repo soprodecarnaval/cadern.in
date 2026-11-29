@@ -14,6 +14,7 @@ import { Select } from "../../atoms/Select";
 import { PartTabs } from "../../components/scores/PartTabs";
 import { ProjectBreadcrumb } from "../../components/navigation/ProjectBreadcrumb";
 import { projectPath, ROUTE_PATTERNS } from "../../../lib/routes";
+import { uploadSongbookEditPath } from "../../../lib/uploadPath";
 import type { UploadContext } from "../../../../types/exportDeepLink";
 import type { ScoreMetadata } from "../../../../types/docs";
 import {
@@ -693,9 +694,11 @@ function SendStep({ state }: Pick<EnviarPageViewProps, "state">) {
           <dt>Partes</dt>
           <dd>{count} {count === 1 ? "parte" : "partes"}</dd>
           {state.checks?.resolved.songbookTitle && (<><dt>Caderninho</dt><dd>{state.checks.resolved.songbookTitle} {
-            target?.scoreId === state.checks.resolved.scoreId || !state.checks.resolved.scoreId
-              ? "(a versão fixada é atualizada)"
-              : "(a música passa a usar a cópia deste projeto)"
+            !state.checks.resolved.scoreId
+              ? "(a música é adicionada ao final, se ainda não estiver nele)"
+              : target?.scoreId === state.checks.resolved.scoreId
+                ? "(a versão fixada é atualizada)"
+                : "(a música passa a usar a cópia deste projeto)"
           }</dd></>)}
         </dl>
       )}
@@ -706,6 +709,7 @@ function SendStep({ state }: Pick<EnviarPageViewProps, "state">) {
 
 function DoneStep({ state, context, onReset }: Pick<EnviarPageViewProps, "state" | "context" | "onReset">) {
   const result = state.result!;
+  const songbookEdit = uploadSongbookEditPath(context);
   const scorePath = ROUTE_PATTERNS.scoreRevision
     .replace(":scoreId", encodeURIComponent(result.identity.scoreId))
     .replace(":revisionId", encodeURIComponent(result.identity.revisionId));
@@ -720,6 +724,10 @@ function DoneStep({ state, context, onReset }: Pick<EnviarPageViewProps, "state"
             : result.target.kind === "version" ? "A nova versão foi salva." : "A partitura foi salva."}
       </p>
       {result.repin === "updated" && <p>O caderninho passou a usar esta versão.</p>}
+      {result.repin === "added" && <p>A música foi adicionada ao final do caderninho.</p>}
+      {result.repin === "add-failed" && (
+        <div className="alert alert-warning">Não foi possível adicionar a música ao caderninho. Adicione-a em Editar.</div>
+      )}
       {result.repin === "swapped" && <p>O caderninho passou a usar a cópia deste projeto.</p>}
       {result.repin === "swap-failed" && (
         <div className="alert alert-warning">O caderninho continua com a partitura original. Troque pela cópia na página do caderninho.</div>
@@ -729,7 +737,9 @@ function DoneStep({ state, context, onReset }: Pick<EnviarPageViewProps, "state"
       )}
       <div className="enviar-actions">
         <a className="btn btn-primary ds-button" href={scorePath}>Ver a partitura</a>
-        <a className="btn btn-outline-secondary ds-button" href={projectPath(context.projectId)}>Voltar ao projeto</a>
+        {songbookEdit
+          ? <a className="btn btn-outline-secondary ds-button" href={songbookEdit}>Voltar ao caderninho</a>
+          : <a className="btn btn-outline-secondary ds-button" href={projectPath(context.projectId)}>Voltar ao projeto</a>}
         {context.mode !== "reformat" && <Button variant="text" onClick={onReset}>Enviar outra</Button>}
       </div>
     </section>

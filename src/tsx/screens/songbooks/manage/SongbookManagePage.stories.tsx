@@ -70,6 +70,33 @@ export const EditorPrintSettings: Story = {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   },
 };
+export const EditorSendScore: Story = {
+  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
+  args: { browserUpload: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Beside Partituras; the send adds the score to this songbook's end.
+    const link = await canvas.findByRole("link", { name: "Enviar partitura" });
+    await expect(link).toHaveAttribute("href", `/bloco-exemplo/enviar?${new URLSearchParams({ caderninho: songbook.id }).toString()}`);
+    // With changes not saved, it asks before leaving.
+    await userEvent.click(await canvas.findByRole("button", { name: "Adicionar Marchinha do bloco" }));
+    await userEvent.click(link);
+    const dialog = within(await screen.findByRole("dialog", { name: "Enviar partitura" }));
+    // Once it has faded in.
+    await waitFor(() => expect(dialog.getByText(/mudanças não salvas/)).toBeVisible());
+    await userEvent.click(dialog.getByRole("button", { name: "Continuar editando" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  },
+};
+export const EditorNoSendWithoutFlag: Story = {
+  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
+  args: { browserUpload: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole("button", { name: "Configurações de impressão" });
+    await expect(canvas.queryByRole("link", { name: "Enviar partitura" })).toBeNull();
+  },
+};
 export const EditorRoleNoPrintSettings: Story = {
   // Editors may open ?editar but get the details page, without print settings.
   args: { role: "editor" },

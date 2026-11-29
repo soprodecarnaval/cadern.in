@@ -33,6 +33,8 @@ flowchart TD
     Project --> Score["Score detail · /partituras/:scoreId"]
     Upload["Browser upload · /:slug/enviar"] -->|"View uploaded score"| Revision["Score detail, specific revision · /partituras/:scoreId/versoes/:revisionId"]
     Upload -->|"Back to project"| Project
+    Manage -->|"Editar: send a score to add it"| Upload
+    Upload -->|"Back to the songbook (Editar)"| Manage
 ```
 
 - **Flags and access:** Project and songbook routes are registered only with `FEATURE_FLAG_COLLAB_FLOW`; browser upload additionally requires `FEATURE_FLAG_BROWSER_UPLOAD`. Route registration is not permission to view or edit a resource. The two score detail URLs render the same `ScorePage`; the explicit revision URL selects a specific revision. Songbook review is separate and shows the score in the context of that songbook.
