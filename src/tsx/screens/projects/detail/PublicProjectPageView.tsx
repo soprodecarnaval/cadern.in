@@ -26,7 +26,7 @@ import type {
   SongbookDoc,
   UserProjectRole,
 } from "../../../../../types/docs";
-import { SongbookPrintDialog, type SongbookPrintServices } from "./SongbookPrintDialog";
+import { SongbookPrintDialog, type SongbookPrintServices } from "../../../components/songbooks/generation/SongbookPrintDialog";
 import { CreateSongbookForm } from "./CreateSongbookForm";
 import { resolveScoreMetadata } from "../../../../lib/scoreMetadata";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";

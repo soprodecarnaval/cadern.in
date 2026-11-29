@@ -84,10 +84,32 @@ async function closed() {
 export const Ready: Story = {
   play: async () => {
     const dialog = await settings();
-    // Nothing to print from here, and nothing to save until something changes.
+    // Only a test print from here, and nothing to save until something changes.
     await expect(dialog.queryByRole("button", { name: /Gerar/ })).toBeNull();
+    await expect(dialog.getByRole("button", { name: "Imprimir teste" })).toBeEnabled();
     await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
     await expect(dialog.getByRole("checkbox", { name: "Usar trombone nas músicas sem tuba (+1)" })).not.toBeChecked();
+  },
+};
+export const TestPrint: Story = {
+  play: async ({ args }) => {
+    let dialog = await settings();
+    // The test print uses the settings as they are here, not yet saved.
+    // Bombardino has no parts of its own: only the fallback offers it.
+    await userEvent.click(dialog.getByRole("checkbox", { name: "Usar trombone nas músicas sem bombardino (+1)" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Imprimir teste" }));
+    const print = await body().findByRole("dialog", { name: `Imprimir ${songbook.title}` });
+    await waitFor(() => expect(print).toBeVisible());
+    const fallback = await within(print).findByRole("checkbox", { name: /bombardino \(com trombone\)/i });
+    await waitFor(() => expect(fallback).toBeVisible());
+    // Hidden meanwhile, once it has faded out.
+    await waitFor(() => expect(body().queryByRole("dialog", { name: "Configurações de impressão" })).toBeNull());
+    // Closing it comes back to the settings, with the draft kept.
+    // The footer's, after the header's close button of the same name.
+    await userEvent.click(within(print).getAllByRole("button", { name: "Fechar" }).at(-1)!);
+    dialog = await settings();
+    await expect(dialog.getByRole("checkbox", { name: "Usar trombone nas músicas sem bombardino (+1)" })).toBeChecked();
+    await expect(args.services.saveSongbookPrintSettings).not.toHaveBeenCalled();
   },
 };
 export const SaveSettings: Story = {

@@ -19,6 +19,7 @@ import { computeInstrumentStats, instrumentFallbacks } from "../../../../lib/pdf
 import { isSongbookSection } from "../../../../lib/songbook";
 import { printSettingsOf, samePrintSettings } from "../../../../lib/songbookPrint";
 import { SongbookCoverModal } from "./SongbookCoverModal";
+import { SongbookPrintDialog } from "./SongbookPrintDialog";
 import "../../scores/card/ScoreRow.css";
 import "./SongbookPrintSettingsDialog.css";
 
@@ -51,7 +52,8 @@ export type SongbookPrintSettingsServices = {
 /**
  * "Configurações de impressão" (037): covers, fallback instruments, the
  * back-page number and anti-assédio pages, saved with the songbook's version.
- * Nothing prints from here; Imprimir and the readers use what's saved (038).
+ * Imprimir and the readers use what's saved (038); "Imprimir teste" opens
+ * Imprimir with the settings as they are here, saved or not.
  * Covers save on their own, as soon as their dialog does.
  *
  * The draft starts from what's saved when the dialog mounts, and survives a
@@ -85,6 +87,8 @@ export function SongbookPrintSettingsDialogView({
   const [coverInstrument, setCoverInstrument] = useState<Instrument | null>(null);
   const [savedCovers, setSavedCovers] = useState<SongbookRevisionDoc["covers"] | null>(null);
   const covers = savedCovers ?? revision.covers;
+  const [testing, setTesting] = useState(false);
+  const testSource = useMemo(() => ({ revision: { covers, print: revision.print }, items }), [covers, revision.print, items]);
 
   useEffect(() => {
     setSavedCovers(null);
@@ -136,7 +140,7 @@ export function SongbookPrintSettingsDialogView({
     <>
       {/* Hidden, not closed, while a cover's dialog is open: the draft stays. */}
       <Modal
-        show={show && !coverInstrument}
+        show={show && !coverInstrument && !testing}
         onHide={() => { if (!saving) { onHide(); } }}
         backdrop={saving ? "static" : true}
         keyboard={!saving}
@@ -227,6 +231,14 @@ export function SongbookPrintSettingsDialogView({
           {error && <div className="text-danger mt-3" role="alert">{error}</div>}
         </Modal.Body>
         <Modal.Footer>
+          <Button
+            variant="text"
+            className="me-auto"
+            disabled={saving || stats.length === 0}
+            onClick={() => setTesting(true)}
+          >
+            Imprimir teste
+          </Button>
           <Button variant="secondary" disabled={saving} onClick={onHide}>
             Cancelar
           </Button>
@@ -235,6 +247,15 @@ export function SongbookPrintSettingsDialogView({
           </Button>
         </Modal.Footer>
       </Modal>
+      {/* Hidden, not closed, as for a cover: back here when it closes. */}
+      {show && testing && (
+        <SongbookPrintDialog
+          songbook={songbook}
+          source={testSource}
+          settings={draft}
+          onHide={() => setTesting(false)}
+        />
+      )}
       {coverInstrument && coverOptions && currentUser && (
         <SongbookCoverModal
           key={`${songbook.currentRevisionId}:${coverInstrument}`}
