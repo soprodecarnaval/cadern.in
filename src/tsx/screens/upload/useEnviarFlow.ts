@@ -345,10 +345,11 @@ export function useEnviarFlow(deps: EnviarDeps) {
 
   /** Lays parts out with `profile` in the open session, invalidating the parts whose pages it changes. */
   const layoutWith = useCallback((open: ScoreSession, profile: FormattingProfile) => {
+    const previous = effective.current;
     effective.current = profile;
     for (const part of catalogRef.current?.parts ?? []) {
-      const signature = pageSignature(profile, part, instruments.current.get(part.ordinal));
-      if (rendered.current.get(part.ordinal) !== signature) {
+      const instrument = instruments.current.get(part.ordinal);
+      if (pageSignature(previous, part, instrument) !== pageSignature(profile, part, instrument)) {
         open.invalidate({ kind: "part", partId: part.id });
         rendered.current.delete(part.ordinal);
       }

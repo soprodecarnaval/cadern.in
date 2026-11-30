@@ -60,15 +60,39 @@ function markings(root: Element) {
 const targetKey = (target: MarkingTarget): string =>
   "id" in target ? `id:${target.id}` : `volta:${target.voltaIndex}`;
 
+const validMove = ({ x, y }: MarkingMove) => Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0);
+
 export function moveMarking(svg: string, move: MarkingMove): string | null {
   const { x, y } = move;
-  if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) {return null;}
+  if (!validMove(move)) {return null;}
   const root = scoreRoot(svg);
   if (!root) {return null;}
   const marking = markings(root).get(targetKey(move))?.element;
   if (!marking) {return null;}
   marking.setAttribute("transform", translatedTransform(marking.getAttribute("transform"), x, y));
   return new XMLSerializer().serializeToString(root);
+}
+
+/** Records automatic moves against the same marking identities as the manual editor. */
+export function manualOffsetsFromMoves(svg: string, moves: readonly MarkingMove[]): ManualOffset[] {
+  if (!moves.length) {return [];}
+  const root = scoreRoot(svg);
+  if (!root) {return [];}
+  const shifts = new Map<string, { x: number; y: number }>();
+  for (const move of moves) {
+    if (!validMove(move)) {continue;}
+    const key = targetKey(move);
+    const previous = shifts.get(key);
+    shifts.set(key, { x: (previous?.x ?? 0) + move.x, y: (previous?.y ?? 0) + move.y });
+  }
+  const offsets: ManualOffset[] = [];
+  for (const [key, { target, identity }] of markings(root)) {
+    const shift = shifts.get(key);
+    if (shift && Number.isFinite(shift.x) && Number.isFinite(shift.y) && (shift.x || shift.y)) {
+      offsets.push({ target, identity, ...shift });
+    }
+  }
+  return offsets;
 }
 
 /** The editor prepends translations. Compare against the engraving so any native transform is preserved. */

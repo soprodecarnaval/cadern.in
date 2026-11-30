@@ -16,7 +16,7 @@ import type { RepinOutcome, UploadChecks } from "../../../lib/uploadFlow";
 import type { UploadProgress } from "../../../lib/uploadScore";
 import type { UploadTarget } from "../../../lib/uploadTarget";
 import type { SmartFormattingOverlay, SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
-import { applyManualOffsets, moveMarking, readManualOffsets } from "../../../lib/scoreRender/collisionSvg";
+import { applyManualOffsets, manualOffsetsFromMoves } from "../../../lib/scoreRender/collisionSvg";
 
 export type Step = "arquivo" | "partes" | "dados" | "formatacao" | "enviar" | "feito";
 export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] = [
@@ -326,9 +326,6 @@ export function offerSmartFormatting(state: EnviarState, options: { enabled: boo
   return { ...state, smartFormatting: { ...smartFormatting, offered: true, dialog: "import" } };
 }
 
-const offsetsFromMoves = (page: SmartFormattingResult["parts"][number]["pages"][number]) =>
-  readManualOffsets(page.svg, page.moves.reduce((svg, move) => moveMarking(svg, move) ?? svg, page.svg));
-
 /**
  * The draft with a smart formatting result applied: each part's sizes as explicit settings (the
  * same updater as the size controls), its page-1 moves as manual offsets (so the 021 editor's
@@ -372,7 +369,7 @@ export function applySmartFormatting(state: EnviarState, result: SmartFormatting
       const onOtherPages = previousOffsets?.length && part.warnings.some((warning) => warning.kind === "overflow")
         ? applyManualOffsets(page.svg, previousOffsets, false).unmatched
         : [];
-      const offsets = [...offsetsFromMoves(page), ...onOtherPages];
+      const offsets = [...manualOffsetsFromMoves(page.svg, page.moves), ...onOtherPages];
       const positionsChanged = JSON.stringify(offsets) !== JSON.stringify(previousOffsets ?? [])
         || (previousOffsets === undefined && !!collisions[part.ordinal]?.history.length);
       if (positionsChanged) {
