@@ -4,8 +4,8 @@
 // Verovio 6.4 writes, as a child of each element, a `<g class="… bounding-box">` that holds one
 // transparent `<rect>` in the page's definition units, or nothing. Text is boxed on its
 // `<tspan class="text">` (inside the `<text>` of a `fing`, `tempo`, `dir`…), and container elements
-// (system, measure, layer, chord) have empty boxes. The boxes of texts match the Liberation advance
-// widths within 0.2 mm, so they are used as they are.
+// (system, measure, layer, chord) have empty boxes. Sampled text widths agree with the pinned
+// Liberation font advances within the 0.3 mm tolerance of ticket 042.
 //
 // Only DOM Level 2 calls are used (getElementsByTagName, parentNode, childNodes, getAttribute), so
 // the functions run on the browser's DOM and on @xmldom/xmldom in tests.
