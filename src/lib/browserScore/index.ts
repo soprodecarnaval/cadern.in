@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { inspect, defaultLimits } from './input';
 import { strToU8, zipSync } from 'fflate';
-import { ScoreError, hasOwn, capabilities, type Warning, type PartId, type LibraryOptions, type ScoreLibrary, type ScoreSession, type SongbookInfo, type Part, type PartCatalog, type Operation, type View, type MusicXmlPart, type MusicXmlExport, type MidiExport, type ArrangementRender, type PlaybackFrame, type RendererInfo, type PartTransform, type SheetLayout, type SheetLayoutResult } from './types';
+import { ScoreError, hasOwn, capabilities, type Warning, type PartId, type LibraryOptions, type ScoreLibrary, type ScoreSession, type SongbookInfo, type Part, type PartCatalog, type Operation, type View, type MusicXmlPart, type MusicXmlExport, type MidiExport, type ArrangementRender, type PlaybackFrame, type RendererInfo, type PartTransform, type SheetLayout, type SheetLayoutResult, type SheetMeasure } from './types';
 import { arrangementMusicXml, partMusicXml } from './parts';
 import { excerptInstruments, instrumentIdsOf } from './partInstruments';
 import { excerptMasterParts, musicXmlTargets as matchMusicXmlTargets, type NativePart } from './excerptLinks';
@@ -320,6 +320,9 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                     } else if (method === 'renderSheet') {
                         const { renderSheet } = await import(/* @vite-ignore */ new URL('renderer.js', assetBase).href);
                         return await renderSheet(...params);
+                    } else if (method === 'measureSheet') {
+                        const { measureSheet } = await import(/* @vite-ignore */ new URL('renderer.js', assetBase).href);
+                        return await measureSheet(...params);
                     } else if (method === 'destroy') {
                         nativeScore?.destroy();
                         nativeScore = undefined;
@@ -577,10 +580,12 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                 };
                 // Part pages are drawn by the MusicXML renderer, one part at a time.
                 const rendered = new Map<PartId, { revision: number; pages: string[]; warnings: Warning[]; geometry: { widthMm: number; heightMm: number }; layout?: SheetLayoutResult; playback?: RenderedPlayback }>();
-                const partPages = async (index: number, metadata: Metadata, signal?: AbortSignal) => {
+                // A part's MusicXML as it is drawn (after the host's transform), per revision until invalidated.
+                const sources = new Map<PartId, { revision: number; built: ReturnType<typeof partMusicXml>; transformWarnings: Warning[] }>();
+                const partSource = async (index: number, metadata: Metadata, signal?: AbortSignal) => {
                     const part = parts[index];
-                    const cached = rendered.get(part.id);
-                    if (cached?.revision === revision) {return cached;}
+                    const known = sources.get(part.id);
+                    if (known?.revision === revision) {return known;}
                     const score = await fullScore(signal);
                     const ids = musicXmlTargets(metadata, score.parts.map(p => p.id))[index];
                     if (!ids) {throw new ScoreError('UNSUPPORTED_CAPABILITY', 'getPages', 'Part could not be matched to the full-score MusicXML');}
@@ -594,17 +599,31 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                         built = { ...built, musicXml: transformed.musicXml };
                         transformWarnings.push(...(transformed.warnings ?? []).map(warning => ({ code: String(warning.code), message: String(warning.message) })));
                     }
+                    const source = { revision, built, transformWarnings };
+                    sources.set(part.id, source);
+                    return source;
+                };
+                // The host's layout for a 'songbook' or 'fitted' part, in the renderer's terms.
+                const rendererLayout = (part: Part, override: SheetLayout = {}) => {
+                    let layout: SheetLayout = {};
+                    if (partLayout) {
+                        try { layout = partLayout({ ...part }) ?? {}; } catch { throw new ScoreError('INVALID_INPUT', 'getPages', 'The part layout failed'); }
+                    }
+                    layout = { ...layout, ...override };
+                    return { layout, sheetLayout: { ...Object.fromEntries(Object.entries({ unit: layout.staffSpaceMm === undefined ? undefined : layout.staffSpaceMm * 5,
+                        systems: layout.systems, spacingLinear: layout.spacingLinear, spacingNonLinear: layout.spacingNonLinear, spacingSystem: layout.spacingSystem, fingeringScale: layout.fingeringScale })
+                        .filter(([, value]) => typeof value === 'number' && Number.isFinite(value))),
+                        evenNoteSpacing: layout.evenNoteSpacing === true } };
+                };
+                const partPages = async (index: number, metadata: Metadata, signal?: AbortSignal) => {
+                    const part = parts[index];
+                    const cached = rendered.get(part.id);
+                    if (cached?.revision === revision) {return cached;}
+                    const { built, transformWarnings } = await partSource(index, metadata, signal);
                     const sheet = partPageStyle === 'songbook';
                     const fitted = sheet || partPageStyle === 'fitted';
                     const area = sheet ? { widthMm: MUSIC_AREA.widthMm, heightMm: MUSIC_AREA.heightMm } : { widthMm: fitArea.widthMm, heightMm: fitArea.heightMm };
-                    let layout: SheetLayout = {};
-                    if (fitted && partLayout) {
-                        try { layout = partLayout({ ...part }) ?? {}; } catch { throw new ScoreError('INVALID_INPUT', 'getPages', 'The part layout failed'); }
-                    }
-                    const sheetLayout = { ...Object.fromEntries(Object.entries({ unit: layout.staffSpaceMm === undefined ? undefined : layout.staffSpaceMm * 5,
-                        systems: layout.systems, spacingLinear: layout.spacingLinear, spacingNonLinear: layout.spacingNonLinear, spacingSystem: layout.spacingSystem, fingeringScale: layout.fingeringScale })
-                        .filter(([, value]) => typeof value === 'number' && Number.isFinite(value))),
-                        evenNoteSpacing: layout.evenNoteSpacing === true };
+                    const { layout, sheetLayout } = fitted ? rendererLayout(part) : { layout: {} as SheetLayout, sheetLayout: {} };
                     const output = await (fitted
                         ? call('renderSheet', [built.musicXml, area, built.measureWeights, sheetLayout, options.partPlayback ?? false], signal)
                         : call('renderMusicXml', [built.musicXml, built.geometry, options.partPlayback ?? false], signal)) as { pages?: unknown; staffSpaceMm?: unknown; systems?: unknown; contentHeightMm?: unknown; fingeringScale?: unknown; spacingTightened?: unknown; playback?: RenderedPlayback };
@@ -729,8 +748,8 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                         });
                     },
                     invalidate(view?: View) {
-                        if (view === undefined) { rendered.clear(); return; }
-                        if (view?.kind === 'part' && typeof view.partId === 'string') {rendered.delete(view.partId);}
+                        if (view === undefined) { rendered.clear(); sources.clear(); return; }
+                        if (view?.kind === 'part' && typeof view.partId === 'string') { rendered.delete(view.partId); sources.delete(view.partId); }
                     },
                     renderArrangement(operation: Parameters<import("./types").ScoreSession["renderArrangement"]>[0]) {
                         return run('renderArrangement', operation?.signal, async (): Promise<ArrangementRender> => {
@@ -783,6 +802,28 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                                 playback: playback ? await inPlayOrder(playback, operation.signal)
                                     ?? { midi: Uint8Array.from(atob(playback.midi), (char) => char.charCodeAt(0)), frames: playback.frames } : null,
                             };
+                        });
+                    },
+                    measureSheet(partId: PartId, override: SheetLayout, operation: Operation = {}) {
+                        return run('measureSheet', operation?.signal, async (): Promise<SheetMeasure> => {
+                            if (partPageStyle === 'plain') {throw new ScoreError('UNSUPPORTED_CAPABILITY', 'measureSheet', 'Only songbook and fitted parts are measured');}
+                            if (!override || typeof override !== 'object') {throw new ScoreError('INVALID_INPUT', 'measureSheet', 'Expected a sheet layout');}
+                            // No signal reaches the engine: aborting a call ends the worker, and the session with it.
+                            let index = parts.findIndex(part => part.id === partId);
+                            const source = index >= 0 && sources.get(partId)?.revision === revision ? sources.get(partId)!
+                                : await (async () => {
+                                    const found = await viewIndex({ kind: 'part', partId });
+                                    index = found.index;
+                                    return partSource(index, found.metadata!);
+                                })();
+                            if (operation.signal?.aborted) {throw new ScoreError('ABORTED', 'measureSheet', 'Operation aborted before layout');}
+                            const area = partPageStyle === 'songbook' ? { widthMm: MUSIC_AREA.widthMm, heightMm: MUSIC_AREA.heightMm } : { widthMm: fitArea.widthMm, heightMm: fitArea.heightMm };
+                            const { sheetLayout } = rendererLayout(parts[index], override);
+                            const output = await call('measureSheet', [source.built.musicXml, area, source.built.measureWeights, sheetLayout]) as Partial<SheetMeasure> | undefined;
+                            if (!output || !Number.isSafeInteger(output.pageCount) || typeof output.staffSpaceMm !== 'number' || typeof output.fingeringScale !== 'number'
+                                || (output.page !== undefined && typeof output.page?.svg !== 'string')) {throw new ScoreError('UNSUPPORTED_CAPABILITY', 'measureSheet', 'The renderer could not read the part MusicXML');}
+                            return { pageCount: output.pageCount!, staffSpaceMm: output.staffSpaceMm, fingeringScale: output.fingeringScale, fingered: output.fingered === true,
+                                ...(output.page ? { page: { svg: output.page.svg, fingerings: [...(output.page.fingerings ?? [])] } } : {}) };
                         });
                     },
                     getPartPlayback(partId: PartId, operation: Operation & { expectedRevision: number }) {
