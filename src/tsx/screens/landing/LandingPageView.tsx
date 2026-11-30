@@ -1,4 +1,5 @@
 import { Button } from "../../atoms/Button";
+import { FeedbackButton } from "../../components/feedback/FeedbackButton";
 import {
   useEffect,
   useMemo,
@@ -563,6 +564,7 @@ export function LandingFooter({
             <li><Link to={contributePath()}>Contribua</Link></li>
             <li><Link to={helpPath()}>Ajuda</Link></li>
             <li><Link to={ARTICLES_PATH}>Artigos</Link></li>
+            <li><FeedbackButton email={currentUser?.email} /></li>
           </ul>
         </nav>
         <div className="landing-footer-row">

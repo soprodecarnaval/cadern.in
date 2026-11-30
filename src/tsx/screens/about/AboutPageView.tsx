@@ -1,6 +1,7 @@
 import type { User } from "firebase/auth";
 import type { FormEvent } from "react";
 
+import { CONTACT_EMAIL } from "../../../lib/contact";
 import { Button } from "../../atoms/Button";
 import { Input } from "../../atoms/Input";
 import { TextArea } from "../../atoms/TextArea";
@@ -13,9 +14,6 @@ import caderninhos from "../../../assets/about/caderninhos-2026.webp";
 import "../landing/LandingPage.css";
 import "./AboutPage.css";
 
-// There is no backend for messages: the form opens the visitor's email app
-// with the message addressed here.
-const CONTACT_EMAIL = "soprodecarnaval@gmail.com";
 
 /** Who makes cadern.in, with a contact form. The copy is a placeholder. */
 export function AboutPageView({

@@ -1,0 +1,26 @@
+.feedback-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+}
+
+.feedback-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
+/* What goes in the email, as it will read. */
+.feedback-details {
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-muted);
+  border-radius: var(--ds-radius-surface);
+  background: var(--ds-surface-disabled);
+  color: var(--ds-text-secondary);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

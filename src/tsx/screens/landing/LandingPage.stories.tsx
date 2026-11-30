@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fn, userEvent, within } from "@storybook/test";
+import { expect, fn, screen, userEvent, within } from "@storybook/test";
 import { LandingPageView } from "./LandingPageView";
 import { collection, score, songbook, user } from "../../../../.storybook/fixtures/screens";
 
@@ -47,6 +47,17 @@ export const AccountMenuOpen: Story = {
     await expect(
       await within(canvasElement).findByRole("button", { name: "Sair" }),
     ).toBeVisible();
+  },
+};
+export const ReportFromFooter: Story = {
+  args: { currentUser: user },
+  play: async ({ canvasElement }) => {
+    // In the footer, on every page; the account's email starts filled in.
+    const footer = within(within(canvasElement).getByRole("navigation", { name: "Rodapé" }));
+    await userEvent.click(footer.getByRole("button", { name: "Reportar erro ou sugestão" }));
+    const dialog = await screen.findByRole("dialog", { name: "Reportar erro, sugestão ou elogio" });
+    await expect(within(dialog).getByRole("textbox", { name: /Seu email/ })).toHaveValue(user.email);
+    await expect(within(dialog).getByLabelText("Detalhes técnicos")).toHaveTextContent("Página: ");
   },
 };
 export const Legacy: Story = { args: { collabEnabled: false } };

@@ -824,6 +824,8 @@
   background: none;
   border: none;
   padding: 0;
+  /* Read like the links beside them, also when they wrap. */
+  text-align: left;
 }
 
 .landing-footer a:hover,
