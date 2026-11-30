@@ -89,6 +89,17 @@ describe("resolveCollisions", () => {
     expect(resolution.unresolved).toEqual([]);
   });
 
+  it("keeps a marking on its own side of the gap between systems", () => {
+    const geometry = page(
+      ["tempo", "t1", 30, 29, 12, 5],
+      ["symbol", "wall", 20, 10, 50, 21.5],
+    );
+    geometry.systems.push({ staves: [{ top: 38, bottom: 46, left: 5, right: 95 }], elements: [] });
+    const resolution = resolveCollisions(geometry);
+    expect(shifts(resolution)).toEqual([]);
+    expect(resolution.unresolved.map(({ reason }) => reason)).toEqual(["fixed"]);
+  });
+
   it("reports what it cannot resolve, and moves nothing for it", () => {
     // A fingering inside a slur box with no room within ±3 staff spaces.
     const geometry = page(...BARS, NOTE, ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["slur", "s1", 30, 7, 20, 13]);

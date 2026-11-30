@@ -121,6 +121,10 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
   const fixed = elements.filter((box) => !box.movable);
   const staves: Array<StaffLines & { system: number }> = geometry.systems.flatMap((system, index) =>
     system.staves.map((staff) => ({ ...staff, system: index })));
+  // The midpoints between adjacent systems separate the markings belonging to each system.
+  const systems = geometry.systems.map(({ staves }) => staves.length
+    ? { top: Math.min(...staves.map((staff) => staff.top)), bottom: Math.max(...staves.map((staff) => staff.bottom)) }
+    : undefined);
   const notes = elements.filter((box) => box.class === "note");
   const notesById = new Map(notes.map((note) => [note.id, note]));
   // The x range of each measure, from what is drawn in it (curves and voltas reach across measures).
@@ -213,12 +217,18 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     const measureBound = !!measure && inMeasure(box);
     const own = box.class === "fing" && box.startId ? notesById.get(box.startId) : undefined;
     const others = own ? notes.filter((note) => note.system === box.system && Math.abs(centerX(note) - centerX(own)) > 0.1) : [];
+    const system = systems[box.system];
+    const previous = systems[box.system - 1];
+    const next = systems[box.system + 1];
+    const originalY = centerY(box);
+    const aboveSystem = previous && system ? Math.min(originalY, (previous.bottom + system.top) / 2) : -Infinity;
+    const belowSystem = next && system ? Math.max(originalY, (system.bottom + next.top) / 2) : Infinity;
     const staff = ownStaff(box);
     const below = BELOW_STAFF_PENALTY[box.class] ?? 0;
 
     return (shift: Shift): Scored | null => {
       const rect = at(box, shift);
-      if (outside(rect)) {return null;}
+      if (outside(rect) || centerY(rect) < aboveSystem || centerY(rect) > belowSystem) {return null;}
       let touch = 0;
       for (const other of nearFixed) {
         if (!touches(rect, other)) {continue;}
