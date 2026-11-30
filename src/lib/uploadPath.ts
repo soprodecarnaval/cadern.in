@@ -1,7 +1,7 @@
 // The web send route's context and path (ticket 011). No database imports, so
 // views can build links to it.
 import type { UploadContext } from "../../types/exportDeepLink";
-import { projectPath } from "./routes";
+import { projectPath, songbookEditPath } from "./routes";
 
 // The web route's query names (pt-BR, like the other routes) for each context field.
 const QUERY_KEYS = {
@@ -53,3 +53,12 @@ export function exporterPath(context: UploadContext): string {
   return `${projectPath(context.projectId)}/exportador${contextQuery(context)}`;
 }
 
+/**
+ * Back to Editar for a send launched from it (a songbook without a score),
+ * where the score sent was added; songbook ids are `${projectId}~${slug}`.
+ */
+export function uploadSongbookEditPath(context: UploadContext): string | null {
+  const prefix = `${context.projectId}~`;
+  if (context.scoreId || !context.songbookId?.startsWith(prefix)) {return null;}
+  return songbookEditPath(context.projectId, context.songbookId.slice(prefix.length));
+}

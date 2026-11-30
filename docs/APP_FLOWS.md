@@ -35,6 +35,8 @@ flowchart TD
     Upload -->|"Back to project"| Project
     Upload -->|"Send with the desktop Exportador"| Exporter["Exportador download and link · /:slug/exportador"]
     Exporter -->|"Back to browser upload"| Upload
+    Manage -->|"Editar: send a score to add it"| Upload
+    Upload -->|"Back to the songbook (Editar)"| Manage
 ```
 
 - **Flags and access:** Project and songbook routes are registered only with `FEATURE_FLAG_COLLAB_FLOW`; browser upload additionally requires `FEATURE_FLAG_BROWSER_UPLOAD`. The Exportador page is registered with the project routes; it downloads the desktop app (latest GitHub release) and opens or copies the `cadernin-export://` link for the same upload context. `/exportador` (the footer's "Exportador desktop") is the same page without a project: the downloads only, always registered. Route registration is not permission to view or edit a resource. The two score detail URLs render the same `ScorePage`; the explicit revision URL selects a specific revision. Songbook review is separate and shows the score in the context of that songbook.

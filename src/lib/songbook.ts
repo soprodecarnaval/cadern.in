@@ -1,6 +1,7 @@
 import type {
   SongbookEntry,
   SongbookRevisionContent,
+  SongbookScoreEntry,
   SongbookRevisionDoc,
 } from "../../types/docs";
 import type {
@@ -174,5 +175,32 @@ export function pinnedToRevision(
       covers: current.covers,
     },
     note: `atualiza: ${title}`,
+  };
+}
+
+/**
+ * The current revision's content with one score added at the end (Editar's
+ * "Enviar partitura"), pinned to the revision just sent. A score already in
+ * the songbook is only re-pinned.
+ */
+export function appendedToRevision(
+  current: SongbookRevisionContent,
+  scoreId: string,
+  revisionId: string,
+  title: string,
+): { content: SongbookRevisionContent; note: string } {
+  const scores = current.entries.filter((e): e is SongbookScoreEntry => e.type === "score");
+  if (scores.some((e) => e.scoreId === scoreId)) {
+    return pinnedToRevision(current, scoreId, revisionId, title);
+  }
+  const order = Math.max(-1, ...current.entries.map((e) => e.order)) + 1;
+  const index = Math.max(0, ...scores.map((e) => e.index)) + 1;
+  return {
+    content: {
+      ...current,
+      entries: [...current.entries, { type: "score", scoreId, order, index }],
+      pins: { ...current.pins, [scoreId]: revisionId },
+    },
+    note: `adiciona: ${title}`,
   };
 }

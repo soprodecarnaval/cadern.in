@@ -22,7 +22,8 @@ export interface UploadContext {
   // (someone else uploaded a newer version meanwhile) aborts the upload.
   expectedScoreRevisionId?: string;
   // Launched from a songbook-scoped score page: a successful upload offers
-  // to re-pin this songbook's entry to the new revision.
+  // to re-pin this songbook's entry to the new revision. Without `scoreId`
+  // (Editar's "Enviar partitura"), the score sent is added to its end.
   songbookId?: string;
   // The songbook's current revision when the link was generated; staleness
   // (someone else edited the songbook meanwhile) aborts the upload — the

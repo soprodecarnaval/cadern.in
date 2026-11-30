@@ -12,7 +12,7 @@ import {
   type ResolvedExportContext,
 } from "./exportContext";
 import type { ParsedScore } from "./parseUploadedFiles";
-import { pinnedToRevision } from "./songbook";
+import { appendedToRevision, pinnedToRevision } from "./songbook";
 import type { UploadProgress } from "./uploadScore";
 import { resolveUploadTarget, type UploadTarget, type UploadTargetLookups } from "./uploadTarget";
 
@@ -84,8 +84,12 @@ export async function prepareUpload(
   return { ok: true, target, checks };
 }
 
-/** "swapped": the entry now points at this project's copy of the score (031). */
-export type RepinOutcome = "updated" | "swapped" | "swap-failed" | "skipped-stale" | "none";
+/**
+ * "swapped": the entry now points at this project's copy of the score (031).
+ * "added": a send launched from a songbook without a score (Editar's "Enviar
+ * partitura") put the score at the songbook's end.
+ */
+export type RepinOutcome = "updated" | "added" | "add-failed" | "swapped" | "swap-failed" | "skipped-stale" | "none";
 
 /**
  * Re-pins the launching songbook's entry to the new revision, under the
@@ -102,6 +106,23 @@ export async function repinSongbook(
     Partial<Pick<UploadFlowServices, "swapSongbookEntryToFork">>,
 ): Promise<RepinOutcome> {
   if (!context.songbookId) {return "none";}
+  if (!context.scoreId) {
+    // Adding at the end is safe on whatever version is current now, so it
+    // doesn't need the songbook unchanged since the launch.
+    try {
+      const songbook = await services.getSongbookById(context.songbookId);
+      const current = songbook && !songbook.deletedAt
+        ? await services.getSongbookRevision(songbook.id, songbook.currentRevisionId)
+        : null;
+      if (!songbook || !current) {return "add-failed";}
+      const { content, note } = appendedToRevision(current, identity.scoreId, identity.revisionId, title);
+      await services.createSongbookRevision(songbook.id, content, { createdBy: uid, note });
+      return content.entries.length > current.entries.length ? "added" : "updated";
+    } catch {
+      // The score is saved either way; only the songbook write failed.
+      return "add-failed";
+    }
+  }
   const songbook = await services.getSongbookById(context.songbookId);
   if (!songbook || songbook.deletedAt || songbook.currentRevisionId !== context.expectedSongbookRevisionId) {
     return "skipped-stale";
