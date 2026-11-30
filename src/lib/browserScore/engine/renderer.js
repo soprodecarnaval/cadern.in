@@ -559,13 +559,13 @@ export async function renderSheet(musicXml, area, widths, layout = {}, includePl
 /**
  * One candidate of smart formatting's sizing search (043): lays the part out as renderSheet would
  * at the given staff size (`unit`), fingering scale and spacing, without searching any of them.
- * When the part takes one page, that page is returned drawn with Verovio's bounding boxes, with how
+ * The first page is returned when the part fits or the caller requests it on overflow. It is drawn with Verovio's bounding boxes, with how
  * placeFingerings moved each fingering (as renderSheet's `boxes`), for the four-side trim check.
  * Nothing else is drawn: no pages to store, no playback, no fill ratio.
  * @param {string} musicXml single-part MusicXML without <print> elements.
  * @param {{ widthMm: number, heightMm: number }} area
  * @param {number[]} widths relative content width of each measure, in order.
- * @param {{ unit?: number, systems?: number, spacingLinear?: number, spacingNonLinear?: number, spacingSystem?: number, evenNoteSpacing?: boolean, fingeringScale?: number }} [layout]
+ * @param {{ unit?: number, systems?: number, spacingLinear?: number, spacingNonLinear?: number, spacingSystem?: number, evenNoteSpacing?: boolean, fingeringScale?: number, includeFirstPageOnOverflow?: boolean }} [layout]
  * @returns {Promise<{ pageCount: number, staffSpaceMm: number, fingeringScale: number, fingered: boolean, page?: { svg: string, fingerings: { id: string, dy: number, scale: number, clampedBy: number }[] } } | { error: 'load' }>}
  */
 export async function measureSheet(musicXml, area, widths, layout = {}) {
@@ -575,12 +575,13 @@ export async function measureSheet(musicXml, area, widths, layout = {}) {
     const outcome = fit(unit);
     if (outcome?.error) return outcome;
     const measured = { staffSpaceMm: unit / 5, fingeringScale: spacing.fingeringScale, fingered };
-    if (outcome !== 'fits') return { ...measured, pageCount: tk.getPageCount() };
+    const pageCount = tk.getPageCount();
+    if (pageCount < 1 || (outcome !== 'fits' && !layout.includeFirstPageOnOverflow)) return { ...measured, pageCount };
     // As renderSheet's boxes: the page drawn first, for placeFingerings, then with the boxes.
     const { fingerings } = placeFingerings(withoutPlaceholders(tk.renderToSVG(1, false)), verovioScale(unit).verovioUnit, fontMultiplier());
     tk.setOptions({ svgBoundingBoxes: true });
     tk.redoLayout();
     const svg = withoutPlaceholders(tk.renderToSVG(1, false));
     tk.setOptions({ svgBoundingBoxes: false });
-    return { ...measured, pageCount: 1, page: { svg, fingerings } };
+    return { ...measured, pageCount, page: { svg, fingerings } };
 }
