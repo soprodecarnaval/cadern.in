@@ -16,6 +16,13 @@ export type RenderedPage = {
   measures: number;
 };
 
+export type SizingCandidate = {
+  /** Staff steps below the largest fitting staff (0 = largest). */
+  steps: number;
+  staffMm: number;
+  digitMm: number;
+};
+
 export type RenderedPart = {
   ordinal: number;
   name: string;
@@ -27,6 +34,8 @@ export type RenderedPart = {
   warnings: string[];
   /** Position attributes in the part's MusicXML as the browser import exported it. */
   positions: PositionCounts;
+  sizingCandidates?: SizingCandidate[];
+  moves?: { total: number; fingerings: number };
   ms: number;
 };
 

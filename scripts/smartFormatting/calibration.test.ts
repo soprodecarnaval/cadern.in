@@ -11,7 +11,7 @@ const matches = Object.fromEntries(MARKING_CLASSES.map((name) => [name, { hand: 
 
 /** A fingered part: the hand chose `handStaff` and `handDigit`; the browser drew F 0.9 at `browserStaff`. */
 const part = (handStaff: number, handDigit: number, browserStaff: number, fingered = true): PartMetrics => ({
-  part: "TUBA", fingered,
+  part: "TUBA", ordinal: 1, fingered,
   hand: { pages: 1, staffSpaceMm: handStaff, digitMm: handDigit, trim: noTrim, collisions: none, markings: { fingering: 1, staffText: 0, tempo: 0, rehearsal: 0, volta: 0, jump: 0 } },
   rendered: { pages: 1, staffSpaceMm: browserStaff, fingeringScale: 0.9, digitMm: 0.9 * browserStaff * 1.5, systems: 3, warnings: [], trim: noTrim, collisions: none, ms: 1 },
   staffDelta: browserStaff / handStaff - 1, digitDelta: null, match: matches, placements: [],
@@ -54,11 +54,28 @@ describe("calibrate", () => {
     expect(calibration.sizing.F_MIN).toBeGreaterThanOrEqual(1);
     expect(calibration.sizing.F_MAX).toBeLessThanOrEqual(1.35);
     expect(calibration.sizing.STAFF_MIN).toBeGreaterThanOrEqual(1.2);
-    // Fingered hand staves are two steps further below the browser's than the others.
-    expect(calibration.sizing.K).toBe(2);
+    expect(calibration.sizing.K).toBe(PLACEHOLDERS.K);
     expect(calibration.sizing.GAIN_MIN).toBe(PLACEHOLDERS.GAIN_MIN);
     expect(calibration.placeholders).toEqual(expect.arrayContaining(["sizing.GAIN_MIN", "sizing.FINGER_COMFORT", "cost.W_OVERLAP", "placement.volta"]));
     expect(calibration.placeholders).not.toContain("sizing.F_MIN");
+  });
+
+  it("fits the trade-off only to measured candidates from training scores", () => {
+    const candidate = { steps: 1, staffMm: 1.5, digitMm: 2.4 };
+    const sizing = results.map((found) => ({
+      ...found,
+      parts: found.parts.filter((p) => p.fingered).map((p) => ({
+        ...p,
+        hand: { ...p.hand, staffSpaceMm: candidate.staffMm, digitMm: candidate.digitMm },
+        sizingCandidates: [{ steps: 0, staffMm: 1.55, digitMm: 2.2 }, candidate],
+      })),
+    }));
+    const fitted = calibrate(results, 2, sizing);
+    expect(fitted.sizing.GAIN_MIN).toBeLessThanOrEqual(0.2);
+    expect(fitted.sizing.FINGER_COMFORT).toBeGreaterThan(2.2);
+    expect(fitted.evidence.sizingPartsWithTradeOff).toBe(fitted.corpus.trainScores);
+    expect(fitted.evidence.tradeOffTrainingError).toBe(0);
+    expect(fitted.placeholders).not.toContain("sizing.GAIN_MIN");
   });
 
   it("sets each class's default side and distance from the hand-formatted medians", () => {

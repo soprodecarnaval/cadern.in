@@ -23,6 +23,7 @@ export type ScoreResult = {
   overrides: Record<MarkingClass, OverrideCounts>;
   /** Position attributes in each part's MusicXML as the browser import exported it. */
   positions: PositionCounts[];
+  noHandPages?: boolean;
   error?: string;
   ms: number;
 };

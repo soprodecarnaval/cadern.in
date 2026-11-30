@@ -4,8 +4,9 @@
 // is only reported.
 import { createHash } from "node:crypto";
 import { MARKING_CLASSES, type MarkingClass, type Side } from "./markings";
-import { median, type PartMetrics } from "./metrics";
+import { median } from "./metrics";
 import { quantile } from "./report";
+import type { SizingCandidate } from "./rendered";
 import type { ScoreResult } from "./types";
 
 export const SPLIT_SEED = 45;
@@ -62,9 +63,40 @@ const summary = (values: readonly number[]) => ({
 });
 const nullable = (value: number | null) => value === null ? null : round(value);
 
+type SizingObservation = { handStaffMm: number; handDigitMm: number; candidates: SizingCandidate[] };
+
+function fitTradeOff(observations: readonly SizingObservation[], staffMin: number) {
+  const measurable = observations.filter(({ candidates }) => {
+    const largest = candidates[0];
+    return candidates.slice(1).some((candidate) => candidate.staffMm >= staffMin && candidate.digitMm > largest.digitMm);
+  });
+  if (measurable.length < 10) {return null;}
+  // The first fitting reduction meeting the thresholds is what production chooses. Minimize the
+  // average absolute relative error of staff space and digit height on parts where a choice exists.
+  let best: { k: number; gain: number; comfort: number; error: number } | null = null;
+  const gains = [0.4, 0.35, 0.45, 0.3, 0.5, 0.25, 0.55, 0.2, 0.6, 0.15, 0.1, 0.05];
+  const comforts = [2.6, 2.5, 2.7, 2.4, 2.8, 2.3, 2.9, 2.2, 3, 2.1, 3.1, 2, 3.2, 3.3, 3.4, 3.5, 3.6];
+  for (const k of [3, 2, 1]) {
+    for (const gain of gains) {
+      for (const comfort of comforts) {
+        const error = measurable.reduce((sum, { handStaffMm, handDigitMm, candidates }) => {
+          const largest = candidates[0];
+          const tradeOff = largest.digitMm < comfort && candidates.slice(1).find((candidate) =>
+            candidate.steps <= k && candidate.staffMm >= staffMin && candidate.digitMm - largest.digitMm >= gain - 1e-9,
+          );
+          const selected = tradeOff || largest;
+          return sum + Math.abs(selected.staffMm / handStaffMm - 1) + Math.abs(selected.digitMm / handDigitMm - 1);
+        }, 0) / (2 * measurable.length);
+        if (best === null || error < best.error - 1e-9) {best = { k, gain, comfort, error };}
+      }
+    }
+  }
+  return best && { ...best, n: measurable.length };
+}
+
 /** Fits the constants on the primary set's training split. */
-export function calibrate(results: readonly ScoreResult[], version = 1): Calibration {
-  const primary = results.filter((result) => result.score.set === "primary" && !result.error);
+export function calibrate(results: readonly ScoreResult[], version = 1, sizingResults: readonly ScoreResult[] = []): Calibration {
+  const primary = results.filter((result) => result.score.set === "primary" && !result.error && result.parts.length > 0);
   const train = primary.filter((result) => result.split === "train");
   const test = primary.filter((result) => result.split === "test");
   const parts = train.flatMap((result) => result.parts);
@@ -89,19 +121,16 @@ export function calibrate(results: readonly ScoreResult[], version = 1): Calibra
   const staffMin = enough ? floorTo(quantile(handStaff, 0.1)!, STAFF_STEP_MM) : PLACEHOLDERS.STAFF_MIN;
   if (!enough) {placeholders.push("sizing.F_MIN", "sizing.F_MAX", "sizing.STAFF_MIN");}
 
-  // The reach of the trade-off: how many more staff steps below the browser's staff the contributors
-  // went on fingered parts than on the parts without fingerings (whose staff nothing else limits).
-  // Bounded by 043's layout budget (K ≤ 3); without a positive reach the ticket's K stays.
-  const stepsOf = (list: readonly PartMetrics[]) => list.flatMap((part) => part.rendered.pages === 1 && part.hand.pages === 1 && part.rendered.staffSpaceMm && part.hand.staffSpaceMm
-    ? [(part.rendered.staffSpaceMm - part.hand.staffSpaceMm) / STAFF_STEP_MM] : []);
-  const steps = stepsOf(fingered);
-  const plainSteps = stepsOf(parts.filter((part) => !part.fingered));
-  const reach = steps.length >= 10 && plainSteps.length >= 10 ? median(steps)! - median(plainSteps)! : null;
-  const k = reach !== null && reach >= 0.5 ? Math.min(3, Math.round(reach)) : PLACEHOLDERS.K;
-  if (k === PLACEHOLDERS.K && (reach === null || reach < 0.5)) {placeholders.push("sizing.K");}
-  // GAIN_MIN and FINGER_COMFORT decide between two layouts the search finds; they can only be fitted
-  // against 043's search on this corpus. The evidence below is what that fit needs.
-  placeholders.push("sizing.GAIN_MIN", "sizing.FINGER_COMFORT");
+  const trainingIds = new Set(train.map((result) => result.score.id));
+  const observations: SizingObservation[] = sizingResults
+    .filter((result) => trainingIds.has(result.score.id) && result.split === "train")
+    .flatMap((result) => result.parts.flatMap((part) => {
+      const { staffSpaceMm, digitMm } = part.hand;
+      return staffSpaceMm && digitMm && part.sizingCandidates?.length
+        ? [{ handStaffMm: staffSpaceMm, handDigitMm: digitMm, candidates: part.sizingCandidates }] : [];
+    }));
+  const tradeOff = fitTradeOff(observations, staffMin);
+  if (!tradeOff) {placeholders.push("sizing.K", "sizing.GAIN_MIN", "sizing.FINGER_COMFORT");}
 
   const placement = Object.fromEntries(MARKING_CLASSES.map((name) => {
     const list = parts.flatMap((part) => part.handPlacements.filter((found) => found.class === name).map((found) => found.placement));
@@ -109,6 +138,7 @@ export function calibrate(results: readonly ScoreResult[], version = 1): Calibra
     const above = list.filter((found) => found.side === "above").length, below = list.filter((found) => found.side === "below").length;
     const side: "above" | "below" = above >= below ? "above" : "below";
     const onSide = list.filter((found) => found.side === side);
+    if (onSide.length < 10) { placeholders.push(`placement.${name}`); return [name, null]; }
     const distances = onSide.map((found) => found.dy);
     return [name, {
       side, distance: round(median(distances)!, 2), dx: round(median(onSide.map((found) => found.dx))!, 2),
@@ -125,7 +155,7 @@ export function calibrate(results: readonly ScoreResult[], version = 1): Calibra
       trainScores: train.length, trainParts: parts.length, testScores: test.length,
       testParts: test.reduce((n, result) => n + result.parts.length, 0), fingeredTrainParts: fingered.length,
     },
-    sizing: { F_MIN: fMin, F_MAX: Math.max(fMax, fMin), K: k, GAIN_MIN: PLACEHOLDERS.GAIN_MIN, STAFF_MIN: staffMin, FINGER_COMFORT: PLACEHOLDERS.FINGER_COMFORT, FINGER_DIGIT_PER_SCALE: digitPerScale },
+    sizing: { F_MIN: fMin, F_MAX: Math.max(fMax, fMin), K: tradeOff?.k ?? PLACEHOLDERS.K, GAIN_MIN: tradeOff?.gain ?? PLACEHOLDERS.GAIN_MIN, STAFF_MIN: staffMin, FINGER_COMFORT: tradeOff?.comfort ?? PLACEHOLDERS.FINGER_COMFORT, FINGER_DIGIT_PER_SCALE: digitPerScale },
     placement,
     cost: { ...COST_PLACEHOLDERS },
     placeholders,
@@ -136,9 +166,9 @@ export function calibrate(results: readonly ScoreResult[], version = 1): Calibra
       handDigitMm: summary(handDigits),
       browserDigitMm: summary(fingered.flatMap((part) => part.rendered.digitMm ?? [])),
       digitPerScale: summary(ratios),
-      staffStepsBelowBrowserFingered: summary(steps),
-      staffStepsBelowBrowserUnfingered: summary(plainSteps),
-      tradeOffReachSteps: reach === null ? null : round(reach, 2),
+      sizingPartsWithCandidates: observations.length,
+      sizingPartsWithTradeOff: tradeOff?.n ?? 0,
+      tradeOffTrainingError: tradeOff ? round(tradeOff.error, 4) : null,
       // Pairs for fitting GAIN_MIN and FINGER_COMFORT: the hand-chosen staff and digit height against
       // the baseline's, per fingered training part (no names).
       fingeredParts: fingered.map((part) => ({

@@ -26,20 +26,20 @@ const csvCell = (value: unknown) => {
 };
 const csv = (rows: readonly (readonly unknown[])[]) => rows.map((row) => row.map(csvCell).join(",")).join("\n") + "\n";
 
-type Group = { label: string; results: ScoreResult[] };
+type Group = { label: string; results: ScoreResult[]; smart?: boolean };
 
 function distribution(label: string, values: readonly number[], format: (value: number | null) => string) {
   return `| ${label} | ${values.length} | ${format(quantile(values, 0.1))} | ${format(median(values))} | ${format(quantile(values, 0.9))} |`;
 }
 
 /** The baseline section for one group of scores. */
-export function groupSection({ label, results }: Group): string {
+export function groupSection({ label, results, smart }: Group): string {
   const parts = results.flatMap((result) => result.parts);
   const errors = results.filter((result) => result.error);
   const fingered = parts.filter((part) => part.fingered);
   const lines: string[] = [`## ${label}`, ""];
-  lines.push(`Scores: ${results.length} (${errors.length} failed), parts compared: ${parts.length} (${fingered.length} with fingerings), hand parts without a browser part: ${results.reduce((n, result) => n + result.unmatchedParts.length, 0)}.`, "");
-  lines.push("### Pages and trim", "", "| | Browser (baseline) | Hand-formatted |", "|---|---|---|");
+  lines.push(`Scores: ${results.length} (${errors.length} failed, ${results.filter((result) => result.noHandPages).length} without hand-formatted SVGs), parts compared: ${parts.length} (${fingered.length} with fingerings), hand parts without a browser part: ${results.reduce((n, result) => n + result.unmatchedParts.length, 0)}.`, "");
+  lines.push("### Pages and trim", "", `| | Browser (${smart ? "smart" : "baseline"}) | Hand-formatted |`, "|---|---|---|");
   lines.push(`| Parts on more than one page | ${parts.filter((part) => part.rendered.pages > 1).length} (${percent(parts.filter((part) => part.rendered.pages > 1).length, parts.length)}) | ${parts.filter((part) => part.hand.pages > 1).length} (${percent(parts.filter((part) => part.hand.pages > 1).length, parts.length)}) |`);
   for (const side of SIDES) {
     const rendered = parts.filter((part) => part.rendered.trim[side] > 0), hand = parts.filter((part) => part.hand.trim[side] > 0);
@@ -111,7 +111,7 @@ export function groupSection({ label, results }: Group): string {
   return lines.join("\n");
 }
 
-export async function writeReport(out: string, results: readonly ScoreResult[], run: { elapsedMs: number; strip: boolean; sample: number | null }): Promise<void> {
+export async function writeReport(out: string, results: readonly ScoreResult[], run: { elapsedMs: number; suffix: string; mode: "baseline" | "sizing" | "smart"; sample: number | null }): Promise<void> {
   const primary = results.filter((result) => result.score.set === "primary");
   const secondary = results.filter((result) => result.score.set === "secondary");
   const groups: Group[] = [
@@ -120,11 +120,14 @@ export async function writeReport(out: string, results: readonly ScoreResult[], 
     { label: "Secondary set (older collections)", results: secondary },
   ].filter((group) => group.results.length);
   const header = [
-    `# Smart formatting corpus report (045)${run.strip ? " — MusicXML position attributes stripped" : ""}`, "",
-    `Baseline: today's renderer with the default profile, as a reformat would draw the parts the hand-formatted version has, with fingerings where it had them. Smart formatting (043/044) is not available yet, so only the baseline is reported.`, "",
+    `# Smart formatting corpus report (045)${run.suffix === "-stripped" ? " — MusicXML position attributes stripped" : ""}`, "",
+    run.mode === "smart" ? "Smart formatting: the upload run applied to each matched part, with geometry read after the saved moves." :
+      run.mode === "sizing" ? "Calibration candidates: parts with fingerings, measured at the largest fitting staff and up to three smaller staff sizes." :
+      "Baseline: the default profile, using the hand-formatted part selection and fingering choices.", "",
     `Run: ${results.length} scores${run.sample ? ` (deterministic sample of ${run.sample} per set)` : ""}, ${Math.round(run.elapsedMs / 1000)} s in total.`, "",
   ];
-  await writeFile(join(out, run.strip ? "report-stripped.md" : "report.md"), [...header, ...groups.map(groupSection)].join("\n"));
+  const { suffix } = run;
+  await writeFile(join(out, `report${suffix}.md`), [...header, ...groups.map((group) => groupSection({ ...group, smart: run.mode === "smart" }))].join("\n"));
 
   const partRows: unknown[][] = [[
     "set", "split", "collection", "score", "part", "fingered", "hand_pages", "browser_pages", "hand_staff_mm", "browser_staff_mm", "staff_delta",
@@ -149,7 +152,6 @@ export async function writeReport(out: string, results: readonly ScoreResult[], 
       }
     }
   }
-  const suffix = run.strip ? "-stripped" : "";
   await writeFile(join(out, `parts${suffix}.csv`), csv(partRows));
   await writeFile(join(out, `markings${suffix}.csv`), csv(markingRows));
 }
@@ -178,6 +180,64 @@ export function calibrationSection(calibration: Calibration): string {
       ? `- ${name}: n ${stats.n ?? 0}, ${[stats.p05, stats.p25, stats.median, stats.p75, stats.p95].map((v) => fixed(v, 3)).join(" / ")}`
       : `- ${name}: ${fixed(stats, 2)}`);
   }
-  lines.push("", "The hand-chosen and baseline sizes of every fingered training part are in calibration.json (evidence.fingeredParts), for fitting GAIN_MIN and FINGER_COMFORT against 043's search.", "");
+  lines.push("", "The hand-chosen and baseline sizes of every fingered training part are in calibration.json (evidence.fingeredParts).", "");
   return lines.join("\n");
+}
+
+
+/** Paired baseline, smart and hand-formatting metrics for the held-out primary scores. */
+export async function writeComparison(out: string, baseline: readonly ScoreResult[], smart: readonly ScoreResult[]): Promise<void> {
+  const baselineScores = new Map(baseline.map((result) => [result.score.id, result]));
+  const tested = smart.filter((result) => result.score.set === "primary" && result.split === "test");
+  const pairs = tested.flatMap((result) => {
+    const originals = baselineScores.get(result.score.id)?.parts ?? [];
+    const byOrdinal = new Map(originals.map((part) => [part.ordinal, part]));
+    return result.parts.flatMap((part) => {
+      const original = byOrdinal.get(part.ordinal);
+      return original ? [{ score: result.score, baseline: original, smart: part }] : [];
+    });
+  });
+  const compare = (part: "baseline" | "smart") => {
+    const parts = pairs.map((pair) => pair[part]);
+    const counts = {
+      moreThanOnePage: parts.filter((p) => p.rendered.pages > 1).length,
+      trimmed: parts.filter((p) => SIDES.some((side) => p.rendered.trim[side] > 0)).length,
+      collisions: parts.reduce((sum, p) => sum + p.rendered.collisions.count, 0),
+      collisionTarget: parts.filter((p) => p.rendered.collisions.count <= p.hand.collisions.count).length,
+      staffDelta: median(parts.flatMap((p) => p.staffDelta === null ? [] : [Math.abs(p.staffDelta)])),
+      digitDelta: median(parts.flatMap((p) => p.digitDelta === null ? [] : [Math.abs(p.digitDelta)])),
+    };
+    return counts;
+  };
+  const b = compare("baseline"), s = compare("smart");
+  const moves = pairs.reduce((totals, { smart: part }) => ({
+    all: totals.all + (part.moves?.total ?? 0),
+    fingerings: totals.fingerings + (part.moves?.fingerings ?? 0),
+  }), { all: 0, fingerings: 0 });
+  const lines = [
+    "# Smart formatting on held-out primary scores", "",
+    `${tested.length} selected scores, ${tested.filter((result) => result.error).length} smart runs failed. Paired ${pairs.length} of ${tested.reduce((n, result) => n + result.parts.length, 0)} smart-rendered parts with their baseline.`, "",
+    "| Measure | Baseline | Smart |", "|---|---:|---:|",
+    `| Parts on more than one page | ${b.moreThanOnePage} | ${s.moreThanOnePage} |`,
+    `| Parts trimmed on any side | ${b.trimmed} | ${s.trimmed} |`,
+    ...SIDES.map((side) => `| Parts trimmed at the ${side} | ${pairs.filter((p) => p.baseline.rendered.trim[side] > 0).length} | ${pairs.filter((p) => p.smart.rendered.trim[side] > 0).length} |`),
+    `| Median absolute staff-size difference from hand | ${signedPercent(b.staffDelta)} | ${signedPercent(s.staffDelta)} |`,
+    `| Median absolute fingering-size difference from hand | ${signedPercent(b.digitDelta)} | ${signedPercent(s.digitDelta)} |`,
+    `| Collisions | ${b.collisions} | ${s.collisions} |`,
+    `| Parts with at most as many collisions as hand | ${percent(b.collisionTarget, pairs.length)} | ${percent(s.collisionTarget, pairs.length)} |`,
+    `| Applied moves | — | ${moves.all} |`,
+    `| Fingering moves | — | ${moves.fingerings} (${percent(moves.fingerings, moves.all)}) |`,
+    "",
+  ];
+  const layoutKeys = ["pages", "staffSpaceMm", "digitMm"] as const;
+  const headings = [...layoutKeys, ...SIDES.map((side) => `trim_${side}`), "collisions"];
+  const layout = (part: PartMetrics["rendered"] | PartMetrics["hand"]) =>
+    [...layoutKeys.map((key) => part[key]), ...SIDES.map((side) => part.trim[side]), part.collisions.count];
+  await writeFile(join(out, "comparison.md"), lines.join("\n"));
+  await writeFile(join(out, "comparison.csv"), csv([
+    ["collection", "score", "part", ...["hand", "baseline", "smart"].flatMap((label) => headings.map((key) => `${label}_${key}`)), "smart_moves", "smart_fingering_moves"],
+    ...pairs.map(({ score, baseline: base, smart: part }) => [
+      score.collection, score.stem, part.part, ...layout(part.hand), ...layout(base.rendered), ...layout(part.rendered), part.moves?.total, part.moves?.fingerings,
+    ]),
+  ]));
 }

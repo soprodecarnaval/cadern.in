@@ -4,7 +4,7 @@ import { overlapsOf, trimOf, type Box, type Overlap, type PageGeometry, type Sid
 import { MARKING_CLASSES, markingsOf, matchMarkings, withFileTexts, type ClassMatch, type MarkingClass, type Marking, type Placement } from "./markings";
 import type { MscxPart } from "./mscx";
 import type { MuseScorePage } from "./museScoreSvg";
-import type { RenderedPart } from "./rendered";
+import type { RenderedPart, SizingCandidate } from "./rendered";
 
 /** Overlaps smaller than this, in staff spaces², are boxes touching, not collisions. */
 export const COLLISION_MIN_AREA = 0.1;
@@ -58,6 +58,7 @@ export type PlacementPair = { class: MarkingClass; hand: Placement; rendered: Pl
 
 export type PartMetrics = {
   part: string;
+  ordinal: number;
   fingered: boolean;
   hand: {
     pages: number;
@@ -86,6 +87,8 @@ export type PartMetrics = {
   placements: PlacementPair[];
   /** Placements of every hand-formatted marking (matched or not), for the per-class defaults. */
   handPlacements: { class: MarkingClass; placement: Placement }[];
+  sizingCandidates?: SizingCandidate[];
+  moves?: RenderedPart["moves"];
 };
 
 /**
@@ -125,6 +128,7 @@ export function partMetrics(hand: readonly MuseScorePage[], file: MscxPart | nul
   const renderedDigit = median(renderedMarkings.flatMap((found) => found.digitMm !== undefined ? [found.digitMm] : []));
   return {
     part: rendered.name,
+    ordinal: rendered.ordinal,
     fingered: rendered.fingered,
     hand: {
       pages: hand.length, staffSpaceMm: round(handStaff), digitMm: round(handDigit),
@@ -141,5 +145,7 @@ export function partMetrics(hand: readonly MuseScorePage[], file: MscxPart | nul
     placements: match.pairs.map((pair) => ({ class: pair.hand.class, hand: pair.hand.placement, rendered: pair.rendered.placement,
       sameMeasure: pair.hand.measure >= 0 && pair.hand.measure === pair.rendered.measure })),
     handPlacements: handMarkings.map((found) => ({ class: found.class, placement: found.placement })),
+    sizingCandidates: rendered.sizingCandidates,
+    moves: rendered.moves,
   };
 }

@@ -6,13 +6,18 @@
 import { createScoreLibrary } from "../../src/lib/browserScore/index";
 import type { Part } from "../../src/lib/browserScore/types";
 import { pirataInstrument } from "../../src/lib/instruments";
+import { applyManualOffsets, manualOffsetsFor } from "../../src/lib/scoreRender/collisionSvg";
 import { profileWithChoices } from "../../src/lib/scoreRender/renderForUpload";
 import { caderninhoPartTransform } from "../../src/lib/scoreRender/partTransform";
 import { libraryOptionsFor, resolvePartFormatting, sheetLayoutFor } from "../../src/lib/scoreRender/profile";
 import { pageGeometry, type PageGeometry } from "../../src/lib/smartFormatting/geometry";
-import { choicesFrom, partRows } from "../../src/tsx/screens/upload/enviarState";
+import { runSmartFormatting } from "../../src/lib/smartFormatting";
+import { applySmartFormatting, choicesFrom, initialState, partRows } from "../../src/tsx/screens/upload/enviarState";
 import { DEFAULT_FORMATTING_PROFILE, type FormattingProfile } from "../../types/formattingProfile";
 import { partKeyOf, POSITION_ELEMENTS, type PositionCounts, type RenderedPart, type RenderedScore } from "./rendered";
+
+import type { Calibration } from "./calibration";
+import { measureSizingCandidates } from "./sizingCandidates";
 
 export type RenderRequest = {
   bytes: number[];
@@ -22,6 +27,8 @@ export type RenderRequest = {
   /** Drop MusicXML position attributes before rendering (to see whether the renderer uses them). */
   stripPositions?: boolean;
   profile?: FormattingProfile;
+  mode: "baseline" | "sizing" | "smart";
+  sizing?: Calibration["sizing"];
 };
 
 const POSITION_ATTRIBUTES = ["default-x", "default-y", "relative-x", "relative-y"];
@@ -78,20 +85,57 @@ export async function renderScore(request: RenderRequest): Promise<RenderedScore
       });
       choices = choicesFrom(rows);
       effective = profileWithChoices(profile, catalog.parts, choices);
+      const setEffectiveProfile = (next: FormattingProfile) => {
+        if (next === effective) {return;}
+        for (const part of catalog.parts) {
+          if (JSON.stringify(resolvePartFormatting(effective, part)) !== JSON.stringify(resolvePartFormatting(next, part))) {
+            session.invalidate({ kind: "part", partId: part.id });
+          }
+        }
+        effective = next;
+      };
+      const targets = choices.flatMap((choice) => {
+        const part = catalog.parts.find((candidate) => candidate.ordinal === choice.ordinal);
+        return part ? [{ part, instrument: choice.instrument }] : [];
+      });
+      const before = effective;
+      const smart = request.mode === "smart" ? await runSmartFormatting(session, targets, before, {
+        signal: new AbortController().signal,
+        useProfile: setEffectiveProfile,
+      }) : null;
+      if (smart) {setEffectiveProfile(applySmartFormatting({ ...initialState(), rows, profile: before }, smart).profile);}
       const parts: RenderedPart[] = [];
       for (const choice of choices) {
+        if (request.mode === "sizing" && !choice.fingerings) {continue;}
         const part = catalog.parts.find((candidate) => candidate.ordinal === choice.ordinal) as Part;
         const view = { kind: "part" as const, partId: part.id };
         const started = performance.now();
+        const sizingCandidates = request.mode === "sizing" && choice.fingerings
+          ? await measureSizingCandidates(session, part, effective, request.sizing)
+          : undefined;
         const { pageCount } = await session.getPages(view);
         const pages: { geometry: PageGeometry; texts: Record<string, string>; digitMm: Record<string, number>; measures: number }[] = [];
-        let layout = null, warnings: string[] = [];
+        const smartPart = smart?.parts.find((found) => found.ordinal === part.ordinal);
+        const offsets = smart ? manualOffsetsFor(effective, part.ordinal) ?? [] : [];
+        let layout = null;
+        let warnings: string[] = smartPart?.warnings.map((warning) => warning.kind) ?? [];
+        const moves = smart ? { total: 0, fingerings: 0 } : undefined;
         for (let number = 1; number <= pageCount; number++) {
           const page = await session.renderPage(view, number, { expectedRevision: catalog.revision });
           layout = page.layout ?? null;
           warnings = [...new Set([...warnings, ...page.warnings.map((warning) => warning.code)])];
           if (!page.boxes) {throw new Error("The page has no bounding boxes");}
-          const document = new DOMParser().parseFromString(page.boxes.svg, "image/svg+xml");
+          const pageOffsets = number === 1 ? offsets : [];
+          const adjusted = applyManualOffsets(page.boxes.svg, pageOffsets);
+          if (moves && pageOffsets.length) {
+            const applied = pageOffsets.filter((offset) => !adjusted.unmatched.includes(offset));
+            const raw = new DOMParser().parseFromString(page.boxes.svg, "image/svg+xml");
+            moves.total = applied.length;
+            moves.fingerings = applied.filter(({ target }) =>
+              "id" in target && raw.getElementById(target.id)?.classList.contains("fing")).length;
+            if (adjusted.unmatched.length) {warnings.push("unmatched-smart-offsets");}
+          }
+          const document = new DOMParser().parseFromString(adjusted.svg, "image/svg+xml");
           const geometry = pageGeometry(document, page.boxes.fingerings);
           const scale = new Map(page.boxes.fingerings.map((placement) => [placement.id, placement.scale]));
           const texts: Record<string, string> = {};
@@ -120,6 +164,7 @@ export async function renderScore(request: RenderRequest): Promise<RenderedScore
         parts.push({
           ordinal: part.ordinal, name: part.name, key: partKeyOf(part.name), instrument: choice.instrument,
           fingered: !!choice.fingerings, pages, layout, warnings, positions: positions.get(part.id) ?? {},
+          sizingCandidates, moves,
           ms: Math.round(performance.now() - started),
         });
       }
