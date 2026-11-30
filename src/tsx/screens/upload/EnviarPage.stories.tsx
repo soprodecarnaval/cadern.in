@@ -639,3 +639,39 @@ export const SmartFormattingResult: Story = {
     await expect(canvas.getByRole("spinbutton", { name: "Tamanho da pauta (mm)" })).toHaveValue("1,45");
   },
 };
+
+
+export const SmartFormattingCollisionOverlay: Story = {
+  args: {
+    state: {
+      ...formatting,
+      editing: 2,
+      smartFormatting: {
+        ...formatting.smartFormatting,
+        overlays: {
+          2: {
+            widthMm: 171.7, heightMm: 98.2,
+            moved: [{ x: 25, y: 12, w: 6, h: 5 }],
+            unresolved: [{ x: 48, y: 29, w: 10, h: 7 }],
+          },
+        },
+      },
+    },
+    smartFormatting: smartHandlers,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const toggle = canvas.getByRole("checkbox", { name: "Mostrar ajustes" });
+    const label = "Marcações movidas e colisões pendentes";
+    await expect(toggle).not.toBeChecked();
+    await expect(canvas.queryByRole("img", { name: label })).toBeNull();
+    await userEvent.click(toggle);
+    const overlay = canvas.getByRole("img", { name: label });
+    await expect(overlay.querySelector(".enviar-smart-moved")).toBeVisible();
+    await expect(overlay.querySelector(".enviar-smart-unresolved")).toBeVisible();
+    const sheet = canvas.getByTitle("Página de Trompete");
+    await expect(sheet.getAttribute("srcdoc")).not.toContain("enviar-smart-overlay");
+    await userEvent.click(toggle);
+    await expect(canvas.queryByRole("img", { name: label })).toBeNull();
+  },
+};

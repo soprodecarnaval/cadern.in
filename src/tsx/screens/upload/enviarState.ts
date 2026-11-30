@@ -15,8 +15,8 @@ import { DEFAULT_FORMATTING_PROFILE } from "../../../../types/formattingProfile"
 import type { RepinOutcome, UploadChecks } from "../../../lib/uploadFlow";
 import type { UploadProgress } from "../../../lib/uploadScore";
 import type { UploadTarget } from "../../../lib/uploadTarget";
-import type { SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
-import { moveMarking, readManualOffsets } from "../../../lib/scoreRender/collisionSvg";
+import type { SmartFormattingOverlay, SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
+import { applyManualOffsets, moveMarking, readManualOffsets } from "../../../lib/scoreRender/collisionSvg";
 
 export type Step = "arquivo" | "partes" | "dados" | "formatacao" | "enviar" | "feito";
 export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] = [
@@ -206,6 +206,7 @@ export type SmartFormattingSnapshot = {
   profile: FormattingProfile;
   collisions: Readonly<Record<number, CollisionDraft>>;
   review: Readonly<Record<number, readonly SmartFormattingReason[]>>;
+  overlays: Readonly<Record<number, SmartFormattingOverlay>>;
 };
 
 export type SmartFormattingState = {
@@ -215,11 +216,12 @@ export type SmartFormattingState = {
   dialog: "import" | "button" | null;
   /** Why parts adjusted by the last run need a look, by ordinal. */
   review: Readonly<Record<number, readonly SmartFormattingReason[]>>;
+  overlays: Readonly<Record<number, SmartFormattingOverlay>>;
   /** The report of the last run, with its undo snapshot, until dismissed or undone. */
   notice: { id: number; adjusted: number; review: number; undo: SmartFormattingSnapshot } | null;
 };
 
-export const initialSmartFormatting = (): SmartFormattingState => ({ offered: false, dialog: null, review: {}, notice: null });
+export const initialSmartFormatting = (): SmartFormattingState => ({ offered: false, dialog: null, review: {}, overlays: {}, notice: null });
 
 export type Status =
   | { kind: "idle" }
@@ -336,6 +338,7 @@ const offsetsFromMoves = (page: SmartFormattingResult["parts"][number]["pages"][
 export function applySmartFormatting(state: EnviarState, result: SmartFormattingResult): Pick<EnviarState, "profile" | "collisions" | "smartFormatting"> {
   let profile = state.profile;
   const collisions = { ...state.collisions };
+  const overlays = { ...state.smartFormatting.overlays };
   const review: Record<number, readonly SmartFormattingReason[]> = { ...state.smartFormatting.review };
   // Every part the run looked at, and those whose settings or positions it changed.
   const processed: number[] = [];
@@ -359,11 +362,25 @@ export function applySmartFormatting(state: EnviarState, result: SmartFormatting
       }
     }
     const page = part.pages.find((candidate) => candidate.page === 1);
+    if (page && (page.overlay.moved.length || page.overlay.unresolved.length)) {
+      overlays[part.ordinal] = page.overlay;
+    } else {
+      delete overlays[part.ordinal];
+    }
     if (page) {
-      if (!adjusted.includes(part.ordinal)) {adjusted.push(part.ordinal);}
-      profile = { ...profile, manualOffsets: { ...profile.manualOffsets, [part.ordinal]: offsetsFromMoves(page) } };
-      // Rebuilt from the offsets when the page is drawn again.
-      delete collisions[part.ordinal];
+      const previousOffsets = profile.manualOffsets?.[part.ordinal];
+      const onOtherPages = previousOffsets?.length && part.warnings.some((warning) => warning.kind === "overflow")
+        ? applyManualOffsets(page.svg, previousOffsets, false).unmatched
+        : [];
+      const offsets = [...offsetsFromMoves(page), ...onOtherPages];
+      const positionsChanged = JSON.stringify(offsets) !== JSON.stringify(previousOffsets ?? [])
+        || (previousOffsets === undefined && !!collisions[part.ordinal]?.history.length);
+      if (positionsChanged) {
+        if (!adjusted.includes(part.ordinal)) {adjusted.push(part.ordinal);}
+        profile = { ...profile, manualOffsets: { ...profile.manualOffsets, [part.ordinal]: offsets } };
+        // Rebuilt from the offsets when the page is drawn again.
+        delete collisions[part.ordinal];
+      }
     }
     const reasons: SmartFormattingReason[] = [...part.warnings];
     if (part.unresolved.length && !reasons.some((reason) => reason.kind === "unresolved-collision")) {
@@ -381,11 +398,12 @@ export function applySmartFormatting(state: EnviarState, result: SmartFormatting
       ...state.smartFormatting,
       dialog: null,
       review,
+      overlays,
       notice: {
         id: previous + 1,
         adjusted: processed.length,
         review: processed.filter((ordinal) => review[ordinal]?.length).length,
-        undo: { profile: state.profile, collisions: state.collisions, review: state.smartFormatting.review },
+        undo: { profile: state.profile, collisions: state.collisions, review: state.smartFormatting.review, overlays: state.smartFormatting.overlays },
       },
     },
   };
@@ -398,7 +416,7 @@ export function undoSmartFormatting(state: EnviarState): Pick<EnviarState, "prof
   return {
     profile: undo.profile,
     collisions: undo.collisions,
-    smartFormatting: { ...state.smartFormatting, review: undo.review, notice: null },
+    smartFormatting: { ...state.smartFormatting, review: undo.review, overlays: undo.overlays, notice: null },
   };
 }
 

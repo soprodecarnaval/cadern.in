@@ -106,10 +106,6 @@ const childElements = (parent: Node): Element[] =>
 const nameOf = (node: Node) => (node as Element).localName ?? node.nodeName;
 const numbers = (value: string | null) => (value ?? "").trim().split(/[\s,]+/).map(Number);
 const round = (mm: number) => Math.round(mm * 100) / 100;
-const groups = (document: Document): Element[] => Array.from(document.getElementsByTagName("g"));
-/** The groups Verovio draws for elements of one class (not their bounding-box groups). */
-const elementsOf = (document: Document, name: string) =>
-  groups(document).filter((g) => classOf(g)[0] === name && !classOf(g).includes("bounding-box"));
 
 /** The nearest ancestor `g` (or `svg`) of a node. */
 function groupOf(node: Node): Element | null {
@@ -157,16 +153,31 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
   const mm = widthMm / unitsWide;
   if (!(mm > 0)) {throw new Error("Not a Verovio page");}
 
-  const systems = elementsOf(document, "system");
-  const measures = elementsOf(document, "measure");
+  const groupNames = new Map<Element, string>();
+  const systems = new Map<Element, number>();
+  const measures = new Map<Element, number>();
+  const staffGroups: Element[] = [];
+  const boxGroups: Element[] = [];
+  for (const group of Array.from(document.getElementsByTagName("g"))) {
+    const classes = classOf(group);
+    if (classes.includes("bounding-box")) {
+      boxGroups.push(group);
+      continue;
+    }
+    const name = classes[0];
+    groupNames.set(group, name);
+    if (name === "system") {systems.set(group, systems.size);}
+    if (name === "measure") {measures.set(group, measures.size);}
+    if (name === "staff") {staffGroups.push(group);}
+  }
   const placements = new Map(fingerings.map((placement) => [placement.id, placement]));
 
   // Staff lines: horizontal paths directly in a staff group, merged across the system's measures
   // (page units until converted).
-  const staves = systems.map(() => new Map<number, StaffLines>());
+  const staves = Array.from(systems, () => new Map<number, StaffLines>());
   let staffSpace = NaN;
-  for (const staff of elementsOf(document, "staff")) {
-    const system = ancestor(staff, (element) => classOf(element)[0] === "system");
+  for (const staff of staffGroups) {
+    const system = ancestor(staff, (element) => systems.has(element));
     const paths = childElements(staff).filter((child) => nameOf(child) === "path");
     const lines = paths
       .map((path) => /^M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*L\s*(-?[\d.]+)[\s,]+(-?[\d.]+)$/.exec(path.getAttribute("d") ?? ""))
@@ -177,7 +188,7 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
     const xs = lines.flatMap((line) => [Number(line[1]) + dx, Number(line[3]) + dx]);
     const top = Math.min(...ys), bottom = Math.max(...ys);
     if (Number.isNaN(staffSpace)) {staffSpace = (bottom - top) / (lines.length - 1);}
-    const merged = staves[systems.indexOf(system)];
+    const merged = staves[systems.get(system)!];
     const known = merged.get(top);
     merged.set(top, { top, bottom, left: Math.min(known?.left ?? Infinity, ...xs), right: Math.max(known?.right ?? -Infinity, ...xs) });
   }
@@ -185,10 +196,9 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
   // Each box rect belongs to the nearest group around its bounding-box group: the element itself,
   // or, for text, the element whose <text> holds it.
   const owners = new Map<Element, Rect>();
-  for (const box of groups(document)) {
-    if (!classOf(box).includes("bounding-box")) {continue;}
+  for (const box of boxGroups) {
     const owner = groupOf(box);
-    if (!owner || SVG_CONTAINERS.has(classOf(owner)[0])) {continue;}
+    if (!owner || SVG_CONTAINERS.has(groupNames.get(owner) ?? classOf(owner)[0])) {continue;}
     for (const rect of childElements(box).filter((child) => nameOf(child) === "rect")) {
       const [x, y, w, h] = ["x", "y", "width", "height"].map((name) => Number(rect.getAttribute(name)));
       if (![x, y, w, h].every(Number.isFinite) || (w <= 0 && h <= 0)) {continue;}
@@ -198,7 +208,7 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
       // Verovio leaves the box of a system's label where the system was before vertical
       // justification: hang a text box that misses its own baseline from that baseline.
       if (text && Number.isFinite(ty) && (ty < y || ty > y + h)) {area = { ...area, y: Math.round(ty - h * TEXT_ASCENT) };}
-      const placement = classOf(owner)[0] === "fing" ? placements.get(owner.getAttribute("id") ?? "") : undefined;
+      const placement = groupNames.get(owner) === "fing" ? placements.get(owner.getAttribute("id") ?? "") : undefined;
       if (placement) {
         // Enlarged about the text's anchor point, then moved to the placed baseline.
         const s = placement.scale;
@@ -222,17 +232,17 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
   };
   if (!geometry.systems.length) {geometry.systems.push({ staves: [], elements: [] });}
   for (const [owner, rect] of owners) {
-    const name = classOf(owner)[0];
-    const system = ancestor(owner, (element) => classOf(element)[0] === "system");
-    const measure = ancestor(owner, (element) => classOf(element)[0] === "measure");
+    const name = groupNames.get(owner) ?? classOf(owner)[0];
+    const system = ancestor(owner, (element) => systems.has(element));
+    const measure = ancestor(owner, (element) => measures.has(element));
     const startId = owner.getAttribute("data-startid")?.replace(/^#/, "");
     const box: Box = {
       id: owner.getAttribute("id") ?? "", kind: KINDS[name] ?? "symbol", class: name,
       x: round(rect.x * mm), y: round(rect.y * mm), w: round(rect.w * mm), h: round(rect.h * mm),
       ...(startId ? { startId } : {}),
       movable: MOVABLE.has(name),
-      measure: measure ? measures.indexOf(measure) : -1,
-      system: Math.max(0, system ? systems.indexOf(system) : 0),
+      measure: measure ? measures.get(measure)! : -1,
+      system: system ? systems.get(system)! : 0,
     };
     geometry.systems[box.system].elements.push(box);
   }
