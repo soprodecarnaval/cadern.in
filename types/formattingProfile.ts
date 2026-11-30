@@ -76,6 +76,16 @@ export const zFormattingProfile = zPartFormatting.extend({
   arrangementStaffSpacing: z.number().int().min(0).max(48).optional(),
   /** Overrides keyed by part name (the name of the part in the .mscz). */
   parts: z.record(z.string(), zPartFormatting).optional(),
+  /**
+   * Smart formatting (040–041), metadata only: the version of its constants that last ran and
+   * the ordinals of the parts it adjusted. The renderer ignores it.
+   */
+  smartFormatting: z
+    .object({
+      version: z.number().int().nonnegative(),
+      parts: z.array(z.number().int().nonnegative()),
+    })
+    .optional(),
 });
 
 export type FingeringSettings = z.infer<typeof zFingering>;
