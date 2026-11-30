@@ -364,12 +364,12 @@ function withBreaks(musicXml, starts) {
 
 // Staff sizes tried for a songbook sheet, largest first (half a staff space, tenths of a millimetre),
 // in steps of 0.05 mm of staff space.
-const SHEET_UNITS = Array.from({ length: 23 }, (_, i) => 10.5 - i * 0.25);
+export const SHEET_UNITS = Array.from({ length: 23 }, (_, i) => 10.5 - i * 0.25);
 // Horizontal spacing calibrated on the 2026 caderninhos: at these values the staff size matches what
 // the caderninhoFormatter plugin chose in MuseScore (median within 2% on parts without fingerings).
 const SHEET_SPACING = { spacingLinear: 0.21, spacingNonLinear: 0.6, spacingSystem: 4 };
 // Tried, in order, when a part fits one page at no staff size with its own spacing.
-const TIGHTER_SPACING = [{ spacingLinear: 0.15, spacingNonLinear: 0.55 }, { spacingLinear: 0.1, spacingNonLinear: 0.5 }];
+export const TIGHTER_SPACING = [{ spacingLinear: 0.15, spacingNonLinear: 0.55 }, { spacingLinear: 0.1, spacingNonLinear: 0.5 }];
 
 /**
  * Index of the largest staff size (units, largest first) at which `fit` reports 'fits', or null.
@@ -404,24 +404,11 @@ function largestFitting(units, fit) {
 }
 
 /**
- * Draw one part as a songbook sheet: the music only, sized to fit `area` on a
- * single page when possible, at the largest staff size, with systems balanced.
- * `layout` fixes what the caller does not want searched: the staff size
- * (`unit`), the number of systems, and Verovio's horizontal and system spacing.
- * When the part does not fit one page, the best attempt (smallest staff, or the
- * fixed one) is returned on more pages; music is never cut off.
- * @param {string} musicXml single-part MusicXML without <print> elements.
- * @param {{ widthMm: number, heightMm: number }} area
- * @param {number[]} widths relative content width of each measure, in order.
- * With `boundingBoxes`, each page is also returned with Verovio's bounding boxes (svgBoundingBoxes)
- * for smart formatting's page geometry: `boxes[n].svg` is page n with the box markup, drawn where
- * Verovio placed the fingerings, and `boxes[n].fingerings` how placeFingerings then moved them.
- * `pages` stay exactly the pages drawn without the option; the box markup is never in them.
- * @param {{ unit?: number, systems?: number, spacingLinear?: number, spacingNonLinear?: number, spacingSystem?: number, evenNoteSpacing?: boolean, fingeringScale?: number, boundingBoxes?: boolean }} [layout]
- * @returns {Promise<{ pages: string[], staffSpaceMm: number, systems: number, contentHeightMm: number, boxes?: { svg: string, fingerings: { id: string, dy: number, scale: number, clampedBy: number }[] }[] } | { error: 'load' }>}
+ * The layout of one part as a songbook sheet, shared by renderSheet and measureSheet: the Verovio
+ * options for a staff size (`unit`), `draw` (lays the part out, returns the page count) and `fit`
+ * ('fits' when the part takes one page at `unit`, its systems then balanced and drawn).
  */
-export async function renderSheet(musicXml, area, widths, layout = {}, includePlayback = false) {
-    const tk = await load();
+function sheetLayout(tk, musicXml, area, widths, layout) {
     // Balancing works on blocks: a multi-measure rest is one, never split by a system break.
     const blocks = measureBlocks(musicXml, widths);
     const measures = blocks.length;
@@ -432,15 +419,11 @@ export async function renderSheet(musicXml, area, widths, layout = {}, includePl
         spacingSystem: range(layout.spacingSystem, 0, 12, SHEET_SPACING.spacingSystem),
         fingeringScale: range(layout.fingeringScale, 0.3, 2, 0.9)
     };
-    // When nothing fits, smaller fingerings are tried, as the plugin shrinks the fingering font down
-    // to 7 pt; a fingering scale the caller fixed is kept.
-    const fingeringScales = Number.isFinite(layout.fingeringScale) ? [spacing.fingeringScale] : [0.9, 0.75, 0.6];
     // Parts with fingerings get FINGERING_ROOM above each system for the numbers (and above the first).
     const fingered = musicXml.includes('<fingering');
     const fontMultiplier = () => Math.max(1, spacing.fingeringScale / VEROVIO_FINGERING_MAX);
     // At scale 1 the digits are about 1.6 staff spaces tall. Reserve room for the extra height.
     const fingeringRoom = () => fingered ? FINGERING_ROOM + 1.7 * (fontMultiplier() - 1) : 0;
-    const boundingBoxes = layout.boundingBoxes === true;
     const options = (unit, starts, natural) => {
         // Above Verovio's largest unit the drawing is enlarged instead: laid out on a page `zoom`
         // times smaller, then scaled up to the area.
@@ -468,10 +451,50 @@ export async function renderSheet(musicXml, area, widths, layout = {}, includePl
         current = { unit, starts };
         return tk.getPageCount();
     };
+    const fixedSystems = Number.isInteger(layout.systems) && layout.systems > 0 ? Math.min(layout.systems, measures) : null;
+    const fit = unit => {
+        const count = draw(unit, null);
+        if (count === null) return { error: 'load' };
+        if (fixedSystems) return draw(unit, startsFor(fixedSystems)) === 1 ? 'fits' : 'overflow';
+        if (count !== 1) return 'overflow';
+        // As in MuseScore, the spacing decides how many systems there are; the largest staff that
+        // keeps them on one page wins. The measures are then balanced over those systems.
+        const auto = systems(tk.renderToSVG(1, false));
+        if (draw(unit, startsFor(auto)) === 1) return 'fits';
+        draw(unit, null);
+        return 'fits';
+    };
+    return { spacing, fingered, fontMultiplier, startsFor, fixedSystems, draw, fit, current: () => current };
+}
+
+/**
+ * Draw one part as a songbook sheet: the music only, sized to fit `area` on a
+ * single page when possible, at the largest staff size, with systems balanced.
+ * `layout` fixes what the caller does not want searched: the staff size
+ * (`unit`), the number of systems, and Verovio's horizontal and system spacing.
+ * When the part does not fit one page, the best attempt (smallest staff, or the
+ * fixed one) is returned on more pages; music is never cut off.
+ * @param {string} musicXml single-part MusicXML without <print> elements.
+ * @param {{ widthMm: number, heightMm: number }} area
+ * @param {number[]} widths relative content width of each measure, in order.
+ * With `boundingBoxes`, each page is also returned with Verovio's bounding boxes (svgBoundingBoxes)
+ * for smart formatting's page geometry: `boxes[n].svg` is page n with the box markup, drawn where
+ * Verovio placed the fingerings, and `boxes[n].fingerings` how placeFingerings then moved them.
+ * `pages` stay exactly the pages drawn without the option; the box markup is never in them.
+ * @param {{ unit?: number, systems?: number, spacingLinear?: number, spacingNonLinear?: number, spacingSystem?: number, evenNoteSpacing?: boolean, fingeringScale?: number, boundingBoxes?: boolean }} [layout]
+ * @returns {Promise<{ pages: string[], staffSpaceMm: number, systems: number, contentHeightMm: number, boxes?: { svg: string, fingerings: { id: string, dy: number, scale: number, clampedBy: number }[] }[] } | { error: 'load' }>}
+ */
+export async function renderSheet(musicXml, area, widths, layout = {}, includePlayback = false) {
+    const tk = await load();
+    const { spacing, fontMultiplier, startsFor, fixedSystems, draw, fit, current: drawn } = sheetLayout(tk, musicXml, area, widths, layout);
+    // When nothing fits, smaller fingerings are tried, as the plugin shrinks the fingering font down
+    // to 7 pt; a fingering scale the caller fixed is kept.
+    const fingeringScales = Number.isFinite(layout.fingeringScale) ? [spacing.fingeringScale] : [0.9, 0.75, 0.6];
+    const boundingBoxes = layout.boundingBoxes === true;
     const result = () => {
         const pages = [], placements = [];
         for (let n = 1; n <= tk.getPageCount(); n++) {
-            const placed = placeFingerings(withoutPlaceholders(tk.renderToSVG(n, false)), verovioScale(current.unit).verovioUnit, fontMultiplier());
+            const placed = placeFingerings(withoutPlaceholders(tk.renderToSVG(n, false)), verovioScale(drawn().unit).verovioUnit, fontMultiplier());
             pages.push(placed.svg);
             placements.push(placed.fingerings);
         }
@@ -487,8 +510,8 @@ export async function renderSheet(musicXml, area, widths, layout = {}, includePl
             boxes = placements.map((fingerings, index) => ({ svg: withoutPlaceholders(tk.renderToSVG(index + 1, false)), fingerings }));
             tk.setOptions({ svgBoundingBoxes: false });
         }
-        const playback = includePlayback ? partPlayback(tk, current.starts ? withBreaks(musicXml, current.starts) : musicXml, pages) : undefined;
-        const { unit, starts } = current;
+        const playback = includePlayback ? partPlayback(tk, drawn().starts ? withBreaks(musicXml, drawn().starts) : musicXml, pages) : undefined;
+        const { unit, starts } = drawn();
         const count = pages.reduce((sum, page) => sum + systems(page), 0);
         // Height the music needs, for the fill ratio: the lowest horizontal line (staff or ledger
         // line) with the systems packed at the top (no vertical justification), in the
@@ -506,19 +529,6 @@ export async function renderSheet(musicXml, area, widths, layout = {}, includePl
         }
         return { pages, playback, staffSpaceMm: unit / 5, systems: count, contentHeightMm, fingeringScale: spacing.fingeringScale,
             ...(boxes ? { boxes } : {}) };
-    };
-    const fixedSystems = Number.isInteger(layout.systems) && layout.systems > 0 ? Math.min(layout.systems, measures) : null;
-    const fit = unit => {
-        const count = draw(unit, null);
-        if (count === null) return { error: 'load' };
-        if (fixedSystems) return draw(unit, startsFor(fixedSystems)) === 1 ? 'fits' : 'overflow';
-        if (count !== 1) return 'overflow';
-        // As in MuseScore, the spacing decides how many systems there are; the largest staff that
-        // keeps them on one page wins. The measures are then balanced over those systems.
-        const auto = systems(tk.renderToSVG(1, false));
-        if (draw(unit, startsFor(auto)) === 1) return 'fits';
-        draw(unit, null);
-        return 'fits';
     };
     const fixedUnit = Number.isFinite(layout.unit) ? range(layout.unit, 4, MAX_FIXED_UNIT, SHEET_UNITS[0]) : null;
     // Dense parts that fit no staff size get tighter horizontal spacing (fewer, fuller systems)
@@ -544,4 +554,33 @@ export async function renderSheet(musicXml, area, widths, layout = {}, includePl
     const unit = fixedUnit ?? SHEET_UNITS[SHEET_UNITS.length - 1];
     if (draw(unit, fixedSystems ? startsFor(fixedSystems) : null) === null) return { error: 'load' };
     return result();
+}
+
+/**
+ * One candidate of smart formatting's sizing search (043): lays the part out as renderSheet would
+ * at the given staff size (`unit`), fingering scale and spacing, without searching any of them.
+ * When the part takes one page, that page is returned drawn with Verovio's bounding boxes, with how
+ * placeFingerings moved each fingering (as renderSheet's `boxes`), for the four-side trim check.
+ * Nothing else is drawn: no pages to store, no playback, no fill ratio.
+ * @param {string} musicXml single-part MusicXML without <print> elements.
+ * @param {{ widthMm: number, heightMm: number }} area
+ * @param {number[]} widths relative content width of each measure, in order.
+ * @param {{ unit?: number, systems?: number, spacingLinear?: number, spacingNonLinear?: number, spacingSystem?: number, evenNoteSpacing?: boolean, fingeringScale?: number }} [layout]
+ * @returns {Promise<{ pageCount: number, staffSpaceMm: number, fingeringScale: number, fingered: boolean, page?: { svg: string, fingerings: { id: string, dy: number, scale: number, clampedBy: number }[] } } | { error: 'load' }>}
+ */
+export async function measureSheet(musicXml, area, widths, layout = {}) {
+    const tk = await load();
+    const { spacing, fingered, fontMultiplier, fit } = sheetLayout(tk, musicXml, area, widths, layout);
+    const unit = Number.isFinite(layout.unit) ? range(layout.unit, 4, MAX_FIXED_UNIT, SHEET_UNITS[0]) : SHEET_UNITS[0];
+    const outcome = fit(unit);
+    if (outcome?.error) return outcome;
+    const measured = { staffSpaceMm: unit / 5, fingeringScale: spacing.fingeringScale, fingered };
+    if (outcome !== 'fits') return { ...measured, pageCount: tk.getPageCount() };
+    // As renderSheet's boxes: the page drawn first, for placeFingerings, then with the boxes.
+    const { fingerings } = placeFingerings(withoutPlaceholders(tk.renderToSVG(1, false)), verovioScale(unit).verovioUnit, fontMultiplier());
+    tk.setOptions({ svgBoundingBoxes: true });
+    tk.redoLayout();
+    const svg = withoutPlaceholders(tk.renderToSVG(1, false));
+    tk.setOptions({ svgBoundingBoxes: false });
+    return { ...measured, pageCount: 1, page: { svg, fingerings } };
 }

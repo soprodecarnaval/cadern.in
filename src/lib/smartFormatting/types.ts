@@ -25,8 +25,10 @@ export type SmartFormattingOptions = {
   signal: AbortSignal;
   onProgress?: (progress: SmartFormattingProgress) => void;
   /**
-   * Makes the session lay parts out with this profile, invalidating the parts it changes.
-   * The engine calls it before rendering a candidate; the caller restores the draft profile afterwards.
+   * Makes the session lay parts out with this profile, invalidating the parts it changes; the
+   * caller restores the draft profile afterwards. The sizing search (043) does not use it: it
+   * measures candidates with ScoreSession.measureSheet, which leaves the previews alone. Kept for
+   * steps that must draw pages with a candidate profile (044).
    */
   useProfile: (profile: FormattingProfile) => void;
 };
@@ -69,6 +71,8 @@ export type SmartFormattingPartResult = {
   formatting: {
     staffSize?: number;
     fingering?: { size?: number };
+    /** The horizontal spacing the sizes were found with, when the part's own fit no staff size (043). */
+    spacing?: { linear?: number; nonLinear?: number };
   };
   /**
    * Marking moves per page (044). A part with a page here has its hand-made positions replaced

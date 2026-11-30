@@ -10,7 +10,7 @@ import type { PartChoice } from "../../../lib/scoreRender/renderForUpload";
 import type { ScoreIdentity } from "../../../../types/metajson";
 import type { ScoreMetadata } from "../../../../types/docs";
 import { safeFilename } from "../../../lib/partFiles";
-import { partKey, partOverride, type PartRef } from "../../../lib/scoreRender/profile";
+import { partKey, partOverride, resolvePartFormatting, type PartRef } from "../../../lib/scoreRender/profile";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../../types/formattingProfile";
 import type { RepinOutcome, UploadChecks } from "../../../lib/uploadFlow";
 import type { UploadProgress } from "../../../lib/uploadScore";
@@ -337,19 +337,30 @@ export function applySmartFormatting(state: EnviarState, result: SmartFormatting
   let profile = state.profile;
   const collisions = { ...state.collisions };
   const review: Record<number, readonly SmartFormattingReason[]> = { ...state.smartFormatting.review };
+  // Every part the run looked at, and those whose settings or positions it changed.
+  const processed: number[] = [];
   const adjusted: number[] = [];
   for (const part of result.parts) {
     const row = state.rows.find((candidate) => candidate.ordinal === part.ordinal);
     if (!row) {continue;}
-    adjusted.push(part.ordinal);
-    const { staffSize, fingering } = part.formatting;
+    processed.push(part.ordinal);
+    const { staffSize, fingering, spacing } = part.formatting;
     const change: PartFormatting = {
       ...(staffSize !== undefined ? { staffSize } : {}),
       ...(fingering?.size !== undefined ? { fingering: { size: fingering.size } } : {}),
+      ...(spacing ? { spacing: { ...spacing } } : {}),
     };
-    if (Object.keys(change).length) {profile = withFormatting(profile, row, change);}
+    if (Object.keys(change).length) {
+      const changed = withFormatting(profile, row, change);
+      // A result equal to the part's settings changes nothing (and is not recorded as a change).
+      if (JSON.stringify(resolvePartFormatting(changed, row)) !== JSON.stringify(resolvePartFormatting(profile, row))) {
+        profile = changed;
+        adjusted.push(part.ordinal);
+      }
+    }
     const page = part.pages.find((candidate) => candidate.page === 1);
     if (page) {
+      if (!adjusted.includes(part.ordinal)) {adjusted.push(part.ordinal);}
       profile = { ...profile, manualOffsets: { ...profile.manualOffsets, [part.ordinal]: offsetsFromMoves(page) } };
       // Rebuilt from the offsets when the page is drawn again.
       delete collisions[part.ordinal];
@@ -363,7 +374,8 @@ export function applySmartFormatting(state: EnviarState, result: SmartFormatting
   }
   const previous = state.smartFormatting.notice?.id ?? 0;
   return {
-    profile: { ...profile, smartFormatting: { version: result.version, parts: adjusted } },
+    // A run that changed nothing leaves the profile (and its record of earlier runs) as it was.
+    profile: adjusted.length ? { ...profile, smartFormatting: { version: result.version, parts: adjusted } } : state.profile,
     collisions,
     smartFormatting: {
       ...state.smartFormatting,
@@ -371,8 +383,8 @@ export function applySmartFormatting(state: EnviarState, result: SmartFormatting
       review,
       notice: {
         id: previous + 1,
-        adjusted: adjusted.length,
-        review: adjusted.filter((ordinal) => review[ordinal]?.length).length,
+        adjusted: processed.length,
+        review: processed.filter((ordinal) => review[ordinal]?.length).length,
         undo: { profile: state.profile, collisions: state.collisions, review: state.smartFormatting.review },
       },
     },

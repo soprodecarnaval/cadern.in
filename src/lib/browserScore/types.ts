@@ -76,6 +76,14 @@ export type SheetLayout = { staffSpaceMm?: number; systems?: number; spacingLine
     fingeringScale?: number;
     /** Also draw each page with bounding boxes (SvgPage.boxes); the pages themselves are unchanged. */
     boundingBoxes?: boolean };
+/**
+ * One layout of a 'songbook' or 'fitted' part at fixed sizes (smart formatting's sizing search, 043).
+ * `page` is present when the part takes one page: that page drawn with Verovio's bounding boxes
+ * (svgBoundingBoxes), and how the renderer then moved each fingering (`dy`, `scale` and `clampedBy`
+ * in page units). It is never a page to show or store.
+ */
+export type SheetMeasure = { pageCount: number; staffSpaceMm: number; fingeringScale: number; fingered: boolean;
+    page?: { svg: string; fingerings: readonly { id: string; dy: number; scale: number; clampedBy: number }[] } };
 export const capabilities = [
     'import.mscx', 'import.mscz', 'parts.enumerate', 'parts.generateIfAbsent',
     'svg.page', 'export.musicxml', 'export.midi', 'selection.note', 'edit.pitch', 'edit.rhythm', 'edit.pageLayout',
@@ -147,6 +155,13 @@ export interface ScoreSession {
         labels?: Readonly<Record<number, string>>;
         fallbackLabel?: (names: readonly string[]) => string | undefined;
     }): Promise<ArrangementRender>;
+    /**
+     * Lays a 'songbook' or 'fitted' part out with `layout` over the host's partLayout, without
+     * searching the sizes it fixes, and measures it (SheetMeasure). Touches no drawn pages: previews
+     * and invalidate() are unaffected. Aborting stops before the layout; one already started
+     * finishes, so the session stays open.
+     */
+    measureSheet(partId: PartId, layout: SheetLayout, options?: Operation): Promise<SheetMeasure>;
     getPartPlayback(partId: PartId, options: Operation & { expectedRevision: Revision }): Promise<PartPlayback | null>;
     /**
      * Standard MIDI file of the full score or one part, from the engine (repeats expanded, RPNs
