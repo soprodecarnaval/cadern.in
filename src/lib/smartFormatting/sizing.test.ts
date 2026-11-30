@@ -2,8 +2,19 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JS engine module, loaded in the worker at run time
 import * as renderer from "../browserScore/engine/renderer.js";
 import { fingerMm, fingeringScales, fits, searchSizes, staffMm, type FitOutcome, type SizingInput } from "./sizing";
+import { SIZING } from "./constants";
 import { SHEET_UNITS, SIZING_CONSTANTS, TIGHTER_SPACING } from "./sizingConstants";
 
+const testSizing = {
+  ...SIZING_CONSTANTS,
+  fingeringMin: 0.6,
+  fingeringMax: 1.4,
+  tradeOffSteps: 3,
+  gainMinMm: 0.4,
+  staffMinMm: 1.5,
+  fingerComfortMm: 2.6,
+  digitHeight: 1.6,
+};
 const NO_TRIM = { top: 0, bottom: 0, left: 0, right: 0 };
 const fitting = (fingered = true): FitOutcome => ({ pages: 1, trim: NO_TRIM, sidesMovable: true, fingered });
 const overflowing = (fingered = true): FitOutcome => ({ pages: 2, trim: NO_TRIM, sidesMovable: true, fingered });
@@ -29,7 +40,7 @@ const maxScale = (steps: ReadonlyArray<readonly [number, number]>) => (staff: nu
 /** The layouts after stage A (which tries every staff at the smallest fingerings). */
 const grown = (calls: readonly Call[]) => calls.filter((call) => call.scale > 0.6);
 const search = (fit: SizingInput<string>["fit"], extra: Partial<SizingInput<string>> = {}) =>
-  searchSizes<string>({ fit, spacings: ["given", "tight", "tighter"], ...extra });
+  searchSizes<string>({ fit, spacings: ["given", "tight", "tighter"], constants: testSizing, ...extra });
 
 describe("fits", () => {
   it("wants one page with nothing cut at the top or bottom, and only movable markings at the sides", () => {
@@ -46,8 +57,9 @@ describe("searchSizes", () => {
   it("mirrors the renderer's staff sizes and spacing variants", () => {
     expect(SHEET_UNITS).toEqual(renderer.SHEET_UNITS);
     expect(TIGHTER_SPACING).toEqual(renderer.TIGHTER_SPACING);
-    expect(fingeringScales()).toEqual([0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35, 1.4]);
-    expect(SIZING_CONSTANTS.placeholder).toBe(true);
+    const scales = fingeringScales();
+    expect(scales[0]).toBe(SIZING.F_MIN);
+    expect(scales[scales.length - 1]).toBe(SIZING.F_MAX);
   });
 
   it("only sizes the staff of a part without fingerings", async () => {
@@ -98,7 +110,7 @@ describe("searchSizes", () => {
     const { calls, fit } = model(maxScale([[2.1, 0.8], [0, 1.4]]));
     expect(await search(fit)).toMatchObject({ staffSpaceMm: 2.1, fingeringScale: 0.8, stage: "B" });
     expect(grown(calls).every((call) => call.staff === 2.1)).toBe(true);
-    expect(fingerMm(0.8, 2.1)).toBeGreaterThanOrEqual(SIZING_CONSTANTS.fingerComfortMm);
+    expect(fingerMm(0.8, 2.1, testSizing)).toBeGreaterThanOrEqual(testSizing.fingerComfortMm);
   });
 
   it("keeps a fixed staff and only sizes the fingerings", async () => {

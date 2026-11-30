@@ -16,7 +16,7 @@
 //
 // A fingering moves only when moving the other markings it collides with does not clear it; then
 // vertically first, at most ½ staff space sideways, and always nearer its own note than any other.
-import { BELOW_STAFF_PENALTY, COLLISION_CONSTANTS, RESOLUTION_ORDER, type CollisionConstants } from "./collisionConstants";
+import { BELOW_STAFF_PENALTY, COLLISION_CONSTANTS, MARKING_DEFAULTS, RESOLUTION_ORDER, type CollisionConstants, type MarkingDefaults } from "./collisionConstants";
 import { BENIGN_PAIRS, overlapsOf, trimOf, TRIM_TOLERANCE_MM, type Box, type PageGeometry, type StaffLines } from "./geometry";
 
 export type Shift = { dx: number; dy: number };
@@ -47,7 +47,11 @@ export type Resolution = {
 /** A learned placement preference (046): a cost for moving `box` by `shift`; lower is better. */
 export type Preference = (box: Box, shift: Shift) => number;
 
-export type ResolveOptions = { constants?: CollisionConstants; preference?: Preference };
+export type ResolveOptions = {
+  constants?: CollisionConstants;
+  defaults?: MarkingDefaults;
+  preference?: Preference;
+};
 
 type Rect = { x: number; y: number; w: number; h: number };
 
@@ -107,7 +111,7 @@ export function unresolvedOf(geometry: PageGeometry, constants: CollisionConstan
  */
 export function resolveCollisions(geometry: PageGeometry, options: ResolveOptions = {}): Resolution {
   const constants = options.constants ?? COLLISION_CONSTANTS;
-  const { preference } = options;
+  const { preference, defaults = MARKING_DEFAULTS } = options;
   const sp = geometry.staffSpaceMm > 0 ? geometry.staffSpaceMm : 1;
   const sp2 = sp * sp;
   const step = constants.stepSp * sp;
@@ -224,7 +228,8 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     const aboveSystem = previous && system ? Math.min(originalY, (previous.bottom + system.top) / 2) : -Infinity;
     const belowSystem = next && system ? Math.max(originalY, (system.bottom + next.top) / 2) : Infinity;
     const staff = ownStaff(box);
-    const below = BELOW_STAFF_PENALTY[box.class] ?? 0;
+    const fallbackBelow = BELOW_STAFF_PENALTY[box.class] ?? 0;
+    const preferred = defaults[box.class];
 
     return (shift: Shift): Scored | null => {
       const rect = at(box, shift);
@@ -251,7 +256,16 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
         if (colliding(area)) {clean = false;}
       }
       let style = 0;
-      if (staff && centerY(rect) > (staff.top + staff.bottom) / 2) {style += below;}
+      if (staff) {
+        const isBelow = centerY(rect) > (staff.top + staff.bottom) / 2;
+        if (preferred && preferred.sideShare >= 2 / 3) {
+          const wantsBelow = preferred.side === "below";
+          const distance = (isBelow ? rect.y - staff.bottom : staff.top - rect.y - rect.h) / sp;
+          // Limit the preference so a typical clearance never outweighs a long move.
+          style += Math.min(1, Math.abs(distance - preferred.distance) / Math.max(1, preferred.spread));
+          if (isBelow !== wantsBelow) {style += preferred.sideShare;}
+        } else if (isBelow) {style += fallbackBelow;}
+      }
       if (box.class === "fing") {style += Math.abs(shift.dx) / sp + (shift.dy > 0 ? 0.25 : 0);}
       const cost = constants.wOverlap * overlap + constants.wTouch * touch
         + constants.wDist * (constants.xDistance * Math.abs(shift.dx) + Math.abs(shift.dy)) / sp

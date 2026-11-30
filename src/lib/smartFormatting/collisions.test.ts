@@ -29,9 +29,19 @@ describe("resolveCollisions", () => {
     // A tempo text over the top of a note on the top line.
     const geometry = page(...BARS, ["note", "n1", 30, 19, 2, 2], ["tempo", "t1", 28, 17, 8, 3]);
     expect(collisionsOf(geometry)).toHaveLength(1);
-    const resolution = resolveCollisions(geometry);
+    const resolution = resolveCollisions(geometry, { defaults: {} });
     expect(shifts(resolution)).toEqual([["t1", 0, -1]]);
     expect(resolution).toMatchObject({ unresolved: [], fingeringsUnresolved: 0, before: 1, after: 0 });
+  });
+
+  it("uses a preferred clearance to choose among nearby positions", () => {
+    const geometry = page(...BARS, ["note", "n1", 30, 19, 2, 2], ["tempo", "t1", 28, 17, 8, 3]);
+    const resolution = resolveCollisions(geometry, {
+      constants: { ...COLLISION_CONSTANTS, wStyle: 2 },
+      defaults: { tempo: { side: "above", distance: 1.5, dx: 0, spread: 1, sideShare: 1, samples: 20 } },
+    });
+    expect(shifts(resolution)).toEqual([["t1", 0, -3]]);
+    expect(resolution.unresolved).toEqual([]);
   });
 
   it("leaves a fingering alone when moving the tempo clears it", () => {

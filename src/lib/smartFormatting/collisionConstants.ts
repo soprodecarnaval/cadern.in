@@ -1,8 +1,4 @@
-// Constants of the collision search (044). Versioned with SMART_FORMATTING_VERSION (index.ts): a
-// change here that can change a result needs a new version.
-//
-// PLACEHOLDERS: the weights and steps below are hand-picked starting values, to be replaced by the
-// values the corpus calibration (045, constants.ts) derives, then the version bumped.
+import { COST, PLACEMENT, PLACEHOLDERS, type MarkingDefault } from "./constants";
 
 export type CollisionConstants = {
   /** Overlaps from this area on, in staff spaces², are collisions (the 045 corpus metric). */
@@ -42,14 +38,14 @@ export const COLLISION_CONSTANTS: CollisionConstants = Object.freeze({
   maxDxSp: 2,
   fingeringMaxDxSp: 0.5,
   edgeMarginMm: 0.25, // placeholder (045)
-  wOverlap: 20, // placeholder (045)
+  wOverlap: COST.W_OVERLAP,
   wTouch: 2, // placeholder (045)
-  wDist: 1, // placeholder (045)
+  wDist: COST.W_DIST,
   xDistance: 1.5, // placeholder (045)
-  wStyle: 2, // placeholder (045)
-  wPref: 0,
+  wStyle: COST.W_STYLE,
+  wPref: COST.W_PREF,
   maxRetries: 2,
-  placeholder: true,
+  placeholder: PLACEHOLDERS.some((name) => name.startsWith("cost.")),
 });
 
 /**
@@ -62,3 +58,16 @@ export const RESOLUTION_ORDER: readonly string[] = Object.freeze(["ending", "reh
 export const BELOW_STAFF_PENALTY: Readonly<Record<string, number>> = Object.freeze({
   ending: 1, reh: 1, tempo: 1, repeatMark: 1, fing: 1, dir: 0.5,
 });
+
+/** Mapping from Verovio geometry classes to the hand-formatting labels. */
+export type MarkingDefaults = Readonly<Record<string, MarkingDefault | null | undefined>>;
+export const markingDefaults = (placement: typeof PLACEMENT): MarkingDefaults => Object.freeze({
+  ending: placement.volta,
+  reh: placement.rehearsal,
+  tempo: placement.tempo,
+  repeatMark: placement.jump,
+  dir: placement.staffText,
+  fing: placement.fingering,
+});
+
+export const MARKING_DEFAULTS = markingDefaults(PLACEMENT);

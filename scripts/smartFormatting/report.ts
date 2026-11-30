@@ -173,7 +173,12 @@ export function calibrationSection(calibration: Calibration): string {
     }), "",
     "Evidence (quantiles p05 / p25 / median / p75 / p95):", "",
   ];
+  const fit = evidence.collisionFit as { parts: number; scores: number; partsAtTarget: number; collisions: number; fingeringsMoved: number } | undefined;
+  if (fit) {
+    lines.push(`Collision weights fitted on ${fit.parts} one-page baseline parts needing a move (${fit.scores} training scores): ${fit.partsAtTarget} parts with at most as many collisions as hand, ${fit.collisions} remaining collisions and ${fit.fingeringsMoved} fingering moves.`, "");
+  }
   for (const [name, value] of Object.entries(evidence)) {
+    if (name === "collisionFit") {continue;}
     if (Array.isArray(value)) {continue;}
     const stats = value as { n?: number; p05?: number; p25?: number; median?: number; p75?: number; p95?: number } | number | null;
     lines.push(typeof stats === "object" && stats !== null
@@ -213,7 +218,9 @@ export async function writeComparison(out: string, baseline: readonly ScoreResul
   const moves = pairs.reduce((totals, { smart: part }) => ({
     all: totals.all + (part.moves?.total ?? 0),
     fingerings: totals.fingerings + (part.moves?.fingerings ?? 0),
-  }), { all: 0, fingerings: 0 });
+    firstPageMismatch: totals.firstPageMismatch + Number(!!part.moves && part.moves.reportedFirstPageCollisions !== part.moves.measuredFirstPageCollisions),
+    laterCollisions: totals.laterCollisions + (part.moves ? part.rendered.collisions.count - part.moves.measuredFirstPageCollisions : 0),
+  }), { all: 0, fingerings: 0, firstPageMismatch: 0, laterCollisions: 0 });
   const lines = [
     "# Smart formatting on held-out primary scores", "",
     `${tested.length} selected scores, ${tested.filter((result) => result.error).length} smart runs failed. Paired ${pairs.length} of ${tested.reduce((n, result) => n + result.parts.length, 0)} smart-rendered parts with their baseline.`, "",
@@ -227,6 +234,8 @@ export async function writeComparison(out: string, baseline: readonly ScoreResul
     `| Parts with at most as many collisions as hand | ${percent(b.collisionTarget, pairs.length)} | ${percent(s.collisionTarget, pairs.length)} |`,
     `| Applied moves | — | ${moves.all} |`,
     `| Fingering moves | — | ${moves.fingerings} (${percent(moves.fingerings, moves.all)}) |`,
+    `| Parts whose reported first-page collisions differ from measured | — | ${moves.firstPageMismatch} |`,
+    `| Remaining collisions on later pages (overflow review) | — | ${moves.laterCollisions} |`,
     "",
   ];
   const layoutKeys = ["pages", "staffSpaceMm", "digitMm"] as const;

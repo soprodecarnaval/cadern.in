@@ -35,7 +35,11 @@ export type RenderedPart = {
   /** Position attributes in the part's MusicXML as the browser import exported it. */
   positions: PositionCounts;
   sizingCandidates?: SizingCandidate[];
-  moves?: { total: number; fingerings: number };
+  moves?: {
+    total: number;
+    fingerings: number;
+    reportedFirstPageCollisions: number;
+  };
   ms: number;
 };
 

@@ -88,7 +88,7 @@ export type PartMetrics = {
   /** Placements of every hand-formatted marking (matched or not), for the per-class defaults. */
   handPlacements: { class: MarkingClass; placement: Placement }[];
   sizingCandidates?: SizingCandidate[];
-  moves?: RenderedPart["moves"];
+  moves?: RenderedPart["moves"] & { measuredFirstPageCollisions: number };
 };
 
 /**
@@ -146,6 +146,9 @@ export function partMetrics(hand: readonly MuseScorePage[], file: MscxPart | nul
       sameMeasure: pair.hand.measure >= 0 && pair.hand.measure === pair.rendered.measure })),
     handPlacements: handMarkings.map((found) => ({ class: found.class, placement: found.placement })),
     sizingCandidates: rendered.sizingCandidates,
-    moves: rendered.moves,
+    moves: rendered.moves && {
+      ...rendered.moves,
+      measuredFirstPageCollisions: collisionsOf(renderedPages.slice(0, 1)).count,
+    },
   };
 }

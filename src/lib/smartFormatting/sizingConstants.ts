@@ -1,8 +1,4 @@
-// Constants of the sizing search (043). Versioned with SMART_FORMATTING_VERSION (index.ts): a change
-// here that can change a result needs a new version.
-//
-// PLACEHOLDERS: the thresholds below are the starting values given in ticket 043. They are to be
-// replaced by the values the corpus calibration (045) derives, then the version bumped.
+import { PLACEHOLDERS, SIZING } from "./constants";
 
 export type SizingConstants = {
   /** Smallest fingering scale (Verovio fingeringScale); the staff search (stage A) runs at it. */
@@ -26,15 +22,15 @@ export type SizingConstants = {
 };
 
 export const SIZING_CONSTANTS: SizingConstants = Object.freeze({
-  fingeringMin: 0.6, // placeholder (045)
-  fingeringMax: 1.4, // placeholder (045)
+  fingeringMin: SIZING.F_MIN,
+  fingeringMax: SIZING.F_MAX,
   fingeringStep: 0.05,
-  tradeOffSteps: 3, // placeholder (045)
-  gainMinMm: 0.4, // placeholder (045)
-  staffMinMm: 1.5, // placeholder (045)
-  fingerComfortMm: 2.6, // placeholder (045)
-  digitHeight: 1.6,
-  placeholder: true,
+  tradeOffSteps: SIZING.K,
+  gainMinMm: SIZING.GAIN_MIN,
+  staffMinMm: SIZING.STAFF_MIN,
+  fingerComfortMm: SIZING.FINGER_COMFORT,
+  digitHeight: SIZING.FINGER_DIGIT_PER_SCALE,
+  placeholder: PLACEHOLDERS.some((name) => name.startsWith("sizing.")),
 });
 
 /**

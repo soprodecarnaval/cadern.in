@@ -2,6 +2,7 @@
 // moves for each part. Loaded with import() only when the flag is on and the
 // user confirms the dialog (041). The sizes come from the sizing search (043),
 // the marking moves from the collision search (044).
+import { SMART_FORMATTING_VERSION } from "./constants";
 import type { FormattingProfile, PartFormatting } from "../../../types/formattingProfile";
 import type { Part, ScoreSession } from "../browserScore/types";
 import { partKey, partOverride } from "../scoreRender/profile";
@@ -18,13 +19,7 @@ import { markingMoves, pageMarkings } from "./pageMoves";
 
 export type * from "./types";
 
-/**
- * The version of the constants (and later the weights) that produced a result; recorded with the
- * revision. 0: the stub. 1: the sizing search (043) with ticket 043's placeholder constants
- * (sizingConstants.ts). 2: and the collision search (044) with its placeholder constants
- * (collisionConstants.ts), both pending the corpus calibration (045).
- */
-export const SMART_FORMATTING_VERSION = 2;
+export { SMART_FORMATTING_VERSION } from "./constants";
 
 /** Lets the page paint (and a cancel arrive) between parts. */
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));

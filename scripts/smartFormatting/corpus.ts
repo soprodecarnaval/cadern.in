@@ -20,20 +20,23 @@
 //   --assets <dir>              use browser engine assets from another directory
 //   --strip-positions            drop MusicXML position attributes before rendering (go/no-go check)
 //   --calibrate                  write src/lib/smartFormatting/constants.ts from the primary training split
+//   --reuse-results             regenerate calibration from the reports in --out; no new browser runs
 //   --fresh                      render again instead of reusing <out>/cache
 // Env: CHROME=/path/to/chrome (default /usr/bin/google-chrome).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, readdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { build } from "esbuild";
 import { unzipSync, strFromU8 } from "fflate";
 import { chromium, type Browser } from "playwright-core";
 import { SONGBOOK_FIT_AREA } from "../../types/formattingProfile";
+import type { RenderRequest } from "./browserEntry";
 import { calibrate, constantsSource, splitOf, type Calibration } from "./calibration";
+import { fitCollisionCosts } from "./collisionCalibration";
 import { partMetrics, type PartMetrics } from "./metrics";
 import { overrideCounts, readMscx, type MscxPart } from "./mscx";
 import { readMuseScorePage } from "./museScoreSvg";
@@ -54,13 +57,14 @@ const { values: args } = parseArgs({
     assets: { type: "string" },
     "strip-positions": { type: "boolean", default: false },
     calibrate: { type: "boolean", default: false },
+    "reuse-results": { type: "boolean", default: false },
     fresh: { type: "boolean", default: false },
   },
 });
-if (!args.corpus || !args.out) {throw new Error("Pass --corpus <dir> and --out <dir>.");}
+if (!args.out) {throw new Error("Pass --out <dir>.");}
 const selectedMode = args.mode;
 if (selectedMode !== "baseline" && selectedMode !== "sizing" && selectedMode !== "smart") {throw new Error("Expected --mode baseline|sizing|smart.");}
-const mode = selectedMode;
+const mode: RenderRequest["mode"] = selectedMode;
 if (args.split !== "all" && args.split !== "train" && args.split !== "test") {throw new Error("Expected --split all|train|test.");}
 if (args.set !== "primary" && args.set !== "secondary" && args.set !== "all") {throw new Error("Expected --set primary|secondary|all.");}
 const jobs = Number(args.jobs);
@@ -70,7 +74,6 @@ if (sampleSize !== null && (!Number.isSafeInteger(sampleSize) || sampleSize < 1)
 const strip = args["strip-positions"] === true;
 if ((args.calibrate || strip) && mode !== "baseline") {throw new Error("--calibrate and --strip-positions require baseline mode.");}
 const suffix = mode === "baseline" ? strip ? "-stripped" : "" : `-${mode}`;
-const corpus = await realpath(args.corpus);
 const commonGitDir = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8" }).trim();
 const mainRoot = dirname(commonGitDir);
 const isInside = (parent: string, path: string) => {
@@ -91,6 +94,38 @@ async function externalPath(path: string): Promise<string> {
 }
 const out = await externalPath(args.out);
 const sizingPath = join(out, "calibration.json");
+const baselinePath = join(out, "results.json");
+const reportFile = join(out, `report${suffix}.md`);
+
+async function writeCalibration(results: readonly ScoreResult[]) {
+  const sizingResultsPath = join(out, "results-sizing.json");
+  const sizingResults = existsSync(sizingResultsPath)
+    ? JSON.parse(await readFile(sizingResultsPath, "utf8")) as ScoreResult[] : [];
+  const calibration = calibrate(results, 3, sizingResults);
+  if (!strip) {
+    const fit = await fitCollisionCosts(results, join(out, "cache"), calibration.placement);
+    if (fit) {
+      const { cost, ...evidence } = fit;
+      calibration.cost = cost;
+      calibration.placeholders = calibration.placeholders.filter((name) => !name.startsWith("cost."));
+      calibration.evidence.collisionFit = evidence;
+    }
+  }
+  await writeFile(sizingPath, JSON.stringify(calibration, null, 2));
+  const report = (await readFile(reportFile, "utf8")).split("\n## Calibration (primary set, training split)")[0];
+  await writeFile(reportFile, report + calibrationSection(calibration));
+  await writeFile(resolve("src/lib/smartFormatting/constants.ts"), constantsSource(calibration));
+  console.log("Wrote src/lib/smartFormatting/constants.ts");
+}
+
+if (args["reuse-results"]) {
+  if (!args.calibrate || strip) {throw new Error("--reuse-results requires --calibrate on the baseline.");}
+  await writeCalibration(JSON.parse(await readFile(baselinePath, "utf8")) as ScoreResult[]);
+  process.exit(0);
+}
+if (!args.corpus) {throw new Error("Pass --corpus <dir>.");}
+const corpus = await realpath(args.corpus);
+
 const sizing = mode === "sizing" && existsSync(sizingPath)
   ? (JSON.parse(await readFile(sizingPath, "utf8")) as Calibration).sizing
   : undefined;
@@ -174,11 +209,12 @@ async function render(browser: Browser, score: ScoreEntry, bytes: Uint8Array, ha
   const page = await browser.newPage();
   try {
     await page.goto(origin + "/");
+    const request: RenderRequest = { bytes: [...bytes], name: `${score.stem}.mscz`, handParts, stripPositions: strip, mode, sizing };
     const rendered = await page.evaluate(async (request) => {
       // @ts-expect-error served by the script's own server
       const m = await import("/browser.js") as typeof import("./browserEntry");
       return m.renderScore(request);
-    }, { bytes: [...bytes], name: `${score.stem}.mscz`, handParts, stripPositions: strip, mode, sizing });
+    }, request);
     const temporary = `${cached}.${process.pid}.tmp`;
     await writeFile(temporary, JSON.stringify(rendered));
     await rename(temporary, cached);
@@ -266,20 +302,9 @@ try {
 }
 results.sort((a, b) => a.score.id.localeCompare(b.score.id));
 const elapsedMs = Date.now() - started;
-const reportFile = join(out, `report${suffix}.md`);
 await writeFile(join(out, `results${suffix}.json`), JSON.stringify(results));
 await writeReport(out, results, { elapsedMs, suffix, mode, sample: sampleSize });
-if (args.calibrate) {
-  const sizingResultsPath = join(out, "results-sizing.json");
-  const sizingResults = existsSync(sizingResultsPath)
-    ? JSON.parse(await readFile(sizingResultsPath, "utf8")) as ScoreResult[] : [];
-  const calibration = calibrate(results, 2, sizingResults);
-  await writeFile(sizingPath, JSON.stringify(calibration, null, 2));
-  await appendFile(reportFile, calibrationSection(calibration));
-  await writeFile(resolve("src/lib/smartFormatting/constants.ts"), constantsSource(calibration));
-  console.log("Wrote src/lib/smartFormatting/constants.ts");
-}
-const baselinePath = join(out, "results.json");
+if (args.calibrate) {await writeCalibration(results);}
 if (mode === "smart" && existsSync(baselinePath)) {
   const baseline = JSON.parse(await readFile(baselinePath, "utf8")) as ScoreResult[];
   await writeComparison(out, baseline, results);

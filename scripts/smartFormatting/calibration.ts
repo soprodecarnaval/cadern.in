@@ -22,7 +22,7 @@ export function splitOf(id: string, seed = SPLIT_SEED): "train" | "test" {
 /** Values 043 asks for until the corpus says otherwise (ticket 043). */
 export const PLACEHOLDERS = { F_MIN: 0.6, F_MAX: 1.4, K: 3, GAIN_MIN: 0.4, STAFF_MIN: 1.5, FINGER_COMFORT: 2.6 } as const;
 /** 044's cost weights: the ticket names them but gives no values, and only its search can fit them. */
-export const COST_PLACEHOLDERS = { W_OVERLAP: 100, W_DIST: 1, W_STYLE: 5, W_PREF: 0 } as const;
+export const COST_PLACEHOLDERS = { W_OVERLAP: 20, W_DIST: 1, W_STYLE: 2, W_PREF: 0 } as const;
 /** Staff sizes 043 steps through: SHEET_UNITS in renderer.js, 0.05 mm of staff space apart. */
 const STAFF_STEP_MM = 0.05;
 
@@ -48,7 +48,7 @@ export type Calibration = {
     FINGER_DIGIT_PER_SCALE: number;
   };
   placement: Record<MarkingClass, MarkingDefault | null>;
-  cost: typeof COST_PLACEHOLDERS;
+  cost: Record<keyof typeof COST_PLACEHOLDERS, number>;
   placeholders: string[];
   /** The data behind the values, and what 043's search will need to fit the placeholders. */
   evidence: Record<string, unknown>;

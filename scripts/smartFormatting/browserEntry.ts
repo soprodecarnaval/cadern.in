@@ -119,7 +119,11 @@ export async function renderScore(request: RenderRequest): Promise<RenderedScore
         const offsets = smart ? manualOffsetsFor(effective, part.ordinal) ?? [] : [];
         let layout = null;
         let warnings: string[] = smartPart?.warnings.map((warning) => warning.kind) ?? [];
-        const moves = smart ? { total: 0, fingerings: 0 } : undefined;
+        const moves = smart ? {
+          total: 0,
+          fingerings: 0,
+          reportedFirstPageCollisions: smartPart?.unresolved.filter((item) => (item.reason === "fixed" || item.reason === "marking")).length ?? 0,
+        } : undefined;
         for (let number = 1; number <= pageCount; number++) {
           const page = await session.renderPage(view, number, { expectedRevision: catalog.revision });
           layout = page.layout ?? null;
