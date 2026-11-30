@@ -1,0 +1,154 @@
+// The corpus report (ticket 045): a Markdown summary and CSVs, written outside the repository
+// because they name scores.
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { MARKING_CLASSES } from "./markings";
+import { median, type PartMetrics } from "./metrics";
+import { POSITION_ELEMENTS } from "./rendered";
+import type { ScoreResult } from "./types";
+
+const SIDES = ["top", "bottom", "left", "right"] as const;
+
+export const quantile = (values: readonly number[], q: number): number | null => {
+  if (!values.length) {return null;}
+  const sorted = [...values].sort((a, b) => a - b);
+  const position = (sorted.length - 1) * q;
+  const low = Math.floor(position), high = Math.ceil(position);
+  return sorted[low] + (sorted[high] - sorted[low]) * (position - low);
+};
+const fixed = (value: number | null | undefined, places = 2) => value === null || value === undefined || !Number.isFinite(value) ? "–" : value.toFixed(places);
+const percent = (part: number, whole: number) => whole ? `${(part / whole * 100).toFixed(1)}%` : "–";
+const signedPercent = (value: number | null) => value === null ? "–" : `${value >= 0 ? "+" : ""}${(value * 100).toFixed(1)}%`;
+const csvCell = (value: unknown) => {
+  const text = value === null || value === undefined ? "" : String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+};
+const csv = (rows: readonly (readonly unknown[])[]) => rows.map((row) => row.map(csvCell).join(",")).join("\n") + "\n";
+
+type Group = { label: string; results: ScoreResult[] };
+
+function distribution(label: string, values: readonly number[], format: (value: number | null) => string) {
+  return `| ${label} | ${values.length} | ${format(quantile(values, 0.1))} | ${format(median(values))} | ${format(quantile(values, 0.9))} |`;
+}
+
+/** The baseline section for one group of scores. */
+export function groupSection({ label, results }: Group): string {
+  const parts = results.flatMap((result) => result.parts);
+  const errors = results.filter((result) => result.error);
+  const fingered = parts.filter((part) => part.fingered);
+  const lines: string[] = [`## ${label}`, ""];
+  lines.push(`Scores: ${results.length} (${errors.length} failed), parts compared: ${parts.length} (${fingered.length} with fingerings), hand parts without a browser part: ${results.reduce((n, result) => n + result.unmatchedParts.length, 0)}.`, "");
+  lines.push("### Pages and trim", "", "| | Browser (baseline) | Hand-formatted |", "|---|---|---|");
+  lines.push(`| Parts on more than one page | ${parts.filter((part) => part.rendered.pages > 1).length} (${percent(parts.filter((part) => part.rendered.pages > 1).length, parts.length)}) | ${parts.filter((part) => part.hand.pages > 1).length} (${percent(parts.filter((part) => part.hand.pages > 1).length, parts.length)}) |`);
+  for (const side of SIDES) {
+    const rendered = parts.filter((part) => part.rendered.trim[side] > 0), hand = parts.filter((part) => part.hand.trim[side] > 0);
+    lines.push(`| Parts trimmed at the ${side} (median / max mm) | ${rendered.length} (${percent(rendered.length, parts.length)}; ${fixed(median(rendered.map((part) => part.rendered.trim[side])))} / ${fixed(Math.max(0, ...rendered.map((part) => part.rendered.trim[side])))}) | ${hand.length} (${percent(hand.length, parts.length)}; ${fixed(median(hand.map((part) => part.hand.trim[side])))} / ${fixed(Math.max(0, ...hand.map((part) => part.hand.trim[side])))}) |`);
+  }
+  const anyTrim = (part: PartMetrics, side: "rendered" | "hand") => SIDES.some((name) => part[side].trim[name] > 0);
+  lines.push(`| Parts trimmed on any side | ${parts.filter((part) => anyTrim(part, "rendered")).length} (${percent(parts.filter((part) => anyTrim(part, "rendered")).length, parts.length)}) | ${parts.filter((part) => anyTrim(part, "hand")).length} (${percent(parts.filter((part) => anyTrim(part, "hand")).length, parts.length)}) |`, "");
+
+  lines.push("### Collisions per part (overlaps ≥ 0.1 staff space²)", "", "| | Parts | p10 | Median | p90 | Mean |", "|---|---|---|---|---|---|");
+  const row = (name: string, values: number[]) => `| ${name} | ${values.length} | ${fixed(quantile(values, 0.1), 1)} | ${fixed(median(values), 1)} | ${fixed(quantile(values, 0.9), 1)} | ${fixed(values.reduce((a, b) => a + b, 0) / (values.length || 1), 2)} |`;
+  lines.push(row("Browser, all", parts.map((part) => part.rendered.collisions.count)));
+  lines.push(row("Hand-formatted, all", parts.map((part) => part.hand.collisions.count)));
+  lines.push(row("Browser, with a fingering", fingered.map((part) => part.rendered.collisions.fingering)));
+  lines.push(row("Hand-formatted, with a fingering", fingered.map((part) => part.hand.collisions.fingering)), "");
+  lines.push(`Parts where the browser has no more collisions than the hand-formatted page: ${percent(parts.filter((part) => part.rendered.collisions.count <= part.hand.collisions.count).length, parts.length)}.`, "");
+  const pairs = new Map<string, [number, number]>();
+  for (const part of parts) {
+    for (const [key, count] of Object.entries(part.rendered.collisions.pairs)) {pairs.set(key, [(pairs.get(key)?.[0] ?? 0) + count, pairs.get(key)?.[1] ?? 0]);}
+    for (const [key, count] of Object.entries(part.hand.collisions.pairs)) {pairs.set(key, [pairs.get(key)?.[0] ?? 0, (pairs.get(key)?.[1] ?? 0) + count]);}
+  }
+  lines.push("Most frequent class pairs (browser / hand): " + [...pairs].sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1]).slice(0, 10).map(([key, [r, h]]) => `${key} ${r}/${h}`).join(", ") + ".", "");
+
+  lines.push("### Sizes against the hand-formatted page (browser / hand − 1)", "", "| | Parts | p10 | Median | p90 |", "|---|---|---|---|---|");
+  const deltas = (list: PartMetrics[], key: "staffDelta" | "digitDelta") => list.flatMap((part) => part[key] === null ? [] : [part[key]!]);
+  lines.push(distribution("Staff space, all parts", deltas(parts, "staffDelta"), signedPercent));
+  lines.push(distribution("Staff space, parts without fingerings", deltas(parts.filter((part) => !part.fingered), "staffDelta"), signedPercent));
+  lines.push(distribution("Staff space, parts with fingerings", deltas(fingered, "staffDelta"), signedPercent));
+  lines.push(distribution("Fingering digit height", deltas(fingered, "digitDelta"), signedPercent));
+  lines.push(distribution("|Staff space difference|", deltas(parts, "staffDelta").map(Math.abs), signedPercent));
+  lines.push(distribution("|Fingering difference|", deltas(fingered, "digitDelta").map(Math.abs), signedPercent), "");
+  lines.push("| Absolute sizes (mm) | Parts | p10 | Median | p90 |", "|---|---|---|---|---|");
+  const mm = (value: number | null) => fixed(value, 3);
+  lines.push(distribution("Hand staff space", parts.flatMap((part) => part.hand.staffSpaceMm ?? []), mm));
+  lines.push(distribution("Browser staff space", parts.flatMap((part) => part.rendered.staffSpaceMm ?? []), mm));
+  lines.push(distribution("Hand staff space, fingered parts", fingered.flatMap((part) => part.hand.staffSpaceMm ?? []), mm));
+  lines.push(distribution("Hand fingering digit height", fingered.flatMap((part) => part.hand.digitMm ?? []), mm));
+  lines.push(distribution("Browser fingering digit height", fingered.flatMap((part) => part.rendered.digitMm ?? []), mm), "");
+
+  lines.push("### Marking matches", "", "| Class | Hand | Browser | Matched | of hand | of browser | same measure | same text |", "|---|---|---|---|---|---|---|---|");
+  for (const name of MARKING_CLASSES) {
+    const sum = (key: "hand" | "rendered" | "matched" | "sameMeasure" | "sameText") => parts.reduce((n, part) => n + part.match[name][key], 0);
+    lines.push(`| ${name} | ${sum("hand")} | ${sum("rendered")} | ${sum("matched")} | ${percent(sum("matched"), sum("hand"))} | ${percent(sum("matched"), sum("rendered"))} | ${percent(sum("sameMeasure"), sum("matched"))} | ${percent(sum("sameText"), sum("matched"))} |`);
+  }
+  lines.push("");
+
+  lines.push("### Placement of matched markings (staff spaces)", "", "| Class | Pairs | Hand side above | Same side | Hand dy median | Browser dy median | median |Δdy| | median |Δdx| |", "|---|---|---|---|---|---|---|---|");
+  for (const name of MARKING_CLASSES) {
+    const list = parts.flatMap((part) => part.placements.filter((pair) => pair.class === name));
+    lines.push(`| ${name} | ${list.length} | ${percent(list.filter((pair) => pair.hand.side === "above").length, list.length)} | ${percent(list.filter((pair) => pair.hand.side === pair.rendered.side).length, list.length)} | ${fixed(median(list.map((pair) => pair.hand.dy)))} | ${fixed(median(list.map((pair) => pair.rendered.dy)))} | ${fixed(median(list.map((pair) => Math.abs(pair.hand.dy - pair.rendered.dy))))} | ${fixed(median(list.map((pair) => Math.abs(pair.hand.dx - pair.rendered.dx))))} |`);
+  }
+  lines.push("");
+
+  lines.push("### Position overrides in the .mscx (all parts of the file)", "", "| Class | Elements | `<offset>` | offset with x ≠ 0 | `autoplace` off | `<placement>` |", "|---|---|---|---|---|---|");
+  for (const name of MARKING_CLASSES) {
+    const sum = (key: "elements" | "offset" | "offsetX" | "autoplaceOff" | "placement") => results.reduce((n, result) => n + result.overrides[name][key], 0);
+    lines.push(`| ${name} | ${sum("elements")} | ${sum("offset")} (${percent(sum("offset"), sum("elements"))}) | ${sum("offsetX")} | ${sum("autoplaceOff")} | ${sum("placement")} |`);
+  }
+  lines.push("", "MusicXML from the browser import (per rendered part, before the clean-up): elements with a position attribute (default-x/y, relative-x/y):", "");
+  lines.push("| Element | Elements | Positioned |", "|---|---|---|");
+  for (const name of POSITION_ELEMENTS) {
+    const total = results.flatMap((result) => result.positions).reduce((n, counts) => n + (counts[name]?.elements ?? 0), 0);
+    const positioned = results.flatMap((result) => result.positions).reduce((n, counts) => n + (counts[name]?.positioned ?? 0), 0);
+    lines.push(`| ${name} | ${total} | ${positioned} (${percent(positioned, total)}) |`);
+  }
+  lines.push("");
+  const times = parts.map((part) => part.rendered.ms);
+  lines.push(`Time: median ${fixed((median(results.map((result) => result.ms)) ?? 0) / 1000, 1)} s per score (cached renders are near 0), median ${fixed((median(times) ?? 0) / 1000, 2)} s per part render.`, "");
+  if (errors.length) {lines.push("Failures: " + errors.map((result) => `${result.score.stem} (${result.error ?? ""})`).join("; ") + ".", "");}
+  return lines.join("\n");
+}
+
+export async function writeReport(out: string, results: readonly ScoreResult[], run: { elapsedMs: number; strip: boolean; sample: number | null }): Promise<void> {
+  const primary = results.filter((result) => result.score.set === "primary");
+  const secondary = results.filter((result) => result.score.set === "secondary");
+  const groups: Group[] = [
+    { label: "Primary set (2026 collections)", results: primary },
+    { label: "Primary set, held-out 20%", results: primary.filter((result) => result.split === "test") },
+    { label: "Secondary set (older collections)", results: secondary },
+  ].filter((group) => group.results.length);
+  const header = [
+    `# Smart formatting corpus report (045)${run.strip ? " — MusicXML position attributes stripped" : ""}`, "",
+    `Baseline: today's renderer with the default profile, as a reformat would draw the parts the hand-formatted version has, with fingerings where it had them. Smart formatting (043/044) is not available yet, so only the baseline is reported.`, "",
+    `Run: ${results.length} scores${run.sample ? ` (deterministic sample of ${run.sample} per set)` : ""}, ${Math.round(run.elapsedMs / 1000)} s in total.`, "",
+  ];
+  await writeFile(join(out, run.strip ? "report-stripped.md" : "report.md"), [...header, ...groups.map(groupSection)].join("\n"));
+
+  const partRows: unknown[][] = [[
+    "set", "split", "collection", "score", "part", "fingered", "hand_pages", "browser_pages", "hand_staff_mm", "browser_staff_mm", "staff_delta",
+    "hand_digit_mm", "browser_digit_mm", "digit_delta", "fingering_scale", "systems",
+    ...SIDES.map((side) => `browser_trim_${side}`), ...SIDES.map((side) => `hand_trim_${side}`),
+    "browser_collisions", "hand_collisions", "browser_fingering_collisions", "hand_fingering_collisions",
+    ...MARKING_CLASSES.flatMap((name) => [`${name}_hand`, `${name}_browser`, `${name}_matched`]), "warnings", "ms",
+  ]];
+  const markingRows: unknown[][] = [["set", "split", "score", "part", "class", "same_measure", "hand_side", "hand_dy", "hand_dx", "browser_side", "browser_dy", "browser_dx"]];
+  for (const result of results) {
+    for (const part of result.parts) {
+      partRows.push([result.score.set, result.split, result.score.collection, result.score.stem, part.part, part.fingered,
+        part.hand.pages, part.rendered.pages, part.hand.staffSpaceMm, part.rendered.staffSpaceMm, part.staffDelta,
+        part.hand.digitMm, part.rendered.digitMm, part.digitDelta, part.rendered.fingeringScale, part.rendered.systems,
+        ...SIDES.map((side) => part.rendered.trim[side]), ...SIDES.map((side) => part.hand.trim[side]),
+        part.rendered.collisions.count, part.hand.collisions.count, part.rendered.collisions.fingering, part.hand.collisions.fingering,
+        ...MARKING_CLASSES.flatMap((name) => [part.match[name].hand, part.match[name].rendered, part.match[name].matched]),
+        part.rendered.warnings.join(" "), part.rendered.ms]);
+      for (const pair of part.placements) {
+        markingRows.push([result.score.set, result.split, result.score.stem, part.part, pair.class, pair.sameMeasure,
+          pair.hand.side, pair.hand.dy, pair.hand.dx, pair.rendered.side, pair.rendered.dy, pair.rendered.dx]);
+      }
+    }
+  }
+  const suffix = run.strip ? "-stripped" : "";
+  await writeFile(join(out, `parts${suffix}.csv`), csv(partRows));
+  await writeFile(join(out, `markings${suffix}.csv`), csv(markingRows));
+}
