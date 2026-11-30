@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { zFormattingProfile } from "../../../../types/formattingProfile";
 import type { SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import {
-  applySmartFormatting, choicesFrom, formattingOf, hasOverride, initialSmartFormatting, initialState, metadataFromTags, metadataProblem,
-  offerSmartFormatting, partRows, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
+  applySmartFormatting, choicesFrom, formattingOf, hasOverride, initialState, metadataFromTags, metadataProblem,
+  partRows, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
   withFingerings, withFormatting, withFormattingForAll, withInstrument, withoutOverride,
 } from "./enviarState";
 
@@ -195,7 +195,6 @@ describe("partRows: the part name over a contradicting instrument (024)", () => 
 describe("smart formatting (041)", () => {
   const rows = partRows([part(1, "Pete", "bb-trumpet"), part(2, "Tuba", "bb-tuba")]);
   const fresh = { ...initialState(), rows };
-  const enabled = { enabled: true, reformat: false };
   const page = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g id="f1" class="fing"><text>3</text></g></svg>`;
   const box = { x: 10, y: 10, w: 4, h: 3 };
   const overlay = { widthMm: 100, heightMm: 50, moved: [box], unresolved: [] };
@@ -207,25 +206,6 @@ describe("smart formatting (041)", () => {
     vi.stubGlobal("XMLSerializer", XMLSerializer);
   });
   afterEach(() => { vi.unstubAllGlobals(); });
-
-  it("offers the dialog once per new file, the first time it reaches Formatação", () => {
-    expect(offerSmartFormatting(fresh, enabled)).toBe(fresh);
-    const reached = offerSmartFormatting({ ...fresh, step: "formatacao" }, enabled);
-    expect(reached.smartFormatting).toMatchObject({ offered: true, dialog: "import" });
-    // "Agora não", then back to Dados and forward again: not offered again.
-    const dismissed = { ...reached, smartFormatting: { ...reached.smartFormatting, dialog: null } };
-    expect(offerSmartFormatting({ ...dismissed, step: "dados" }, enabled).smartFormatting.dialog).toBeNull();
-    expect(offerSmartFormatting(dismissed, enabled)).toBe(dismissed);
-    // Choosing another file resets the offer.
-    const another = { ...dismissed, smartFormatting: initialSmartFormatting() };
-    expect(offerSmartFormatting(another, enabled).smartFormatting.dialog).toBe("import");
-  });
-
-  it("never offers it with the flag off or on reformat", () => {
-    const formatting = { ...fresh, step: "formatacao" as const };
-    expect(offerSmartFormatting(formatting, { enabled: false, reformat: false })).toBe(formatting);
-    expect(offerSmartFormatting(formatting, { enabled: true, reformat: true })).toBe(formatting);
-  });
 
   it("writes sizes as part settings and moves as manual offsets, and records the run", () => {
     const applied = applySmartFormatting(fresh, result([

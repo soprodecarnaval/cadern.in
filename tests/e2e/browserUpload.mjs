@@ -144,12 +144,16 @@ async function sendThroughScreen(page, { file, tweak = false, metadata = null } 
         assert.equal(await page.getByLabel('Tags').inputValue(), metadata.expect.tags);
     }
     await page.getByRole('button', { name: /^Formatar/ }).click();
-    const autoDialog = page.getByRole('dialog', { name: /Ajuste automático/ });
+    await page.getByRole('heading', { name: 'Formatação', exact: true }).waitFor();
+    const undoAuto = page.getByRole('button', { name: 'Desfazer ajuste automático' });
     if (file) {
-        await autoDialog.getByRole('button', { name: 'Agora não' }).click();
+        await undoAuto.waitFor({ timeout: 300000 });
+        if (tweak) await page.getByText(/^19 partes ajustadas/).waitFor();
+        assert.equal(await page.getByRole('dialog', { name: /Ajuste automático/ }).count(), 0);
+        await undoAuto.click();
     } else {
-        await page.getByRole('heading', { name: 'Formatação', exact: true }).waitFor();
-        assert.equal(await autoDialog.count(), 0, 'reformat does not offer an automatic run on entry');
+        assert.equal(await page.getByRole('button', { name: 'Cancelar' }).count(), 0, 'reformat does not start an automatic run');
+        assert.equal(await undoAuto.count(), 0, 'reformat has no automatic adjustment to undo');
     }
     await page.waitForFunction(() => document.querySelectorAll('.enviar-preview iframe').length > 0 && !document.querySelector('.enviar-preview[aria-busy=true]'), null, { timeout: 300000 });
     let correction;
@@ -388,13 +392,12 @@ try {
         await page.getByRole('button', { name: 'Continuar' }).click();
         await page.getByLabel('Título').fill('Ajuste automático E2E');
         await page.getByRole('button', { name: /^Formatar/ }).click();
-        const dialog = page.getByRole('dialog', { name: /Ajuste automático/ });
-        await dialog.getByRole('button', { name: 'Agora não' }).click();
+        await page.getByText(/^1 parte ajustada/).waitFor({ timeout: 120000 });
         await page.getByRole('radio', { name: 'Pistos' }).check();
         const preview = page.locator('.enviar-preview iframe');
         await page.frameLocator('.enviar-preview iframe').locator('g.fing').first().waitFor();
+        await page.getByRole('button', { name: 'Fechar aviso' }).click();
         await page.getByRole('button', { name: /Ajuste automático/ }).click();
-        await dialog.getByRole('button', { name: 'Ajustar' }).click();
         await page.getByRole('button', { name: 'Desfazer ajuste automático' }).waitFor({ timeout: 120000 });
         await page.getByRole('checkbox', { name: 'Mostrar ajustes' }).check();
         assert(await page.locator('.enviar-smart-moved').count() > 0, 'the fixture produces automatic moves');

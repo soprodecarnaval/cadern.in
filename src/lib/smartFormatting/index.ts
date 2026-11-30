@@ -1,6 +1,6 @@
 // Smart formatting (040): picks explicit staff and fingering sizes and marking
-// moves for each part. Loaded with import() only when the flag is on and the
-// user confirms the dialog (041). The sizes come from the sizing search (043),
+// moves for each part. Loaded with import() when a flagged upload starts an
+// automatic adjustment. The sizes come from the sizing search (043),
 // the marking moves from the collision search (044).
 import { SMART_FORMATTING_VERSION } from "./constants";
 import type { FormattingProfile, PartFormatting } from "../../../types/formattingProfile";
@@ -191,8 +191,7 @@ async function resolvePart(
 
 /**
  * Sizes each part with the sizing search, then moves its markings out of collisions. Sizes the user
- * set by hand are replaced, as the dialog says (and as a second run must replace the first run's),
- * so nothing is passed as fixed.
+ * set by hand can be replaced by another run, so nothing is passed as fixed.
  */
 export const runSmartFormatting: RunSmartFormatting = async (session, parts, profile, { signal, onProgress, useProfile }) => {
   const results: SmartFormattingPartResult[] = [];

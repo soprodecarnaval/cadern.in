@@ -210,10 +210,6 @@ export type SmartFormattingSnapshot = {
 };
 
 export type SmartFormattingState = {
-  /** The dialog was already offered for the file chosen last; reset by choosing a file. */
-  offered: boolean;
-  /** The open dialog and what opened it: reaching Formatação with a new file, or the button. */
-  dialog: "import" | "button" | null;
   /** Why parts adjusted by the last run need a look, by ordinal. */
   review: Readonly<Record<number, readonly SmartFormattingReason[]>>;
   overlays: Readonly<Record<number, SmartFormattingOverlay>>;
@@ -221,7 +217,7 @@ export type SmartFormattingState = {
   notice: { id: number; adjusted: number; review: number; undo: SmartFormattingSnapshot } | null;
 };
 
-export const initialSmartFormatting = (): SmartFormattingState => ({ offered: false, dialog: null, review: {}, overlays: {}, notice: null });
+export const initialSmartFormatting = (): SmartFormattingState => ({ review: {}, overlays: {}, notice: null });
 
 export type Status =
   | { kind: "idle" }
@@ -312,20 +308,6 @@ export function metadataProblem(metadata: ScoreMetadata): string | null {
   return metadata.title.trim() ? null : "Dê um título à partitura.";
 }
 
-// Smart formatting (041). The engine (043, 044) only proposes sizes and moves;
-// these rules decide when it is offered and how its result lands in the draft.
-
-/**
- * The state with the smart formatting dialog opened, once per newly chosen file, the first time
- * that file reaches Formatação. Never with the flag off, and never on reformat (its revision
- * already has a formatting someone chose).
- */
-export function offerSmartFormatting(state: EnviarState, options: { enabled: boolean; reformat: boolean }): EnviarState {
-  const { smartFormatting } = state;
-  if (!options.enabled || options.reformat || state.step !== "formatacao" || smartFormatting.offered) {return state;}
-  return { ...state, smartFormatting: { ...smartFormatting, offered: true, dialog: "import" } };
-}
-
 /**
  * The draft with a smart formatting result applied: each part's sizes as explicit settings (the
  * same updater as the size controls), its page-1 moves as manual offsets (so the 021 editor's
@@ -393,7 +375,6 @@ export function applySmartFormatting(state: EnviarState, result: SmartFormatting
     collisions,
     smartFormatting: {
       ...state.smartFormatting,
-      dialog: null,
       review,
       overlays,
       notice: {

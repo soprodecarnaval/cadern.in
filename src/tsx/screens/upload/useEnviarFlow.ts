@@ -16,7 +16,7 @@ import { keyedByOrdinal, libraryOptionsFor, resolvePartFormatting, sheetLayoutFo
 import { arrangementOptions, profileWithChoices, renderForUpload } from "../../../lib/scoreRender/renderForUpload";
 import { commitUpload, prepareUpload, type UploadContext, type UploadFlowServices } from "../../../lib/uploadFlow";
 import {
-  MAX_SCORE_BYTES, applySmartFormatting, choicesFrom, initialSmartFormatting, initialState, metadataFromTags, offerSmartFormatting,
+  MAX_SCORE_BYTES, applySmartFormatting, choicesFrom, initialSmartFormatting, initialState, metadataFromTags,
   partRows, rowsFromStored, undoSmartFormatting, type EnviarState, type PartRow, type Step, type StoredPart,
 } from "./enviarState";
 import { zMetajson } from "../../../../types/metajson";
@@ -76,6 +76,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
   const bytes = useRef<Uint8Array | null>(null);
   const midiUrls = useRef(new Map<number, string>());
   const controller = useRef(new AbortController());
+  const adjustedOnImport = useRef(false);
   const smartController = useRef<AbortController | null>(null);
   const effective = useRef<FormattingProfile>(DEFAULT_FORMATTING_PROFILE);
   const rendered = useRef(new Map<number, string>());
@@ -235,9 +236,10 @@ export function useEnviarFlow(deps: EnviarDeps) {
       update({ status: { kind: "error", message: "Envie um arquivo .mscz (ou .mscx) salvo no MuseScore." } });
       return;
     }
-    // A new file is offered smart formatting again, and the last run's report and undo go with the old one.
+    // A new file gets its own automatic run, report and undo.
     smartController.current?.abort();
     smartController.current = null;
+    adjustedOnImport.current = false;
     update({ smartFormatting: initialSmartFormatting() });
     await openBytes(() => file.arrayBuffer().then((buffer) => new Uint8Array(buffer)), file.name);
   }, [openBytes, update]);
@@ -335,13 +337,6 @@ export function useEnviarFlow(deps: EnviarDeps) {
       superseded = true;
     };
   }, [adjusting, signatures, state.step, update]);
-
-  // The first time a newly chosen file reaches Formatação, offer smart formatting once (041).
-  useEffect(() => {
-    if (state.step !== "formatacao") {return;}
-    const { context, smartFormatting } = depsRef.current;
-    setState((current) => offerSmartFormatting(current, { enabled: !!smartFormatting, reformat: context.mode === "reformat" }));
-  }, [state.step]);
 
   /** Lays parts out with `profile` in the open session, invalidating the parts whose pages it changes. */
   const layoutWith = useCallback((open: ScoreSession, profile: FormattingProfile) => {
@@ -492,7 +487,6 @@ export function useEnviarFlow(deps: EnviarDeps) {
    * snapshot. Cancelling (or a failure) leaves the draft as it was.
    */
   const runSmartFormatting = useCallback(async (ordinals: readonly number[]) => {
-    update((current) => ({ smartFormatting: { ...current.smartFormatting, dialog: null } }));
     const smart = depsRef.current.smartFormatting;
     const open = session.current;
     const targets = choicesFrom(state.rows).flatMap((choice): SmartFormattingTarget[] => {
@@ -531,6 +525,15 @@ export function useEnviarFlow(deps: EnviarDeps) {
       if (smartController.current === run) {smartController.current = null;}
     }
   }, [fail, layoutWith, signatures.profile, state.rows, update]);
+
+  useEffect(() => {
+    if (state.step !== "formatacao" || state.status.kind !== "idle" || adjustedOnImport.current ||
+        !deps.smartFormatting || deps.context.mode === "reformat" || !session.current) {return;}
+    const ordinals = choicesFrom(state.rows).map(({ ordinal }) => ordinal);
+    if (!ordinals.length) {return;}
+    adjustedOnImport.current = true;
+    void runSmartFormatting(ordinals);
+  }, [deps.context.mode, deps.smartFormatting, runSmartFormatting, state.rows, state.status.kind, state.step]);
 
   const cancel = useCallback(() => {
     // Cancelling smart formatting stops only it: the previews and the draft stay as they are.
@@ -621,15 +624,14 @@ export function useEnviarFlow(deps: EnviarDeps) {
     setEditing: (editing: number | null) => update({ editing }),
     dismissError: () => update({ status: { kind: "idle" } }),
     smartFormatting: deps.smartFormatting ? {
-      onOpen: () => update((current) => ({ smartFormatting: { ...current.smartFormatting, dialog: "button" } })),
-      onDismiss: () => update((current) => ({ smartFormatting: { ...current.smartFormatting, dialog: null } })),
-      onConfirm: (ordinals: readonly number[]) => void runSmartFormatting(ordinals),
+      onRun: (ordinals: readonly number[]) => void runSmartFormatting(ordinals),
       onUndo: () => {
         if (!smartController.current) {update(undoSmartFormatting);}
       },
       onCloseNotice: () => update((current) => ({ smartFormatting: { ...current.smartFormatting, notice: null } })),
     } : undefined,
     reset: () => {
+      adjustedOnImport.current = false;
       controller.current.abort();
       smartController.current?.abort();
       smartController.current = null;
