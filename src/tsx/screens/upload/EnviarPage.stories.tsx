@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { expect, fn, userEvent, waitFor, within } from "@storybook/test";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../../types/formattingProfile";
-import { initialState, partRows, withInstrument, type EnviarState } from "./enviarState";
-import { EnviarPageView } from "./EnviarPageView";
+import type { Part, ScoreSession } from "../../../lib/browserScore/types";
+import type { RunSmartFormatting } from "../../../lib/smartFormatting/types";
+import { applySmartFormatting, initialState, partRows, undoSmartFormatting, withInstrument, type EnviarState } from "./enviarState";
+import { EnviarPageView, type EnviarPageViewProps } from "./EnviarPageView";
 
 const rows = partRows([
   { ordinal: 1, name: "Flauta", instruments: [{ id: "flute", soundId: "wind.flutes.flute", longName: "Flauta", shortName: "Fl." }] },
@@ -444,5 +446,196 @@ export const PartCannotBeDrawn: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/Não foi possível desenhar esta parte/)).toBeVisible();
     await expect(canvas.getByRole("tab", { name: /⚠/ })).toBeVisible();
+  },
+};
+
+// Smart formatting (041). The engine is injected: no session, no real engine.
+const formatting = state({ step: "formatacao", previews: { 1: preview(1), 2: preview(2), 3: preview(3) } });
+const smartHandlers = { onOpen: fn(), onConfirm: fn(), onDismiss: fn(), onUndo: fn(), onCloseNotice: fn() };
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Larger piratas on the trumpet; the tuba gets cut at the bottom and needs review. */
+const engineWithReview: RunSmartFormatting = async (_session, parts, _profile, { signal, onProgress }) => {
+  for (const [index, { part }] of parts.entries()) {
+    onProgress?.({ done: index, total: parts.length, part: part.name });
+    await pause(30);
+    signal.throwIfAborted();
+  }
+  return {
+    version: 0,
+    parts: parts.map(({ part }) => ({
+      ordinal: part.ordinal,
+      formatting: part.ordinal === 2 ? { staffSize: 1.6, fingering: { size: 0.8 } } : {},
+      pages: [],
+      unresolved: [],
+      warnings: part.ordinal === 3 ? [{ kind: "trimmed", sides: ["bottom"] }, { kind: "staff-reduced-for-fingerings", fromMm: 1.8, toMm: 1.6 }] : [],
+    })),
+  };
+};
+
+/** Runs until cancelled. */
+const engineUntilCancelled: RunSmartFormatting = (_session, parts, _profile, { signal, onProgress }) => new Promise((_resolve, reject) => {
+  onProgress?.({ done: 0, total: parts.length, part: parts[0].part.name });
+  signal.addEventListener("abort", () => reject(new DOMException("Cancelled", "AbortError")), { once: true });
+});
+
+/** What useEnviarFlow does around the engine: run, progress, cancel, apply, undo. */
+function SmartFormattingHarness({ args, engine }: { args: EnviarPageViewProps; engine: RunSmartFormatting }) {
+  const [current, setCurrent] = useState(args.state);
+  const running = useRef<AbortController | null>(null);
+  const spies = args.smartFormatting ?? smartHandlers;
+  const change = (patch: (state: EnviarState) => Partial<EnviarState>) => setCurrent((state) => ({ ...state, ...patch(state) }));
+  const closeDialog = (state: EnviarState) => ({ smartFormatting: { ...state.smartFormatting, dialog: null } });
+  const confirm = async (ordinals: readonly number[]) => {
+    spies.onConfirm(ordinals);
+    const controller = new AbortController();
+    running.current = controller;
+    change((state) => ({ ...closeDialog(state), status: { kind: "smart-formatting" } }));
+    const targets = rows.filter((row) => ordinals.includes(row.ordinal))
+      .map((row) => ({ part: { ordinal: row.ordinal, name: row.name } as Part, instrument: row.instrument! }));
+    try {
+      const result = await engine({} as ScoreSession, targets, current.profile, {
+        signal: controller.signal,
+        onProgress: (progress) => change(() => ({ status: { kind: "smart-formatting", progress } })),
+        useProfile: () => undefined,
+      });
+      change((state) => ({ ...applySmartFormatting(state, result), status: { kind: "idle" } }));
+    } catch {
+      // Cancelled: the draft stays as it was.
+    }
+  };
+  return <EnviarPageView {...args} state={current}
+    onEditing={(editing) => change(() => ({ editing }))}
+    onCancel={() => {
+      args.onCancel();
+      running.current?.abort();
+      change(() => ({ status: { kind: "idle" } }));
+    }}
+    smartFormatting={{
+      onOpen: () => { spies.onOpen(); change((state) => ({ smartFormatting: { ...state.smartFormatting, dialog: "button" } })); },
+      onDismiss: () => { spies.onDismiss(); change(closeDialog); },
+      onConfirm: (ordinals) => void confirm(ordinals),
+      onUndo: () => { spies.onUndo(); change(undoSmartFormatting); },
+      onCloseNotice: () => { spies.onCloseNotice(); change((state) => ({ smartFormatting: { ...state.smartFormatting, notice: null } })); },
+    }} />;
+}
+
+/** The dialog, once its fade-in has finished. */
+const dialog = async () => {
+  const element = await within(document.body).findByRole("dialog", { name: "Ajuste automático (experimental)" });
+  await waitFor(() => expect(element).toBeVisible());
+  return element;
+};
+const dialogClosed = () => waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
+
+// Flag off: no button and no dialog, even on a new file's first visit to Formatação.
+export const SmartFormattingFlagOff: Story = {
+  args: { state: { ...formatting, smartFormatting: { ...formatting.smartFormatting, dialog: "import" } } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "Restaurar posições" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /Ajuste automático/ })).toBeNull();
+    await expect(within(document.body).queryByRole("dialog")).toBeNull();
+  },
+};
+
+// A new file reaches Formatação: the dialog opens by itself, for all parts. "Agora não" (Escape) changes nothing.
+export const SmartFormattingOnImport: Story = {
+  args: { state: { ...formatting, smartFormatting: { ...formatting.smartFormatting, offered: true, dialog: "import" } }, smartFormatting: smartHandlers },
+  render: function Render(args) { return <SmartFormattingHarness args={args} engine={engineWithReview} />; },
+  play: async ({ args, canvasElement }) => {
+    const modal = within(await dialog());
+    await expect(modal.getByText(/Este recurso é experimental e pode errar/)).toBeVisible();
+    await expect(modal.getByText(/mas você pode desfazer/)).toBeVisible();
+    await expect(modal.queryByRole("radio")).toBeNull();
+    await expect(modal.getByRole("button", { name: "Ajustar" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await dialogClosed();
+    await expect(args.smartFormatting?.onDismiss).toHaveBeenCalled();
+    await expect(args.smartFormatting?.onConfirm).not.toHaveBeenCalled();
+    await expect(within(canvasElement).queryByText("Revisar")).toBeNull();
+  },
+};
+
+// The button asks which parts; closing returns focus to it.
+export const SmartFormattingFromButton: Story = {
+  args: { state: formatting, smartFormatting: smartHandlers },
+  render: function Render(args) { return <SmartFormattingHarness args={args} engine={engineWithReview} />; },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole("button", { name: /Ajuste automático/ });
+    await expect(trigger).toHaveTextContent("Experimental");
+    await userEvent.click(trigger);
+    let modal = within(await dialog());
+    await expect(modal.getByRole("radio", { name: "Esta parte (Trompete)" })).toBeChecked();
+    await userEvent.click(modal.getByRole("button", { name: "Agora não" }));
+    await dialogClosed();
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await userEvent.click(trigger);
+    modal = within(await dialog());
+    await userEvent.click(modal.getByRole("radio", { name: "Todas as partes" }));
+    await userEvent.click(modal.getByRole("button", { name: "Ajustar" }));
+    await dialogClosed();
+    await expect(args.smartFormatting?.onConfirm).toHaveBeenCalledWith(expect.arrayContaining([1, 2, 3]));
+  },
+};
+
+// While it runs: progress and Cancelar in the status area.
+export const SmartFormattingRunning: Story = {
+  args: { state: { ...formatting, status: { kind: "smart-formatting", progress: { done: 1, total: 3, part: "Pete" } } }, smartFormatting: smartHandlers },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const status = canvasElement.querySelector(".enviar-status")!;
+    await expect(status).toHaveTextContent("Ajustando parte 2 de 3…");
+    await expect(canvas.getByRole("button", { name: /Ajuste automático/ })).toBeDisabled();
+    await expect(canvas.getByRole("button", { name: "Continuar" })).toBeDisabled();
+    await userEvent.click(within(status as HTMLElement).getByRole("button", { name: "Cancelar" }));
+    await expect(args.onCancel).toHaveBeenCalled();
+  },
+};
+
+// Cancelled during the run: nothing changes.
+export const SmartFormattingCancelled: Story = {
+  args: { state: formatting, smartFormatting: smartHandlers },
+  render: function Render(args) { return <SmartFormattingHarness args={args} engine={engineUntilCancelled} />; },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const status = canvasElement.querySelector(".enviar-status") as HTMLElement;
+    await userEvent.click(canvas.getByRole("button", { name: /Ajuste automático/ }));
+    await userEvent.click(within(await dialog()).getByRole("button", { name: "Ajustar" }));
+    await waitFor(() => expect(status).toHaveTextContent("Ajustando parte 1 de 1…"));
+    await userEvent.click(within(status).getByRole("button", { name: "Cancelar" }));
+    await expect(status).toHaveTextContent("");
+    await expect(canvas.getByRole("spinbutton", { name: "Tamanho da pauta (mm)" })).toHaveValue("1,45");
+    await expect(canvas.queryByText("Revisar")).toBeNull();
+    await expect(within(document.body).queryByText(/partes? ajustadas?/)).toBeNull();
+  },
+};
+
+// The result: sizes applied, a report with undo, and "Revisar" on the part that needs a look.
+export const SmartFormattingResult: Story = {
+  args: { state: formatting, smartFormatting: smartHandlers },
+  render: function Render(args) { return <SmartFormattingHarness args={args} engine={engineWithReview} />; },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(document.body);
+    await userEvent.click(canvas.getByRole("button", { name: /Ajuste automático/ }));
+    const modal = within(await dialog());
+    await userEvent.click(modal.getByRole("radio", { name: "Todas as partes" }));
+    await userEvent.click(modal.getByRole("button", { name: "Ajustar" }));
+    await expect(await body.findByText("3 partes ajustadas · 1 precisa de revisão")).toBeVisible();
+    await expect(canvas.getByRole("spinbutton", { name: "Tamanho da pauta (mm)" })).toHaveValue("1,60");
+    const tuba = canvas.getByRole("tab", { name: /Tuba.*Revisar/ });
+    await expect(canvas.getAllByText("Revisar")).toHaveLength(1);
+    await userEvent.click(tuba);
+    const reasons = canvas.getByRole("list", { name: "Motivos para revisar" });
+    await expect(reasons).toHaveTextContent("Algo ficou cortado embaixo.");
+    await expect(reasons).toHaveTextContent("A pauta foi reduzida de 1,80 mm para 1,60 mm para aumentar os piratas.");
+    await userEvent.click(body.getByRole("button", { name: "Desfazer ajuste automático" }));
+    await expect(args.smartFormatting?.onUndo).toHaveBeenCalled();
+    await expect(canvas.queryByText("Revisar")).toBeNull();
+    await expect(body.queryByText(/partes ajustadas/)).toBeNull();
+    await userEvent.click(canvas.getByRole("tab", { name: "Trompete" }));
+    await expect(canvas.getByRole("spinbutton", { name: "Tamanho da pauta (mm)" })).toHaveValue("1,45");
   },
 };

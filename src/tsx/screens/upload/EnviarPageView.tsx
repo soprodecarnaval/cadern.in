@@ -1,13 +1,15 @@
 import { DEFAULT_SPACING } from "../../../lib/scoreRender/profile";
 import { comparePartsByInstrument, partInstrumentLabels } from "../../../lib/preferredInstrument";
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { zInstrument, type Instrument } from "../../../../types/instrument";
 import { pirataInstrument } from "../../../lib/instruments";
 import type { FingeringSettings, FormattingProfile, PartFormatting } from "../../../../types/formattingProfile";
 import { SONGBOOK_FIT_AREA } from "../../../../types/formattingProfile";
+import { Badge } from "../../atoms/Badge";
 import { Button } from "../../atoms/Button";
-import { Checkbox, Radio } from "../../atoms/Choice";
+import { Checkbox, ChoiceGroup, Radio } from "../../atoms/Choice";
+import { Modal } from "../../atoms/Modal";
 import { Input } from "../../atoms/Input";
 import { Page } from "../../atoms/Page";
 import { Select } from "../../atoms/Select";
@@ -25,6 +27,8 @@ import {
   formattingOf,
   hasOverride,
   metadataProblem,
+  reviewReasonText,
+  smartFormattingReport,
   tagsFromText,
   warningText,
   withFingerings,
@@ -47,6 +51,7 @@ import { withTextFonts } from "../../../lib/sharedFonts";
 import { CollisionPage } from "./CollisionPage";
 import { manualOffsetsFor, type MarkingMove } from "../../../lib/scoreRender/collisionSvg";
 import { FINGERING_SIZE, STAFF_SIZE, stepSize, type SizeRange } from "./fingeringSize";
+import type { SmartFormattingReason } from "../../../lib/smartFormatting/types";
 
 import "./EnviarPage.css";
 
@@ -70,6 +75,20 @@ export type EnviarPageViewProps = {
   onDismissError: () => void;
   onReset: () => void;
   components: { MidiPlayer: ComponentType<MidiPlayerProps> };
+  /** Smart formatting (041); left out when its flag is off: no button, no dialog. */
+  smartFormatting?: SmartFormattingHandlers;
+};
+
+export type SmartFormattingHandlers = {
+  /** "Ajuste automático": opens the dialog. */
+  onOpen: () => void;
+  /** "Ajustar": runs on these parts. */
+  onConfirm: (ordinals: readonly number[]) => void;
+  /** "Agora não", Escape or the close button. */
+  onDismiss: () => void;
+  /** "Desfazer ajuste automático". */
+  onUndo: () => void;
+  onCloseNotice: () => void;
 };
 
 const mb = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} MB`;
@@ -90,6 +109,10 @@ function statusText(state: EnviarState): string {
         return `Preparando ${progress.part ?? "parte"} (${progress.done + 1} de ${progress.total})…`;
       }
       return "Preparando as partes…";
+    }
+    case "smart-formatting": {
+      const { progress } = status;
+      return progress ? `Ajustando parte ${progress.done + 1} de ${progress.total}…` : "Ajustando as partes…";
     }
     case "uploading": {
       const progress = status.progress;
@@ -362,15 +385,22 @@ function AutoNumber({ label, name, value, min, max, step, unit, stepper, onChang
   );
 }
 
-function Controls({ state, onProfile, onRows, onCollision, shownRow, shownPreview, shownLabel }: Pick<EnviarPageViewProps, "state" | "onProfile" | "onRows" | "onCollision"> & {
+function Controls({ state, onProfile, onRows, onCollision, smartFormatting, shownRow, shownPreview, shownLabel }: Pick<EnviarPageViewProps, "state" | "onProfile" | "onRows" | "onCollision" | "smartFormatting"> & {
   shownRow: PartRow | undefined; shownPreview: Preview | undefined; shownLabel: string;
 }) {
   const ready = !!shownPreview && !shownPreview.rendering && !shownPreview.error;
   // Confirmations float over the page, so the column never shifts; kept here so a tab switch keeps them.
   const [notice, setNotice] = useState<{ id: number; text: string } | null>(null);
+  // The smart formatting report stays until closed or undone: it carries an action (041).
+  const report = smartFormatting && state.smartFormatting.notice;
   return (
     <form className="enviar-controls" onSubmit={(event) => event.preventDefault()} aria-label="Formatação">
-      <Toast notice={notice} onClose={() => setNotice(null)} />
+      {report ? (
+        <Toast notice={{ id: `smart-${report.id}`, text: smartFormattingReport(report) }} onClose={smartFormatting.onCloseNotice}
+          action={{ label: "Desfazer ajuste automático", onClick: smartFormatting.onUndo }} />
+      ) : (
+        <Toast notice={notice} onClose={() => setNotice(null)} />
+      )}
       {shownRow && (
         <section className="enviar-controls-section" aria-labelledby="enviar-parte">
           <header>
@@ -381,18 +411,19 @@ function Controls({ state, onProfile, onRows, onCollision, shownRow, shownPrevie
             onApplied={(text) => setNotice((current) => ({ id: (current?.id ?? 0) + 1, text }))}
             automaticStaff={ready ? shownPreview.layout?.staffSpaceMm : undefined}
             automaticFingering={ready ? shownPreview.automaticFingeringSize : undefined} />
-          <PositioningControls state={state} row={shownRow} preview={shownPreview} onCollision={onCollision} />
+          <PositioningControls state={state} row={shownRow} preview={shownPreview} onCollision={onCollision} smartFormatting={smartFormatting} />
         </section>
       )}
     </form>
   );
 }
 
-function PositioningControls({ state, row, preview, onCollision }: {
+function PositioningControls({ state, row, preview, onCollision, smartFormatting }: {
   state: EnviarState;
   row: PartRow;
   preview: Preview | undefined;
   onCollision: EnviarPageViewProps["onCollision"];
+  smartFormatting: SmartFormattingHandlers | undefined;
 }) {
   const ready = !!preview?.pageSvg && !preview.rendering && !preview.error;
   const draft = state.collisions[row.ordinal];
@@ -409,9 +440,72 @@ function PositioningControls({ state, row, preview, onCollision }: {
           onClick={() => onCollision(row.ordinal, "undo")}>Desfazer último movimento</Button>
         <Button size="sm" variant="secondary" disabled={!ready || !canReset}
           onClick={() => onCollision(row.ordinal, "reset")}>Restaurar posições</Button>
+        {smartFormatting && (
+          <Button size="sm" variant="secondary" className="enviar-smart-button" disabled={busy(state)} onClick={smartFormatting.onOpen}>
+            Ajuste automático <Badge>Experimental</Badge>
+          </Button>
+        )}
       </div>
       {warnings.length > 0 && <ul className="enviar-warnings">{warnings.map((text) => <li key={text}>{text}</li>)}</ul>}
+      {smartFormatting && <ReviewReasons reasons={state.smartFormatting.review[row.ordinal]} />}
     </fieldset>
+  );
+}
+
+/** Why smart formatting flagged the part for review (041). */
+function ReviewReasons({ reasons }: { reasons: readonly SmartFormattingReason[] | undefined }) {
+  if (!reasons?.length) {return null;}
+  return (
+    <div className="enviar-review">
+      <Badge variant="accent">Revisar</Badge>
+      <ul aria-label="Motivos para revisar">{reasons.map((reason) => {
+        const text = reviewReasonText(reason);
+        return <li key={text}>{text}</li>;
+      })}</ul>
+    </div>
+  );
+}
+
+/** Asks before smart formatting runs, and says it is experimental (041). */
+function SmartFormattingDialog({ trigger, shownRow, shownLabel, included, onConfirm, onDismiss }: {
+  trigger: "import" | "button";
+  shownRow: PartRow | undefined;
+  shownLabel: string;
+  included: readonly PartRow[];
+  onConfirm: SmartFormattingHandlers["onConfirm"];
+  onDismiss: () => void;
+}) {
+  const title = useId();
+  const [scope, setScope] = useState<"part" | "all">("part");
+  // On import, and without a part shown, it adjusts every part.
+  const chooses = trigger === "button" && !!shownRow;
+  const confirm = () => onConfirm(chooses && scope === "part" ? [shownRow.ordinal] : included.map((row) => row.ordinal));
+  return (
+    <Modal show onHide={onDismiss} aria-labelledby={title} centered>
+      <Modal.Header closeButton closeLabel="Fechar">
+        <Modal.Title id={title} as="h2">Ajuste automático (experimental)</Modal.Title>
+      </Modal.Header>
+      <Modal.Body>
+        <p>
+          Vamos escolher o maior tamanho de pauta e de piratas que cabe em uma página sem cortar nada nas bordas, e tentar
+          resolver colisões, movendo os piratas por último. <strong>Este recurso é experimental e pode errar</strong>: confira
+          cada parte antes de enviar. Tamanhos e posições ajustados à mão nas partes escolhidas serão substituídos, mas você
+          pode desfazer.
+        </p>
+        {chooses && (
+          <ChoiceGroup legend="Partes">
+            <Radio name="smart-formatting-scope" className="is-block" label={`Esta parte (${shownLabel})`}
+              checked={scope === "part"} onChange={() => setScope("part")} />
+            <Radio name="smart-formatting-scope" className="is-block" label="Todas as partes"
+              checked={scope === "all"} onChange={() => setScope("all")} />
+          </ChoiceGroup>
+        )}
+      </Modal.Body>
+      <Modal.Footer>
+        <Button variant="secondary" onClick={onDismiss}>Agora não</Button>
+        <Button onClick={confirm}>Ajustar</Button>
+      </Modal.Footer>
+    </Modal>
   );
 }
 
@@ -423,19 +517,26 @@ export const TOAST_MS = 5000;
  * A short confirmation at the top right of the window, over the page, gone after TOAST_MS.
  * The live region is always there, so screen readers announce each new text.
  */
-function Toast({ notice, onClose }: { notice: { id: number; text: string } | null; onClose: () => void }) {
+function Toast({ notice, onClose, action }: {
+  notice: { id: number | string; text: string } | null;
+  onClose: () => void;
+  /** A toast with an action stays until it is used or closed, so there is time to reach it. */
+  action?: { label: string; onClick: () => void };
+}) {
   const close = useRef(onClose);
   close.current = onClose;
+  const persistent = !!action;
   useEffect(() => {
-    if (!notice) {return;}
+    if (!notice || persistent) {return;}
     const timer = setTimeout(() => close.current(), TOAST_MS);
     return () => clearTimeout(timer);
-  }, [notice]);
+  }, [notice, persistent]);
   return createPortal(
     <div className="enviar-toast-region" role="status" aria-live="polite">
       {notice && (
         <div className="enviar-toast" key={notice.id}>
           <span>{notice.text}</span>
+          {action && <Button size="sm" variant="text" className="enviar-toast-action" onClick={action.onClick}>{action.label}</Button>}
           <button type="button" className="enviar-toast-close" aria-label="Fechar aviso" onClick={onClose}>×</button>
         </div>
       )}
@@ -679,7 +780,11 @@ function FormatStep(props: EnviarPageViewProps) {
               tabs={included.map((row) => {
                 const preview = state.previews[row.ordinal];
                 const warned = !!preview && (preview.pages > 1 || preview.warnings.some((warning) => warningText(warning)) || !!preview.error);
-                return { key: String(row.ordinal), label: labels.get(row) ?? "", note: !preview?.rendering && warned ? "⚠" : undefined };
+                const review = props.smartFormatting && state.smartFormatting.review[row.ordinal]?.length;
+                return {
+                  key: String(row.ordinal), label: labels.get(row) ?? "", note: !preview?.rendering && warned ? "⚠" : undefined,
+                  badge: review ? <Badge variant="accent">Revisar</Badge> : undefined,
+                };
               })}
             >
               <PreviewCard key={`${shownRow.ordinal}:${shownPreview?.signature ?? ""}`} row={shownRow} label={shownLabel} preview={shownPreview}
@@ -690,6 +795,10 @@ function FormatStep(props: EnviarPageViewProps) {
         </div>
       </div>
       <ArrangementFormatting {...props} />
+      {props.smartFormatting && state.smartFormatting.dialog && (
+        <SmartFormattingDialog trigger={state.smartFormatting.dialog} shownRow={shownRow} shownLabel={shownLabel} included={included}
+          onConfirm={props.smartFormatting.onConfirm} onDismiss={props.smartFormatting.onDismiss} />
+      )}
     </section>
   );
 }
@@ -787,7 +896,7 @@ function StepActions({ state, context, onStep, onSend, onCancel }: Pick<EnviarPa
         {included.some((row) => state.previews[row.ordinal]?.rendering) &&
           <Button variant="text" onClick={onCancel}>Parar prévias</Button>}
       </>;
-      primary = <Button onClick={() => onStep("enviar")}>Continuar</Button>;
+      primary = <Button disabled={state.status.kind === "smart-formatting"} onClick={() => onStep("enviar")}>Continuar</Button>;
       break;
     case "enviar": {
       const sending = state.status.kind === "rendering" || state.status.kind === "uploading";

@@ -1,7 +1,14 @@
 import { useId, useRef, type ReactNode } from "react";
 import "./PartTabs.css";
 
-export type PartTab = { key: string; label: string; /** Shown after the label, e.g. a warning mark. */ note?: string };
+export type PartTab = {
+  key: string;
+  label: string;
+  /** Shown after the label, e.g. a warning mark. */
+  note?: string;
+  /** A Badge after the label, e.g. "Revisar"; its text is part of the tab's name. */
+  badge?: ReactNode;
+};
 
 /**
  * One part at a time, chosen by tabs (WAI-ARIA tabs: arrow keys, Home and End
@@ -47,6 +54,7 @@ export function PartTabs({ tabs, active, onChange, label, children }: {
           >
             {tab.label}
             {tab.note && <span className="part-tabs-note"> {tab.note}</span>}
+            {tab.badge && <> {tab.badge}</>}
           </button>
         ))}
       </div>

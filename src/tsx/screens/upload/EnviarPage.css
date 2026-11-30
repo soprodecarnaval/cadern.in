@@ -215,3 +215,10 @@
 .enviar-summary { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem var(--ds-space-3); }
 .enviar-summary dt { font-weight: var(--ds-weight-heading); }
 .enviar-summary dd { margin: 0; }
+
+/* Smart formatting (041): the experimental badge inside the button, the review list, the toast's undo. */
+.enviar-smart-button { display: inline-flex; align-items: center; gap: var(--ds-space-2); }
+.enviar-smart-button .ds-badge { font-size: var(--ds-caption); padding: 0 var(--ds-space-1); }
+.enviar-review { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-2); margin-top: var(--ds-space-2); }
+.enviar-review ul { margin: 0; padding-left: 1.25rem; flex: 1 1 12rem; }
+.enviar-toast-action { padding: 0; white-space: nowrap; text-decoration: underline; }
