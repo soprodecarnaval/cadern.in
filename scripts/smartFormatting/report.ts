@@ -239,13 +239,14 @@ export async function writeComparison(out: string, baseline: readonly ScoreResul
     "",
   ];
   lines.push("## Placement error by marking class", "",
-    "Each column uses matches in the same measure on the paired parts. Match counts can differ between renders.",
+    "Each column uses same-measure matches above or below the staff on the paired parts. Match counts can differ between renders.",
     "Distance is in staff spaces, with the vertical coordinate signed by the side of the staff.", "",
     "| Class | Baseline matches | Baseline median distance | Smart matches | Smart median distance |",
     "|---|---:|---:|---:|---:|");
   for (const name of MARKING_CLASSES) {
     const distances = (mode: "baseline" | "smart") => pairs.flatMap((pair) =>
-      pair[mode].placements.filter((placement) => placement.class === name && placement.sameMeasure)
+      pair[mode].placements.filter(({ class: markingClass, sameMeasure, hand, rendered }) =>
+        markingClass === name && sameMeasure && hand.side !== "inside" && rendered.side !== "inside")
         .map(({ hand, rendered }) => {
           const dy = hand.side === rendered.side ? hand.dy - rendered.dy : hand.dy + rendered.dy;
           return Math.hypot(hand.dx - rendered.dx, dy);
