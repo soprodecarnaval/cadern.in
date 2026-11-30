@@ -2,7 +2,7 @@ import PDFDocument from "pdfkit";
 import SVGtoPDF from "svg-to-pdfkit";
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyManualOffsets, moveMarking, readManualOffsets } from "./collisionSvg";
+import { applyManualOffsets, manualOffsetsFromMoves, moveMarking, readManualOffsets } from "./collisionSvg";
 
 const page = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 90">
   <g id="note" class="note"><path d="M0 0h1"/></g>
@@ -27,6 +27,17 @@ describe("manual score corrections", () => {
     vi.stubGlobal("XMLSerializer", XMLSerializer);
   });
   afterEach(() => { vi.unstubAllGlobals(); });
+  it("records automatic offsets without repeatedly serializing the SVG", () => {
+    const moves = [
+      { id: "pirata", x: 2, y: -4 },
+      { id: "pirata", x: -1, y: 2 },
+      { voltaIndex: 0, x: 0, y: -6 },
+      { id: "missing", x: 1, y: 1 },
+    ];
+    const moved = moves.reduce((svg, move) => moveMarking(svg, move) ?? svg, page);
+    expect(manualOffsetsFromMoves(page, moves)).toEqual(readManualOffsets(page, moved));
+  });
+
   it("moves only the selected marking in parent units and preserves its transform", () => {
     const moved = moveMarking(page, { id: "pirata", x: 2.5, y: -4 })!;
     expect(transform(moved, "pirata")).toBe("translate(2.5 -4) scale(2)");
