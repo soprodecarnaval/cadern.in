@@ -144,7 +144,7 @@ export const Formatting: Story = {
     await userEvent.click(canvas.getByRole("tab", { name: "Flauta" }));
     await expect(canvas.getByRole("tab", { name: "Flauta" })).toHaveAttribute("aria-selected", "true");
     const part = within(canvas.getByRole("region", { name: "Parte: Flauta" }));
-    const spacing = within(part.getByRole("group", { name: "Espaçamento", exact: true }));
+    const spacing = within(part.getByRole("group", { name: /^Espaçamento$/ }));
     await expect(spacing.getByRole("checkbox", { name: "Espaçamento uniforme de notas e pausas" })).toBeChecked();
     await expect(part.getByRole("spinbutton", { name: "Tamanho da pauta (mm)" })).toHaveValue("1,45");
     const positioning = within(part.getByRole("group", { name: "Posicionamento" }));
