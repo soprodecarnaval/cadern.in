@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JS engine module, loaded in the worker at run time
-import { withNoteHeightFingerings } from "./engine/renderer.js";
+import { placeFingerings, withNoteHeightFingerings } from "./engine/renderer.js";
 
 // unit 5: a staff space is 100 units; staff top line at y=1000.
 const staff = [0, 1, 2, 3, 4].map((line) => `<path d="M0 ${1000 + line * 100} L5000 ${1000 + line * 100}" stroke-width="13"/>`).join("");
@@ -93,5 +93,36 @@ describe("withNoteHeightFingerings", () => {
 
   it("leaves pages without fingerings alone", () => {
     expect(withNoteHeightFingerings("<svg/>", 5)).toBe("<svg/>");
+  });
+});
+
+type Placement = { id: string; dy: number; scale: number; clampedBy: number };
+const place = placeFingerings as (svg: string, unit: number, fontMultiplier?: number) => { svg: string; fingerings: Placement[] };
+
+describe("placeFingerings", () => {
+  it("reports how far each number moved from where Verovio drew it", () => {
+    const { svg, fingerings } = place(page(), 5);
+    expect(svg).toBe(withNoteHeightFingerings(page(), 5));
+    const y = ys(svg);
+    expect(fingerings).toEqual([
+      { id: "f1", dy: y.f1 - 600, scale: 1, clampedBy: 0 },
+      { id: "f2", dy: y.f2 - 600, scale: 1, clampedBy: 0 },
+      { id: "f3", dy: y.f3 - 600, scale: 1, clampedBy: 0 },
+    ]);
+  });
+
+  it("reports the numbers held at the top of the page", () => {
+    // A note far above the staff wants its number at -95 (half a space and the 1.45-space gap above
+    // it), above the room reserved at the top (baseline 8.8).
+    const { svg, fingerings } = place(page().replace("translate(100, 950)", "translate(100, 100)"), 5);
+    expect(ys(svg).f1).toBe(9);
+    expect(fingerings[0]).toMatchObject({ id: "f1", dy: 9 - 600, scale: 1 });
+    expect(fingerings[0].clampedBy).toBeCloseTo(8.8 - (100 - 100 * 0.5 - 145), 9);
+    expect(fingerings.slice(1).every((fingering) => fingering.clampedBy === 0)).toBe(true);
+  });
+
+  it("reports the enlargement of the numbers", () => {
+    const { fingerings } = place(page(), 5, 1.5);
+    expect(fingerings.map((fingering) => fingering.scale)).toEqual([435 / 290, 435 / 290, 435 / 290]);
   });
 });

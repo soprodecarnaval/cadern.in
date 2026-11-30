@@ -199,7 +199,22 @@ function chordMembers(svg, notes) {
  * @param {number} [fontMultiplier] extra scaling beyond Verovio's supported range.
  */
 export function withNoteHeightFingerings(svg, unit, fontMultiplier = 1) {
-    if (!svg.includes('class="fing"')) return svg;
+    return placeFingerings(svg, unit, fontMultiplier).svg;
+}
+
+/**
+ * withNoteHeightFingerings, with what it did to each fingering, so that bounding boxes drawn at
+ * Verovio's position can follow: `dy` moves the baseline (page units, 0.01 mm), `scale` enlarges
+ * the text about its anchor point, and `clampedBy` is how far above the highest allowed baseline
+ * (the room reserved at the top of the page) the fingering wanted to be; 0 when it was not clamped.
+ * @param {string} svg
+ * @param {number} unit
+ * @param {number} [fontMultiplier]
+ * @returns {{ svg: string, fingerings: { id: string, dy: number, scale: number, clampedBy: number }[] }}
+ */
+export function placeFingerings(svg, unit, fontMultiplier = 1) {
+    const fingerings = [];
+    if (!svg.includes('class="fing"')) return { svg, fingerings };
     if (fontMultiplier > 1) {
         svg = svg.replace(/<g\b[^>]*\bclass="fing"[^>]*>\s*<text\b[^>]*>[\s\S]*?<\/text>/g, text =>
             text.replace(/(<tspan\b[^>]*\bfont-size=")([\d.]+)px"/g, (_, head, size) =>
@@ -257,7 +272,7 @@ export function withNoteHeightFingerings(svg, unit, fontMultiplier = 1) {
         const overNote = chordTop - space * (0.5 + (chord.length - 1) * CHORD_STEP);
         band.clearance.set(note.y, Math.min(band.clearance.get(note.y) ?? Infinity, overNote));
     }
-    if (!anchors.size) return svg;
+    if (!anchors.size) return { svg, fingerings };
     for (const band of staffBands.values()) {
         let previousBottom = systemBottoms[band.system - 1];
         for (const [top, bottom] of staffBottoms[band.system]) {
@@ -279,15 +294,24 @@ export function withNoteHeightFingerings(svg, unit, fontMultiplier = 1) {
         band.slope = range > 0 ? Math.min(MAX_PITCH_RISE * space / range,
             Math.max(space, room - band.gap) / range, MAX_FINGERING_STEP * space / maxStep) : 0;
     }
-    return svg.replace(numbers, (whole, head, id, _y, tail) => {
+    svg = svg.replace(numbers, (whole, head, id, drawnY, tail, fontSize) => {
         const anchor = anchors.get(id);
         if (!anchor) return whole;
         const { band, pitch } = anchor;
         const contour = band.top - band.gap - (band.lowest - pitch) * band.slope;
         const overNote = band.clearance.get(pitch) - band.gap;
-        const y = Math.round(Math.max(band.pageTop, Math.min(contour, overNote)));
+        const wanted = Math.min(contour, overNote);
+        const y = Math.round(Math.max(band.pageTop, wanted));
+        const fingering = /\bid="([^"]+)"/.exec(head)?.[1];
+        if (fingering) {
+            const size = Number(fontSize);
+            fingerings.push({ id: fingering, dy: y - Number(drawnY),
+                scale: fontMultiplier > 1 && size > 0 ? size / Math.round(size / fontMultiplier) : 1,
+                clampedBy: Math.max(0, band.pageTop - wanted) });
+        }
         return head + y + tail;
     });
+    return { svg, fingerings };
 }
 
 /** Measure indexes that start each of `count` systems, balancing the summed widths (widest system minimal). */
@@ -389,8 +413,12 @@ function largestFitting(units, fit) {
  * @param {string} musicXml single-part MusicXML without <print> elements.
  * @param {{ widthMm: number, heightMm: number }} area
  * @param {number[]} widths relative content width of each measure, in order.
- * @param {{ unit?: number, systems?: number, spacingLinear?: number, spacingNonLinear?: number, spacingSystem?: number, evenNoteSpacing?: boolean, fingeringScale?: number }} [layout]
- * @returns {Promise<{ pages: string[], staffSpaceMm: number, systems: number, contentHeightMm: number } | { error: 'load' }>}
+ * With `boundingBoxes`, each page is also returned with Verovio's bounding boxes (svgBoundingBoxes)
+ * for smart formatting's page geometry: `boxes[n].svg` is page n with the box markup, drawn where
+ * Verovio placed the fingerings, and `boxes[n].fingerings` how placeFingerings then moved them.
+ * `pages` stay exactly the pages drawn without the option; the box markup is never in them.
+ * @param {{ unit?: number, systems?: number, spacingLinear?: number, spacingNonLinear?: number, spacingSystem?: number, evenNoteSpacing?: boolean, fingeringScale?: number, boundingBoxes?: boolean }} [layout]
+ * @returns {Promise<{ pages: string[], staffSpaceMm: number, systems: number, contentHeightMm: number, boxes?: { svg: string, fingerings: { id: string, dy: number, scale: number, clampedBy: number }[] }[] } | { error: 'load' }>}
  */
 export async function renderSheet(musicXml, area, widths, layout = {}, includePlayback = false) {
     const tk = await load();
@@ -412,6 +440,7 @@ export async function renderSheet(musicXml, area, widths, layout = {}, includePl
     const fontMultiplier = () => Math.max(1, spacing.fingeringScale / VEROVIO_FINGERING_MAX);
     // At scale 1 the digits are about 1.6 staff spaces tall. Reserve room for the extra height.
     const fingeringRoom = () => fingered ? FINGERING_ROOM + 1.7 * (fontMultiplier() - 1) : 0;
+    const boundingBoxes = layout.boundingBoxes === true;
     const options = (unit, starts, natural) => {
         // Above Verovio's largest unit the drawing is enlarged instead: laid out on a page `zoom`
         // times smaller, then scaled up to the area.
@@ -440,8 +469,24 @@ export async function renderSheet(musicXml, area, widths, layout = {}, includePl
         return tk.getPageCount();
     };
     const result = () => {
-        const pages = [];
-        for (let n = 1; n <= tk.getPageCount(); n++) pages.push(withNoteHeightFingerings(withoutPlaceholders(tk.renderToSVG(n, false)), verovioScale(current.unit).verovioUnit, fontMultiplier()));
+        const pages = [], placements = [];
+        for (let n = 1; n <= tk.getPageCount(); n++) {
+            const placed = placeFingerings(withoutPlaceholders(tk.renderToSVG(n, false)), verovioScale(current.unit).verovioUnit, fontMultiplier());
+            pages.push(placed.svg);
+            placements.push(placed.fingerings);
+        }
+        // The boxes are drawn separately: with the option, Verovio also numbers some of the elements
+        // it creates while drawing (volta numbers) differently, so removing the box markup would not
+        // give the pages back byte for byte. The layout is redone with the option (same layout), as
+        // turning it on after drawing leaves clefs, key and time signatures and barlines boxed
+        // where the system was before vertical justification.
+        let boxes;
+        if (boundingBoxes) {
+            tk.setOptions({ svgBoundingBoxes: true });
+            tk.redoLayout();
+            boxes = placements.map((fingerings, index) => ({ svg: withoutPlaceholders(tk.renderToSVG(index + 1, false)), fingerings }));
+            tk.setOptions({ svgBoundingBoxes: false });
+        }
         const playback = includePlayback ? partPlayback(tk, current.starts ? withBreaks(musicXml, current.starts) : musicXml, pages) : undefined;
         const { unit, starts } = current;
         const count = pages.reduce((sum, page) => sum + systems(page), 0);
@@ -459,7 +504,8 @@ export async function renderSheet(musicXml, area, widths, layout = {}, includePl
             for (const match of packed.matchAll(/<path d="M[\d.]+ ([\d.]+) L[\d.]+ \1"[^>]*stroke-width/g)) {lowest = Math.max(lowest, Number(match[1]));}
             if (unitsHigh > 0 && lowest > 0) {contentHeightMm = lowest / unitsHigh * area.heightMm;}
         }
-        return { pages, playback, staffSpaceMm: unit / 5, systems: count, contentHeightMm, fingeringScale: spacing.fingeringScale };
+        return { pages, playback, staffSpaceMm: unit / 5, systems: count, contentHeightMm, fingeringScale: spacing.fingeringScale,
+            ...(boxes ? { boxes } : {}) };
     };
     const fixedSystems = Number.isInteger(layout.systems) && layout.systems > 0 ? Math.min(layout.systems, measures) : null;
     const fit = unit => {
