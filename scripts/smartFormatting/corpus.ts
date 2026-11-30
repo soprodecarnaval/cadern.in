@@ -9,7 +9,10 @@
 //
 //   git archive a7a568dd^ public/collection | tar -x -C <dir>
 //   npm run browser-score:assets
-//   npx tsx scripts/smartFormatting/corpus.ts --corpus <dir>/public/collection --out <dir outside the repo>
+//   npx tsx scripts/smartFormatting/corpus.ts --corpus <dir>/public/collection --out <private dir> --calibrate
+//   Repeat with --mode sizing --set primary --split train --sample 24, omitting --calibrate.
+//   Regenerate the constants with --out <private dir> --calibrate --reuse-results.
+//   Then run with --mode smart --set primary --split test against the same output directory.
 // Options:
 //   --set primary|secondary|all  which scores (default all); primary: collections named like --primary
 //   --primary <regexp>           collection folders of the primary set (default: 2026$)
@@ -32,7 +35,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import { parseArgs } from "node:util";
 import { build } from "esbuild";
 import { unzipSync, strFromU8 } from "fflate";
-import { chromium, type Browser } from "playwright-core";
+import { chromium, type BrowserContext } from "playwright-core";
 import { SONGBOOK_FIT_AREA } from "../../types/formattingProfile";
 import type { RenderRequest } from "./browserEntry";
 import { calibrate, constantsSource, splitOf, type Calibration } from "./calibration";
@@ -194,6 +197,7 @@ const serve = async (request: IncomingMessage, response: ServerResponse) => {
   const path = resolve(assets, name.slice("/browser-score/".length));
   if (!isInside(assets, path)) {return response.writeHead(403).end();}
   try {
+    response.setHeader("Cache-Control", "public, max-age=3600");
     response.setHeader("Content-Type", extname(path) === ".wasm" ? "application/wasm" : [".js", ".mjs"].includes(extname(path)) ? "text/javascript" : "application/octet-stream");
     response.end(await readFile(path));
   } catch { response.writeHead(404).end(); }
@@ -203,10 +207,17 @@ await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 const address = server.address();
 const origin = `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`;
 
-async function render(browser: Browser, score: ScoreEntry, bytes: Uint8Array, handParts: { key: string; fingered: boolean }[]): Promise<RenderedScore> {
+async function render(context: BrowserContext, score: ScoreEntry, bytes: Uint8Array, handParts: { key: string; fingered: boolean }[]): Promise<RenderedScore> {
   const cached = join(cacheDir, `${score.id}.json`);
-  if (!args.fresh && existsSync(cached)) {return JSON.parse(await readFile(cached, "utf8")) as RenderedScore;}
-  const page = await browser.newPage();
+  if (!args.fresh && existsSync(cached)) {
+    try {
+      return JSON.parse(await readFile(cached, "utf8")) as RenderedScore;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) {throw error;}
+      // A cache item written by an interrupted older run can be incomplete.
+    }
+  }
+  const page = await context.newPage();
   try {
     await page.goto(origin + "/");
     const request: RenderRequest = { bytes: [...bytes], name: `${score.stem}.mscz`, handParts, stripPositions: strip, mode, sizing };
@@ -225,7 +236,7 @@ async function render(browser: Browser, score: ScoreEntry, bytes: Uint8Array, ha
 }
 
 
-async function analyse(browser: Browser, score: ScoreEntry): Promise<ScoreResult> {
+async function analyse(context: BrowserContext, score: ScoreEntry): Promise<ScoreResult> {
   const started = Date.now();
   const split = splitFor(score);
   const base = { score, split, parts: [] as PartMetrics[], unmatchedParts: [] as string[], positions: [] as ScoreResult["positions"] };
@@ -242,7 +253,7 @@ async function analyse(browser: Browser, score: ScoreEntry): Promise<ScoreResult
       return { key, fingered: file ? file.markings.some((found) => found.class === "fingering") : false };
     });
     if (!hand.size) {return { ...base, overrides, noHandPages: true, ms: Date.now() - started };}
-    const rendered = await render(browser, score, bytes, handParts);
+    const rendered = await render(context, score, bytes, handParts);
     const parts: PartMetrics[] = [];
     for (const part of rendered.parts) {
       const pages = hand.get(part.key);
@@ -279,10 +290,11 @@ try {
     const browser = await chromium.launch({ executablePath: process.env.CHROME || "/usr/bin/google-chrome", headless: true });
     let next = offset;
     try {
+      const context = await browser.newContext();
       const worker = async () => {
         while (next < end) {
           const score = chosen[next++];
-          const result = await analyse(browser, score);
+          const result = await analyse(context, score);
           if (!browser.isConnected()) {throw new Error("Chrome disconnected. Rerun to resume from cached scores.");}
           results.push(result);
           const status = result.error ? `error: ${result.error}`
