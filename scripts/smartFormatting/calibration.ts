@@ -91,7 +91,7 @@ function fitTradeOff(
     )).length;
     // When tightening the scale range leaves too few trade-offs, use the thresholds we could
     // identify with the full measured range.
-    const fallback = fullRange ?? { k: PLACEHOLDERS.K, gain: PLACEHOLDERS.GAIN_MIN, comfort: PLACEHOLDERS.FINGER_COMFORT };
+    const fallback: Pick<Choice, "k" | "gain" | "comfort"> = fullRange ?? { k: PLACEHOLDERS.K, gain: PLACEHOLDERS.GAIN_MIN, comfort: PLACEHOLDERS.FINGER_COMFORT };
     for (const k of n >= 10 ? [3, 2, 1] : [fallback.k]) {
       for (const gain of n >= 10 ? gains : [fallback.gain]) {
         for (const comfort of n >= 10 ? comforts : [fallback.comfort]) {
@@ -103,7 +103,7 @@ function fitTradeOff(
             const selected = tradeOff || largest;
             return sum + Math.abs(selected.staffMm / handStaffMm - 1) + Math.abs(selected.digitMm / handDigitMm - 1);
           }, 0) / (2 * capped.length);
-          const choice = { cap, k, gain, comfort, error, n };
+          const choice: Choice = { cap, k, gain, comfort, error, n };
           if (cap === range.max && n >= 10 && (!fullRange || error < fullRange.error - 1e-9)) {fullRange = choice;}
           if (best === null || error < best.error - 1e-9) {best = choice;}
         }
