@@ -255,8 +255,9 @@ export function useEnviarFlow(deps: EnviarDeps) {
     };
   }, [state.profile, state.rows]);
 
+  const adjusting = state.status.kind === "smart-formatting";
   useEffect(() => {
-    if (state.step !== "formatacao" || !session.current) {return;}
+    if (state.step !== "formatacao" || !session.current || adjusting) {return;}
     const open = session.current;
     const stale = Object.entries(signatures.parts).filter(([ordinal, signature]) => rendered.current.get(Number(ordinal)) !== signature);
     const pending = new Set(stale.map(([ordinal]) => Number(ordinal)));
@@ -333,7 +334,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
       clearTimeout(timer);
       superseded = true;
     };
-  }, [signatures, state.step, update]);
+  }, [adjusting, signatures, state.step, update]);
 
   // The first time a newly chosen file reaches Formatação, offer smart formatting once (041).
   useEffect(() => {
@@ -548,6 +549,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
   }, [update]);
 
   const changeFormatting = (rows: PartRow[], profile: FormattingProfile) => {
+    if (smartController.current) {return false;}
     const choices = choicesFrom(rows);
     const nextProfile = profileWithChoices(profile, parts.current, choices);
     const nextCollisions = Object.fromEntries(choices.flatMap((choice) => {
@@ -556,11 +558,20 @@ export function useEnviarFlow(deps: EnviarDeps) {
       return draft && part && draft.signature === pageSignature(nextProfile, part, choice.instrument)
         ? [[choice.ordinal, draft] as const] : [];
     }));
-    update({ rows, profile, collisions: nextCollisions });
+    update((current) => {
+      const overlays = Object.fromEntries(choices.flatMap((choice) => {
+        const overlay = current.smartFormatting.overlays[choice.ordinal];
+        const part = parts.current.find((candidate) => candidate.ordinal === choice.ordinal);
+        return overlay && part && signatures.parts[choice.ordinal] === pageSignature(nextProfile, part, choice.instrument)
+          ? [[choice.ordinal, overlay] as const] : [];
+      }));
+      return { rows, profile, collisions: nextCollisions, smartFormatting: { ...current.smartFormatting, overlays } };
+    });
     return true;
   };
 
   const editCollision = (ordinal: number, action: MarkingMove | "undo" | "reset") => {
+    if (smartController.current) {return;}
     update((current) => {
       const preview = current.previews[ordinal];
       if (!preview?.pageSvg || !preview.signature || preview.rendering || preview.error ||
@@ -580,9 +591,12 @@ export function useEnviarFlow(deps: EnviarDeps) {
       else {delete collisions[ordinal];}
       const saved = manualOffsetsFor(current.profile, ordinal) ?? recoveredOffsets.current.get(ordinal) ?? [];
       const unmatched = action === "reset" ? [] : applyManualOffsets(preview.pageSvg, saved, preview.pages === 1).unmatched;
+      const overlays = { ...current.smartFormatting.overlays };
+      delete overlays[ordinal];
       const offsets = history.length ? readManualOffsets(preview.pageSvg, history[history.length - 1]) : [];
       return {
         collisions,
+        smartFormatting: { ...current.smartFormatting, overlays },
         profile: { ...current.profile, manualOffsets: { ...current.profile.manualOffsets, [ordinal]: [...offsets, ...unmatched] } },
         previews: { ...current.previews, [ordinal]: {
           ...preview, warnings: action === "reset" ? preview.warnings.filter(({ code }) => code !== "MANUAL_OFFSETS_UNMATCHED") : preview.warnings,
@@ -609,7 +623,9 @@ export function useEnviarFlow(deps: EnviarDeps) {
       onOpen: () => update((current) => ({ smartFormatting: { ...current.smartFormatting, dialog: "button" } })),
       onDismiss: () => update((current) => ({ smartFormatting: { ...current.smartFormatting, dialog: null } })),
       onConfirm: (ordinals: readonly number[]) => void runSmartFormatting(ordinals),
-      onUndo: () => setState((current) => ({ ...current, ...undoSmartFormatting(current) })),
+      onUndo: () => {
+        if (!smartController.current) {update(undoSmartFormatting);}
+      },
       onCloseNotice: () => update((current) => ({ smartFormatting: { ...current.smartFormatting, notice: null } })),
     } : undefined,
     reset: () => {

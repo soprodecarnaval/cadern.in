@@ -128,6 +128,15 @@
   overflow: hidden;
 }
 /* Each section: a heading bar over its settings, so the two never blend. */
+.enviar-part-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
 .enviar-controls-section {
   display: flex;
   flex-direction: column;
@@ -198,6 +207,23 @@
 }
 .enviar-sheet img, .enviar-collision-page { width: 100%; height: 100%; }
 .enviar-collision-page { border: 0; }
+.enviar-smart-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.enviar-smart-overlay rect {
+  fill: none;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.enviar-smart-moved { stroke: #1758ad; }
+.enviar-smart-unresolved { stroke: #b00020; stroke-dasharray: 4px 2px; }
+@media (forced-colors: active) {
+  .enviar-smart-overlay rect { stroke: CanvasText; }
+}
 .enviar-sheet-placeholder { color: var(--ds-text-secondary); }
 .enviar-sheet-updating {
   position: absolute;
