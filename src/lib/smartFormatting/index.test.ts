@@ -1,31 +1,50 @@
-import { DOMParser } from "@xmldom/xmldom";
+import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Part, ScoreSession, SheetLayout, SheetMeasure } from "../browserScore/types";
-import { DEFAULT_FORMATTING_PROFILE } from "../../../types/formattingProfile";
-import { SMART_FORMATTING_VERSION, partResult, runSmartFormatting, type SmartFormattingProgress } from ".";
+import { DEFAULT_FORMATTING_PROFILE, type FormattingProfile } from "../../../types/formattingProfile";
+import { SMART_FORMATTING_VERSION, escalationSizes, partResult, runSmartFormatting, withPartFormatting, type SmartFormattingProgress } from ".";
 
 const part = (ordinal: number, name: string) => ({ part: { id: `p${ordinal}`, ordinal, name } as Part, instrument: "tuba" as const });
 // A page with nothing on it: nothing crosses any side.
 const EMPTY_PAGE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 128"><svg class="definition-scale" viewBox="0 0 19000 12800"/></svg>`;
+// A boxed page (svgBoundingBoxes) with one staff, a note and a tempo text on it: 100 × 50 mm in
+// 0.01 mm units, staff lines from 20 to 28 mm. The tempo (28–36 × 17–20 mm) covers the note's top.
+const bbox = (id: string, x: number, y: number, w: number, h: number) =>
+  `<g id="bbox-${id}" class="x bounding-box"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></g>`;
+const COLLIDING_PAGE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><svg class="definition-scale" viewBox="0 0 10000 5000">
+  <g id="sy" class="system"><g id="m1" class="measure"><g id="st" class="staff">
+    ${[2000, 2200, 2400, 2600, 2800].map((y) => `<path d="M500 ${y} L9500 ${y}"/>`).join("")}
+    <g id="n1" class="note">${bbox("n1", 3000, 1900, 200, 200)}</g></g>
+    <g id="t1" class="tempo">${bbox("t1", 2800, 1700, 800, 300)}<text x="2800" y="1930"/></g>
+  </g></g></svg></svg>`;
+// The same page as renderPage draws it: no boxes.
+const UPLOAD_PAGE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><svg class="definition-scale" viewBox="0 0 10000 5000">
+  <g id="sy" class="system"><g id="m1" class="measure"><g id="t1" class="tempo"><text x="2800" y="1930">Marcha</text></g></g></g></svg></svg>`;
 
 /** A session whose parts fit up to 1.8 mm of staff space and fingering scale 1; part 1 has fingerings. */
-function fakeSession() {
+function fakeSession(boxed = EMPTY_PAGE) {
   const layouts: Array<{ partId: string; layout: SheetLayout }> = [];
   const measureSheet = vi.fn((partId: string, layout: SheetLayout): Promise<SheetMeasure> => {
     layouts.push({ partId, layout });
     const fits = layout.staffSpaceMm! <= 1.8 + 1e-9 && layout.fingeringScale! <= 1 + 1e-9;
     return Promise.resolve({ pageCount: fits ? 1 : 2, staffSpaceMm: layout.staffSpaceMm!, fingeringScale: layout.fingeringScale!, fingered: partId === "p1",
-      ...(fits ? { page: { svg: EMPTY_PAGE, fingerings: [] } } : {}) });
+      ...(fits ? { page: { svg: boxed, fingerings: [] } } : {}) });
   });
-  const session = { measureSheet } as unknown as ScoreSession;
-  return { session, layouts, measureSheet };
+  const getPages = vi.fn(() => Promise.resolve({ revision: 3, pageCount: 1 }));
+  const renderPage = vi.fn(() => Promise.resolve({ svg: boxed === EMPTY_PAGE ? EMPTY_PAGE : UPLOAD_PAGE }));
+  const session = { measureSheet, getPages, renderPage } as unknown as ScoreSession;
+  return { session, layouts, measureSheet, renderPage };
 }
-const options = (signal: AbortSignal, onProgress?: (step: SmartFormattingProgress) => void) => ({
-  signal, onProgress, useProfile: () => { throw new Error("The sizing search measures without changing the profile"); },
+const options = (signal: AbortSignal, onProgress?: (step: SmartFormattingProgress) => void, useProfile = vi.fn()) => ({
+  signal, onProgress, useProfile,
 });
+const EMPTY_OVERLAY = { widthMm: 190, heightMm: 128, moved: [], unresolved: [] };
 
 describe("runSmartFormatting", () => {
-  beforeEach(() => { vi.stubGlobal("DOMParser", DOMParser); });
+  beforeEach(() => {
+    vi.stubGlobal("DOMParser", DOMParser);
+    vi.stubGlobal("XMLSerializer", XMLSerializer);
+  });
   afterEach(() => { vi.unstubAllGlobals(); });
 
   it("sizes each part with the search and reports progress", async () => {
@@ -34,16 +53,67 @@ describe("runSmartFormatting", () => {
     const result = await runSmartFormatting(session, [part(1, "Pete"), part(2, "Tuba")], DEFAULT_FORMATTING_PROFILE,
       options(new AbortController().signal, (step) => progress.push(step)));
     expect(progress).toEqual([{ done: 0, total: 2, part: "Pete" }, { done: 1, total: 2, part: "Tuba" }]);
-    expect(SMART_FORMATTING_VERSION).toBe(1);
+    expect(SMART_FORMATTING_VERSION).toBe(2);
+    // Nothing collides: each part's first page, with no moves (its hand-made positions are cleared).
+    const page = { page: 1, svg: EMPTY_PAGE, moves: [], overlay: EMPTY_OVERLAY };
     expect(result).toEqual({
       version: SMART_FORMATTING_VERSION,
       parts: [
-        { ordinal: 1, formatting: { staffSize: 1.8, fingering: { size: 1 } }, pages: [], unresolved: [], warnings: [] },
-        { ordinal: 2, formatting: { staffSize: 1.8 }, pages: [], unresolved: [], warnings: [] },
+        { ordinal: 1, formatting: { staffSize: 1.8, fingering: { size: 1 } }, pages: [page], unresolved: [], warnings: [] },
+        { ordinal: 2, formatting: { staffSize: 1.8 }, pages: [page], unresolved: [], warnings: [] },
       ],
     });
     // Measured with the part's own spacing (the profile's default).
     expect(layouts[0].layout).toMatchObject({ spacingLinear: 0.21, spacingNonLinear: 0.6 });
+  });
+
+  it("moves markings out of collisions on the upload-ready page drawn at the sizes chosen", async () => {
+    const { session, renderPage } = fakeSession(COLLIDING_PAGE);
+    const useProfile = vi.fn();
+    const result = await runSmartFormatting(session, [part(2, "Tuba")], DEFAULT_FORMATTING_PROFILE,
+      options(new AbortController().signal, undefined, useProfile));
+    // The page is drawn with the part's new sizes, as the upload will draw it.
+    expect(useProfile).toHaveBeenCalledWith(expect.objectContaining({ parts: { "#2": { staffSize: 1.8 } } }));
+    expect(renderPage).toHaveBeenCalledWith({ kind: "part", partId: "p2" }, 1, expect.objectContaining({ expectedRevision: 3 }));
+    // Up 1 mm (half a staff space of 2 mm), in the page's 0.01 mm units.
+    expect(result.parts[0].pages).toEqual([{
+      page: 1, svg: UPLOAD_PAGE, moves: [{ id: "t1", x: 0, y: -100 }],
+      overlay: { widthMm: 100, heightMm: 50, moved: [{ x: 28, y: 16, w: 8, h: 3 }], unresolved: [] },
+    }]);
+    expect(result.parts[0].unresolved).toEqual([]);
+  });
+
+  it("reports unresolved collisions at their original positions when the upload SVG lacks a target", async () => {
+    const { session, renderPage } = fakeSession(COLLIDING_PAGE);
+    renderPage.mockResolvedValue({ svg: UPLOAD_PAGE.replace('id="t1"', 'id="another"') });
+    const result = await runSmartFormatting(session, [part(2, "Tuba")], DEFAULT_FORMATTING_PROFILE,
+      options(new AbortController().signal));
+    expect(result.parts[0]).toMatchObject({
+      pages: [{ moves: [], overlay: { moved: [], unresolved: [{ x: 28, y: 17 }, { x: 28, y: 17 }] } }],
+      unresolved: [{ reason: "fixed", classes: ["tempo", "note"] }, { reason: "unmatched", classes: ["tempo"] }],
+      warnings: [{ kind: "unresolved-collision", count: 2 }],
+    });
+  });
+
+  it("still resolves a one-page fallback with fixed trim", async () => {
+    const trimmed = COLLIDING_PAGE.replace('<g id="n1"', `<g id="bar" class="barLine">${bbox("bar", -100, 2000, 20, 800)}</g><g id="n1"`);
+    const { session } = fakeSession(trimmed);
+    const result = await runSmartFormatting(session, [part(2, "Tuba")], DEFAULT_FORMATTING_PROFILE,
+      options(new AbortController().signal));
+    expect(result.parts[0]).toMatchObject({
+      pages: [{ moves: [{ id: "t1", x: 0, y: -100 }] }],
+      unresolved: [],
+      warnings: [{ kind: "trimmed", sides: ["left"] }],
+    });
+  });
+
+  it("leaves the positions of a part on more than one page alone", async () => {
+    const { session, measureSheet, renderPage } = fakeSession();
+    measureSheet.mockImplementation((_, layout) =>
+      Promise.resolve({ pageCount: 2, staffSpaceMm: layout.staffSpaceMm!, fingeringScale: layout.fingeringScale!, fingered: false }));
+    const result = await runSmartFormatting(session, [part(2, "Tuba")], DEFAULT_FORMATTING_PROFILE, options(new AbortController().signal));
+    expect(result.parts[0]).toMatchObject({ pages: [], unresolved: [], warnings: [{ kind: "overflow", pages: 2 }] });
+    expect(renderPage).not.toHaveBeenCalled();
   });
 
   it("stops between layouts when aborted", async () => {
@@ -75,8 +145,42 @@ describe("partResult", () => {
       .toEqual([{ kind: "trimmed", sides: ["top", "right"] }]);
   });
 
+  it("reports the sides as the collision search left them", () => {
+    const crossing = { ...sizes, trim: { top: 0, bottom: 0, left: 0, right: 1 } };
+    expect(partResult(3, crossing, given, { top: 0, bottom: 0, left: 0, right: 0 }).warnings).toEqual([]);
+  });
+
   it("writes a tightened spacing", () => {
     const tight = { spacingLinear: 0.15, spacingNonLinear: 0.55 };
     expect(partResult(3, { ...sizes, spacing: tight }, given).formatting).toEqual({ staffSize: 1.75, fingering: { size: 1.4 }, spacing: { linear: 0.15, nonLinear: 0.55 } });
+  });
+});
+
+describe("escalationSizes", () => {
+  it("tries the next smaller fingerings, then the next smaller staff with them", () => {
+    expect(escalationSizes({ staffSpaceMm: 1.8, fingeringScale: 1 })).toEqual([
+      { staffSpaceMm: 1.8, fingeringScale: 1 }, { staffSpaceMm: 1.8, fingeringScale: 0.95 }, { staffSpaceMm: 1.75, fingeringScale: 0.95 },
+    ]);
+  });
+
+  it("stays within the sizing search's bounds", () => {
+    expect(escalationSizes({ staffSpaceMm: 1.5, fingeringScale: 0.6 })).toEqual([{ staffSpaceMm: 1.5, fingeringScale: 0.6 }]);
+    expect(escalationSizes({ staffSpaceMm: 1.6, fingeringScale: 0.6 })).toEqual([
+      { staffSpaceMm: 1.6, fingeringScale: 0.6 }, { staffSpaceMm: 1.55, fingeringScale: 0.6 },
+    ]);
+  });
+
+  it("never retries a part without fingerings", () => {
+    expect(escalationSizes({ staffSpaceMm: 1.8, fingeringScale: null })).toEqual([{ staffSpaceMm: 1.8, fingeringScale: null }]);
+  });
+});
+
+describe("withPartFormatting", () => {
+  it("changes the part's own settings, keyed by ordinal, keeping the rest", () => {
+    const profile: FormattingProfile = { ...DEFAULT_FORMATTING_PROFILE, parts: { Tuba: { fingering: { enabled: true, size: 0.8 } }, "#3": { staffSize: 2 } } };
+    expect(withPartFormatting(profile, { ordinal: 2, name: "Tuba" }, { staffSize: 1.7, fingering: { size: 1.1 } }).parts).toEqual({
+      "#3": { staffSize: 2 },
+      "#2": { staffSize: 1.7, fingering: { enabled: true, size: 1.1 } },
+    });
   });
 });

@@ -1,0 +1,168 @@
+import { readFileSync } from "node:fs";
+import { DOMParser } from "@xmldom/xmldom";
+import { describe, expect, it, vi } from "vitest";
+import { COLLISION_CONSTANTS } from "./collisionConstants";
+import { collisionsOf, resolveCollisions, resolveWithEscalation, type Resolution } from "./collisions";
+import { pageGeometry, trimOf, type Box, type FingeringPlacement, type PageGeometry } from "./geometry";
+
+// Synthetic pages in mm: 100 × 50 mm, staff space 2 mm, one system with one staff from y 20 to 28
+// (x 5–95). Boxes are given as [class, id, x, y, w, h].
+type Spec = [className: string, id: string, x: number, y: number, w: number, h: number, extra?: Partial<Box>];
+const MOVABLE = new Set(["fing", "reh", "tempo", "dir", "repeatMark", "ending"]);
+const boxOf = ([className, id, x, y, w, h, extra = {}]: Spec): Box => ({
+  id, kind: className === "fing" ? "fingering" : className === "note" ? "notehead" : "text", class: className,
+  x, y, w, h, movable: MOVABLE.has(className), measure: className === "ending" ? -1 : 0, system: 0, ...extra,
+});
+const page = (...specs: Spec[]): PageGeometry => ({
+  staffSpaceMm: 2,
+  area: { widthMm: 100, heightMm: 50 },
+  systems: [{ staves: [{ top: 20, bottom: 28, left: 5, right: 95 }], elements: specs.map(boxOf) }],
+  clamped: [],
+});
+// A measure from x 5 to 95: a barline at each end.
+const BARS: Spec[] = [["barLine", "b0", 5, 20, 0.2, 8], ["barLine", "b1", 94.8, 20, 0.2, 8]];
+const NOTE: Spec = ["note", "n1", 40, 22, 2, 2];
+const shifts = (resolution: Resolution) => resolution.shifts.map(({ box, dx, dy }) => [box.id, dx, dy]);
+
+describe("resolveCollisions", () => {
+  it("moves a marking off a fixed element", () => {
+    // A tempo text over the top of a note on the top line.
+    const geometry = page(...BARS, ["note", "n1", 30, 19, 2, 2], ["tempo", "t1", 28, 17, 8, 3]);
+    expect(collisionsOf(geometry)).toHaveLength(1);
+    const resolution = resolveCollisions(geometry);
+    expect(shifts(resolution)).toEqual([["t1", 0, -1]]);
+    expect(resolution).toMatchObject({ unresolved: [], fingeringsUnresolved: 0, before: 1, after: 0 });
+  });
+
+  it("leaves a fingering alone when moving the tempo clears it", () => {
+    const geometry = page(...BARS, NOTE, ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["tempo", "t1", 37, 14, 10, 3]);
+    const resolution = resolveCollisions(geometry);
+    expect(shifts(resolution).map(([id]) => id)).toEqual(["t1"]);
+    expect(resolution.shifts[0].dy).toBeLessThan(0);
+    expect(resolution.unresolved).toEqual([]);
+  });
+
+  it("moves a volta before the fingering under it", () => {
+    const geometry = page(...BARS, NOTE, ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["ending", "e1", 30, 13, 30, 3]);
+    expect(shifts(resolveCollisions(geometry))).toEqual([["e1", 0, -1]]);
+  });
+
+  it("moves a fingering, vertically, when nothing else can clear it", () => {
+    // A fermata (fixed) over the fingering: only the fingering can move.
+    const geometry = page(...BARS, NOTE, ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["fermata", "x1", 39, 16, 4, 2]);
+    const resolution = resolveCollisions(geometry);
+    expect(shifts(resolution)).toEqual([["f1", 0, -2]]);
+    expect(resolution.unresolved).toEqual([]);
+  });
+
+  it("moves a fingering when the marking on it is held in place", () => {
+    // The direction is boxed in by fixed elements: it cannot move, so the fingering does (down the
+    // narrow gap below it, which the wider direction does not fit).
+    const geometry = page(...BARS, NOTE,
+      ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["dir", "d1", 39, 13.5, 4, 2.5],
+      ["symbol", "w1", 20, 6, 60, 7.4], ["symbol", "w2", 33, 13.5, 5.9, 6], ["symbol", "w3", 43.1, 13.5, 6, 6],
+      ["symbol", "w4", 20, 28.5, 60, 10], ["symbol", "g1", 38.9, 16, 1.2, 4], ["symbol", "g2", 41.9, 16, 1.2, 4]);
+    const resolution = resolveCollisions(geometry);
+    expect(shifts(resolution)).toEqual([["f1", 0, 1]]);
+    expect(resolution.unresolved).toEqual([]);
+  });
+
+  it("moves a fingering sideways at most ½ staff space, and keeps it nearer its own note", () => {
+    // Blocked above and below; a gap on the left only, ½ staff space away.
+    const blocks: Spec[] = [["symbol", "up", 38, 5, 8, 9.9], ["symbol", "right", 41.2, 14, 4, 6], ["symbol", "low", 38, 17.5, 8, 2.5]];
+    const geometry = page(...BARS, NOTE, ["note", "n2", 36, 22, 2, 2], ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ...blocks);
+    const resolution = resolveCollisions(geometry);
+    expect(shifts(resolution)).toEqual([["f1", -1, expect.any(Number)]]);
+    // n2 is 4 mm to the left: a 2 mm move would put the fingering halfway; it may not go there.
+    const nearer = page(...BARS, NOTE, ["note", "n2", 38, 22, 2, 2], ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ...blocks);
+    const blocked = resolveCollisions(nearer);
+    expect(blocked.shifts).toEqual([]);
+    expect(blocked.fingeringsUnresolved).toBe(1);
+  });
+
+  it("brings D.S. text across the right side back inside", () => {
+    const geometry = page(...BARS, ["dir", "ds", 93, 15, 9, 3, { measure: 0 }]);
+    expect(trimOf(geometry).right).toBe(2);
+    const resolution = resolveCollisions(geometry);
+    expect(shifts(resolution)).toEqual([["ds", -2, 0]]);
+    expect(trimOf(resolution.geometry).right).toBe(0);
+    expect(resolution.unresolved).toEqual([]);
+  });
+
+  it("reports what it cannot resolve, and moves nothing for it", () => {
+    // A fingering inside a slur box with no room within ±3 staff spaces.
+    const geometry = page(...BARS, NOTE, ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["slur", "s1", 30, 7, 20, 13]);
+    const resolution = resolveCollisions(geometry);
+    expect(resolution.shifts).toEqual([]);
+    expect(resolution.unresolved.map(({ box, with: other, reason }) => ({ id: box.id, other: other?.id, reason })))
+      .toEqual([{ id: "f1", other: "s1", reason: "fixed" }]);
+    expect(resolution).toMatchObject({ fingeringsUnresolved: 1, before: 1, after: 1 });
+  });
+
+  it("reports a marking it cannot bring back inside", () => {
+    const geometry = page(["dir", "d1", -5, 15, 4, 3, { measure: -1 }], ["symbol", "w", 0, 0, 30, 50]);
+    const resolution = resolveCollisions(geometry);
+    expect(resolution.unresolved.map(({ box, reason }) => ({ id: box.id, reason }))).toEqual([{ id: "d1", reason: "outside" }]);
+  });
+
+  it("gives the same moves for the same geometry and constants", () => {
+    const fingerings = JSON.parse(readFileSync(new URL("./fixtures/marcha.fingerings.json", import.meta.url), "utf8")) as FingeringPlacement[];
+    const svg = readFileSync(new URL("./fixtures/marcha.svg", import.meta.url), "utf8");
+    const geometry = () => pageGeometry(new DOMParser().parseFromString(svg, "image/svg+xml") as unknown as Document, fingerings);
+    const first = resolveCollisions(geometry());
+    expect(shifts(resolveCollisions(geometry()))).toEqual(shifts(first));
+    // The renderer's page: repeat mark, volta and direction moved off their fingerings; the
+    // fingering under the fermata moved last.
+    expect(first.before).toBe(4);
+    expect(first.after).toBeLessThan(first.before);
+    expect(first.shifts.map(({ box }) => box.class)).toEqual(["ending", "repeatMark", "dir", "fing"]);
+    expect(first.unresolved).toEqual([]);
+  });
+
+  it("weighs a learned preference when given", () => {
+    const geometry = page(...BARS, ["note", "n1", 30, 19, 2, 2], ["tempo", "t1", 28, 17, 8, 3]);
+    const preference = vi.fn((_box: Box, shift: { dx: number; dy: number }) => (shift.dy < 0 ? 10 : 0));
+    const resolution = resolveCollisions(geometry, { constants: { ...COLLISION_CONSTANTS, wPref: 1 }, preference });
+    expect(preference).toHaveBeenCalled();
+    // Sideways instead of up.
+    expect(shifts(resolution)).toEqual([["t1", 4, 0]]);
+  });
+});
+
+describe("resolveWithEscalation", () => {
+  // The fingering in the slur can only be cleared at smaller sizes.
+  const stuck = page(...BARS, NOTE, ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["slur", "s1", 30, 7, 20, 13]);
+  const clear = page(...BARS, NOTE, ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }]);
+
+  it("keeps the first sizes when nothing stays in a collision", async () => {
+    const layout = vi.fn(() => Promise.resolve(clear));
+    const escalation = await resolveWithEscalation({ sizes: ["S", "F-1", "S-1"], layout });
+    expect(layout).toHaveBeenCalledTimes(1);
+    expect(escalation).toMatchObject({ attempt: { sizes: "S" }, retries: 0 });
+  });
+
+  it("retries with the next smaller sizes, never more than twice", async () => {
+    const layout = vi.fn((_sizes: string) => Promise.resolve(stuck));
+    const escalation = await resolveWithEscalation({ sizes: ["S", "F-1", "S-1", "S-2"], layout });
+    expect(layout.mock.calls.map(([sizes]) => sizes)).toEqual(["S", "F-1", "S-1"]);
+    expect(escalation).toMatchObject({ attempt: { sizes: "S" }, retries: 2 });
+    expect(escalation.attempt?.resolution.fingeringsUnresolved).toBe(1);
+  });
+
+  it("stops at the first retry that clears the fingerings, and skips sizes that do not fit", async () => {
+    const pages: Record<string, PageGeometry | null> = { S: stuck, "F-1": null, "S-1": clear };
+    const layout = vi.fn((sizes: string) => Promise.resolve(pages[sizes]));
+    const escalation = await resolveWithEscalation({ sizes: ["S", "F-1", "S-1"], layout });
+    expect(layout).toHaveBeenCalledTimes(3);
+    expect(escalation).toMatchObject({ attempt: { sizes: "S-1" }, retries: 2 });
+    const once = await resolveWithEscalation({ sizes: ["S", "S-1", "S-2"], layout: (sizes: string) => Promise.resolve(sizes === "S" ? stuck : clear) });
+    expect(once).toMatchObject({ attempt: { sizes: "S-1" }, retries: 1 });
+  });
+
+  it("stops when aborted", async () => {
+    const controller = new AbortController();
+    const layout = vi.fn(() => { controller.abort(); return Promise.resolve(stuck); });
+    await expect(resolveWithEscalation({ sizes: ["S", "F-1"], layout, signal: controller.signal })).rejects.toThrow();
+    expect(layout).toHaveBeenCalledTimes(1);
+  });
+});
