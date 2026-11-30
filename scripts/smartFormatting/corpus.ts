@@ -22,7 +22,7 @@
 import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { build } from "esbuild";
@@ -34,7 +34,7 @@ import { partMetrics, type PartMetrics } from "./metrics";
 import { overrideCounts, readMscx, type MscxPart } from "./mscx";
 import { readMuseScorePage } from "./museScoreSvg";
 import { partKeyOf, type RenderedScore } from "./rendered";
-import { writeReport } from "./report";
+import { calibrationSection, writeReport } from "./report";
 import type { ScoreEntry, ScoreResult } from "./types";
 
 const { values: args } = parseArgs({
@@ -209,6 +209,7 @@ await writeReport(out, results, { elapsedMs, strip, sample: args.sample ? Number
 if (args.calibrate) {
   const calibration = calibrate(results);
   await writeFile(join(out, "calibration.json"), JSON.stringify(calibration, null, 2));
+  await appendFile(join(out, strip ? "report-stripped.md" : "report.md"), calibrationSection(calibration));
   await writeFile(resolve("src/lib/smartFormatting/constants.ts"), constantsSource(calibration));
   console.log("Wrote src/lib/smartFormatting/constants.ts");
 }

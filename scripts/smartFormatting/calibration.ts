@@ -84,7 +84,9 @@ export function calibrate(results: readonly ScoreResult[], version = 1): Calibra
   const enough = handScales.length >= 10;
   const fMin = enough ? Math.max(0.3, floorTo(quantile(handScales, 0.05)!, 0.05)) : PLACEHOLDERS.F_MIN;
   const fMax = enough ? Math.min(2, ceilTo(quantile(handScales, 0.95)!, 0.05)) : PLACEHOLDERS.F_MAX;
-  const staffMin = enough ? floorTo(quantile(handStaff, 0.05)!, STAFF_STEP_MM) : PLACEHOLDERS.STAFF_MIN;
+  // The smallest staff contributors chose for fingered parts, leaving out the 10% of long parts that
+  // needed less.
+  const staffMin = enough ? floorTo(quantile(handStaff, 0.1)!, STAFF_STEP_MM) : PLACEHOLDERS.STAFF_MIN;
   if (!enough) {placeholders.push("sizing.F_MIN", "sizing.F_MAX", "sizing.STAFF_MIN");}
 
   // The reach of the trade-off: how many more staff steps below the browser's staff the contributors

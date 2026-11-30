@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { MARKING_CLASSES } from "./markings";
 import { median, type PartMetrics } from "./metrics";
 import { POSITION_ELEMENTS } from "./rendered";
+import type { Calibration } from "./calibration";
 import type { ScoreResult } from "./types";
 
 const SIDES = ["top", "bottom", "left", "right"] as const;
@@ -151,4 +152,32 @@ export async function writeReport(out: string, results: readonly ScoreResult[], 
   const suffix = run.strip ? "-stripped" : "";
   await writeFile(join(out, `parts${suffix}.csv`), csv(partRows));
   await writeFile(join(out, `markings${suffix}.csv`), csv(markingRows));
+}
+
+/** The calibrated constants and the evidence behind them, appended to the report. */
+export function calibrationSection(calibration: Calibration): string {
+  const { corpus, sizing, placement, cost, placeholders, evidence } = calibration;
+  const flag = (path: string) => placeholders.includes(path) ? " (placeholder)" : "";
+  const lines = [
+    "", "## Calibration (primary set, training split)", "",
+    `Version ${calibration.version}. ${corpus.trainScores} scores (${corpus.trainParts} parts, ${corpus.fingeredTrainParts} with fingerings) for calibration, ${corpus.testScores} scores (${corpus.testParts} parts) held out.`, "",
+    "| Constant | Value |", "|---|---|",
+    ...Object.entries(sizing).map(([name, value]) => `| ${name} | ${value}${flag(`sizing.${name}`)} |`),
+    ...Object.entries(cost).map(([name, value]) => `| ${name} | ${value}${flag(`cost.${name}`)} |`), "",
+    "| Class | Side | Distance (sp) | dx (sp) | IQR (sp) | Side share | Samples |", "|---|---|---|---|---|---|---|",
+    ...MARKING_CLASSES.map((name) => {
+      const found = placement[name];
+      return found ? `| ${name} | ${found.side} | ${found.distance} | ${found.dx} | ${found.spread} | ${percent(found.sideShare, 1)} | ${found.samples} |` : `| ${name} | – | – | – | – | – | too few (placeholder) |`;
+    }), "",
+    "Evidence (quantiles p05 / p25 / median / p75 / p95):", "",
+  ];
+  for (const [name, value] of Object.entries(evidence)) {
+    if (Array.isArray(value)) {continue;}
+    const stats = value as { n?: number; p05?: number; p25?: number; median?: number; p75?: number; p95?: number } | number | null;
+    lines.push(typeof stats === "object" && stats !== null
+      ? `- ${name}: n ${stats.n ?? 0}, ${[stats.p05, stats.p25, stats.median, stats.p75, stats.p95].map((v) => fixed(v, 3)).join(" / ")}`
+      : `- ${name}: ${fixed(stats, 2)}`);
+  }
+  lines.push("", "The hand-chosen and baseline sizes of every fingered training part are in calibration.json (evidence.fingeredParts), for fitting GAIN_MIN and FINGER_COMFORT against 043's search.", "");
+  return lines.join("\n");
 }
