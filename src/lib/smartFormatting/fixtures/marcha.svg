@@ -1,0 +1,650 @@
+<svg viewBox="0 0 190 128" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" overflow="visible" id="l19nj5e9">
+   <desc>Engraved by Verovio 6.4.0-33d1633</desc>
+   <svg class="definition-scale" color="black" font-family="Liberation, serif" viewBox="0 0 19000 12800">
+      <g class="page-margin" transform="translate(150, 420)">
+         <g id="v3bpgbh" class="mdiv pageMilestone">
+            <g id="bbox-v3bpgbh" class="mdiv bounding-box" />
+         </g>
+         <g id="wtn72u" class="score pageMilestone">
+            <g id="bbox-wtn72u" class="score bounding-box" />
+         </g>
+         <g id="k119sr3q" class="system">
+            <g id="bbox-k119sr3q" class="system bounding-box" />
+            <g id="kjq09bi" class="label">
+               <g id="bbox-kjq09bi" class="label bounding-box" />
+               <text x="2049" y="2046" text-anchor="end" font-size="0px" font-family="Liberation">
+                  <tspan id="l1ensnqm" class="text">
+                     <g id="bbox-l1ensnqm" class="text bounding-box">
+                        <rect x="210" y="1733" height="415" width="1839" fill="transparent" stroke-width="0" />
+                     </g>
+                     <tspan font-size="472px">Trompete</tspan>
+                  </tspan>
+               </text>
+            </g>
+            <g id="yhbsl03" class="section placeholder systemMilestone">
+            </g>
+            <g id="xpk0tft" class="section placeholder systemMilestone">
+            </g>
+            <g id="n1gzuhvg" class="measure">
+               <g id="bbox-n1gzuhvg" class="measure bounding-box" />
+               <g id="w1cybpcc" class="staff">
+                  <g id="bbox-w1cybpcc" class="staff bounding-box">
+                     <rect x="2251" y="1514" height="855" width="4948" fill="transparent" stroke-width="0" />
+                  </g>
+                  <path d="M2259 1521 L7192 1521" stroke-width="15" stroke="currentColor" />
+                  <path d="M2259 1731 L7192 1731" stroke-width="15" stroke="currentColor" />
+                  <path d="M2259 1941 L7192 1941" stroke-width="15" stroke="currentColor" />
+                  <path d="M2259 2151 L7192 2151" stroke-width="15" stroke="currentColor" />
+                  <path d="M2259 2361 L7192 2361" stroke-width="15" stroke="currentColor" />
+                  <g id="sautczc" class="clef">
+                     <g id="bbox-sautczc" class="clef bounding-box">
+                        <rect x="2364" y="1242" height="1459" width="543" fill="transparent" stroke-width="0" />
+                     </g>
+                     <use xlink:href="#E050-l19nj5e9" transform="translate(2364, 2151) scale(0.84, 0.84)" />
+                  </g>
+                  <g id="tnlojkw" class="keySig">
+                     <g id="bbox-tnlojkw" class="keySig bounding-box">
+                        <rect x="3117" y="1233" height="855" width="376" fill="transparent" stroke-width="0" />
+                     </g>
+                     <g id="uylid9z" class="keyAccid">
+                        <use xlink:href="#E260-l19nj5e9" transform="translate(3117, 1941) scale(0.84, 0.84)" />
+                     </g>
+                     <g id="vtt0mxd" class="keyAccid">
+                        <use xlink:href="#E260-l19nj5e9" transform="translate(3327, 1626) scale(0.84, 0.84)" />
+                     </g>
+                  </g>
+                  <g id="wboq5r8" class="meterSig">
+                     <g id="bbox-wboq5r8" class="meterSig bounding-box">
+                        <rect x="3703" y="1520" height="841" width="337" fill="transparent" stroke-width="0" />
+                     </g>
+                     <use xlink:href="#E082-l19nj5e9" transform="translate(3687, 1731) scale(0.84, 0.84)" />
+                     <use xlink:href="#E084-l19nj5e9" transform="translate(3694, 2151) scale(0.84, 0.84)" />
+                  </g>
+                  <g id="fmlv5y5" class="layer">
+                     <g id="bbox-fmlv5y5" class="layer bounding-box" />
+                     <g id="g14xmp24" class="beam">
+                        <g id="bbox-g14xmp24" class="beam bounding-box">
+                           <rect x="4815" y="2466" height="157" width="614" fill="transparent" stroke-width="0" />
+                        </g>
+                        <polygon stroke="currentColor" points="4815,2623 5429,2571 5429,2466 4815,2518" />
+                        <g id="hju2rxn" class="note">
+                           <g id="bbox-hju2rxn" class="note bounding-box">
+                              <rect x="4815" y="1724" height="223" width="263" fill="transparent" stroke-width="0" />
+                           </g>
+                           <g class="notehead">
+                              <use xlink:href="#E0A4-l19nj5e9" transform="translate(4815, 1836) scale(0.84, 0.84)" />
+                           </g>
+                           <g id="kjeoxmv" class="stem">
+                              <g id="bbox-kjeoxmv" class="stem bounding-box">
+                                 <rect x="4814" y="1859" height="754" width="21" fill="transparent" stroke-width="0" />
+                              </g>
+                              <path d="M4825 1869 L4825 2602" stroke-width="21" stroke="currentColor" />
+                           </g>
+                           <g id="izodm98" class="accid">
+                              <g id="bbox-izodm98" class="accid bounding-box">
+                                 <rect x="4597" y="1538" height="582" width="165" fill="transparent" stroke-width="0" />
+                              </g>
+                              <use xlink:href="#E262-l19nj5e9" transform="translate(4597, 1836) scale(0.84, 0.84)" />
+                           </g>
+                           <g id="k1d0qcvg" class="artic">
+                              <g id="bbox-k1d0qcvg" class="artic bounding-box">
+                                 <rect x="4906" y="1586" height="80" width="80" fill="transparent" stroke-width="0" />
+                              </g>
+                              <use xlink:href="#E4A2-l19nj5e9" transform="translate(4906, 1666) scale(0.84, 0.84)" />
+                           </g>
+                        </g>
+                        <g id="n16gprxv" class="note">
+                           <g id="bbox-n16gprxv" class="note bounding-box">
+                              <rect x="5409" y="1619" height="223" width="263" fill="transparent" stroke-width="0" />
+                           </g>
+                           <g class="notehead">
+                              <use xlink:href="#E0A4-l19nj5e9" transform="translate(5409, 1731) scale(0.84, 0.84)" />
+                           </g>
+                           <g id="lke0vy6" class="stem">
+                              <g id="bbox-lke0vy6" class="stem bounding-box">
+                                 <rect x="5408" y="1754" height="807" width="21" fill="transparent" stroke-width="0" />
+                              </g>
+                              <path d="M5419 1764 L5419 2550" stroke-width="21" stroke="currentColor" />
+                           </g>
+                        </g>
+                     </g>
+                     <g id="qhghzyb" class="rest">
+                        <g id="bbox-qhghzyb" class="rest bounding-box">
+                           <rect x="6003" y="1788" height="363" width="231" fill="transparent" stroke-width="0" />
+                        </g>
+                        <use xlink:href="#E4E6-l19nj5e9" transform="translate(6003, 1941) scale(0.84, 0.84)" />
+                     </g>
+                     <g id="rgx8bjh" class="note">
+                        <g id="bbox-rgx8bjh" class="note bounding-box">
+                           <rect x="6597" y="1409" height="223" width="263" fill="transparent" stroke-width="0" />
+                        </g>
+                        <g class="notehead">
+                           <use xlink:href="#E0A4-l19nj5e9" transform="translate(6597, 1521) scale(0.84, 0.84)" />
+                        </g>
+                        <g id="m1sctd0l" class="stem">
+                           <g id="bbox-m1sctd0l" class="stem bounding-box">
+                              <rect x="6596" y="1544" height="723" width="21" fill="transparent" stroke-width="0" />
+                           </g>
+                           <path d="M6607 1554 L6607 2256" stroke-width="21" stroke="currentColor" />
+                           <g id="n41nhpl" class="flag">
+                              <g id="bbox-n41nhpl" class="flag bounding-box">
+                                 <rect x="6597" y="1674" height="582" width="231" fill="transparent" stroke-width="0" />
+                              </g>
+                              <use xlink:href="#E241-l19nj5e9" transform="translate(6597, 2256) scale(0.84, 0.84)" />
+                           </g>
+                        </g>
+                        <g id="s82fpt" class="artic">
+                           <g id="bbox-s82fpt" class="artic bounding-box">
+                              <rect x="6583" y="1140" height="198" width="291" fill="transparent" stroke-width="0" />
+                           </g>
+                           <use xlink:href="#E4A0-l19nj5e9" transform="translate(6583, 1338) scale(0.84, 0.84)" />
+                        </g>
+                     </g>
+                  </g>
+               </g>
+               <g id="x15wwqth" class="tempo" xml:lang="it">
+                  <g id="bbox-x15wwqth" class="tempo bounding-box" xml:lang="it" />
+                  <text x="3936" y="319" font-size="0px" font-family="Liberation" font-weight="bold">
+                     <tspan id="yv3lqdm" class="rend" font-weight="bold">
+                        <g id="bbox-yv3lqdm" class="rend bounding-box" font-weight="bold" />
+                        <tspan id="z2gqwr3" class="text">
+                           <g id="bbox-z2gqwr3" class="text bounding-box">
+                              <rect x="3936" y="0" height="416" width="1601" fill="transparent" stroke-width="0" />
+                           </g>
+                           <tspan font-size="472px">Marcha</tspan>
+                        </tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="a1pfogn4" class="reh" xml:lang="it">
+                  <g id="bbox-a1pfogn4" class="reh bounding-box" xml:lang="it">
+                     <rect x="3586" y="764" height="601" width="552" fill="transparent" stroke-width="0" />
+                  </g>
+                  <rect stroke-width="20" stroke="currentColor" fill-opacity="0" x="3596" y="774" height="581" width="532" />
+                  <text x="3862" y="1206" text-anchor="middle" font-size="0px" font-family="Liberation" font-weight="bold">
+                     <tspan id="b8j2ung" class="rend">
+                        <g id="bbox-b8j2ung" class="rend bounding-box" />
+                        <tspan id="c1ahluu1" class="text">
+                           <g id="bbox-c1ahluu1" class="text bounding-box">
+                              <rect x="3701" y="879" height="424" width="322" fill="transparent" stroke-width="0" />
+                           </g>
+                           <tspan font-size="472px">A</tspan>
+                        </tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="d1iiegxs" class="repeatMark">
+                  <g id="bbox-d1iiegxs" class="repeatMark bounding-box">
+                     <rect x="4815" y="468" height="430" width="345" fill="transparent" stroke-width="0" />
+                  </g>
+                  <use xlink:href="#E047-l19nj5e9" transform="translate(4815, 898) scale(0.84, 0.84)" />
+               </g>
+               <g id="erbcoh7" class="hairpin">
+                  <polyline stroke-width="21" stroke="currentColor" stroke-linecap="square" stroke-linejoin="miter" fill="none" points="6982,2999 4815,2842 6982,2685 " />
+                  <g id="bbox-erbcoh7" class="hairpin bounding-box">
+                     <rect x="4804" y="2675" height="335" width="2188" fill="transparent" stroke-width="0" />
+                  </g>
+               </g>
+               <g id="j1mj6nxn" class="slur">
+                  <path d="M4946,1454 C5045,1298 5457,1326 5538,1492 C5419,1396 5074,1372 4946,1454" stroke-width="10" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" />
+                  <g id="bbox-j1mj6nxn" class="slur bounding-box">
+                     <rect x="4946" y="1349" height="143" width="592" fill="transparent" stroke-width="0" />
+                  </g>
+               </g>
+               <g id="leeh8fz" class="fing" data-startid="#hju2rxn">
+                  <g id="bbox-leeh8fz" class="fing bounding-box" data-startid="#hju2rxn" />
+                  <text x="4946" y="1235" text-anchor="middle" font-size="0px" font-family="Liberation">
+                     <tspan id="m5odh2d" class="text">
+                        <g id="bbox-m5odh2d" class="text bounding-box">
+                           <rect x="4840" y="950" height="377" width="212" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="424px">1</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="o1w2vfrn" class="fing" data-startid="#n16gprxv">
+                  <g id="bbox-o1w2vfrn" class="fing bounding-box" data-startid="#n16gprxv" />
+                  <text x="5540" y="1257" text-anchor="middle" font-size="0px" font-family="Liberation">
+                     <tspan id="pk6xyvl" class="text">
+                        <g id="bbox-pk6xyvl" class="text bounding-box">
+                           <rect x="5434" y="969" height="380" width="212" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="424px">3</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="t3elz0m" class="fing" data-startid="#rgx8bjh">
+                  <g id="bbox-t3elz0m" class="fing bounding-box" data-startid="#rgx8bjh" />
+                  <text x="6728" y="996" text-anchor="middle" font-size="0px" font-family="Liberation">
+                     <tspan id="u1bb0tuc" class="text">
+                        <g id="bbox-u1bb0tuc" class="text bounding-box">
+                           <rect x="6622" y="710" height="378" width="212" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="424px">2</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="va734np" class="barLine">
+                  <g id="bbox-va734np" class="barLine bounding-box">
+                     <rect x="7192" y="0" height="0" width="0" fill="transparent" stroke-width="0" />
+                  </g>
+               </g>
+            </g>
+            <g id="kc0c02x" class="systemMilestoneEnd xpk0tft" />
+            <g id="y1ccvmbx" class="section placeholder systemMilestone">
+            </g>
+            <g id="v6sh6uc" class="measure">
+               <g id="bbox-v6sh6uc" class="measure bounding-box" />
+               <g id="ewtw03u" class="staff">
+                  <g id="bbox-ewtw03u" class="staff bounding-box">
+                     <rect x="7184" y="1514" height="855" width="2346" fill="transparent" stroke-width="0" />
+                  </g>
+                  <path d="M7192 1521 L9523 1521" stroke-width="15" stroke="currentColor" />
+                  <path d="M7192 1731 L9523 1731" stroke-width="15" stroke="currentColor" />
+                  <path d="M7192 1941 L9523 1941" stroke-width="15" stroke="currentColor" />
+                  <path d="M7192 2151 L9523 2151" stroke-width="15" stroke="currentColor" />
+                  <path d="M7192 2361 L9523 2361" stroke-width="15" stroke="currentColor" />
+                  <g id="hzub3xf" class="layer">
+                     <g id="bbox-hzub3xf" class="layer bounding-box" />
+                     <g id="izv1mc9" class="note">
+                        <g id="bbox-izv1mc9" class="note bounding-box">
+                           <rect x="8132" y="1510" height="226" width="263" fill="transparent" stroke-width="0" />
+                        </g>
+                        <g class="notehead">
+                           <use xlink:href="#E0A3-l19nj5e9" transform="translate(8132, 1626) scale(0.84, 0.84)" />
+                        </g>
+                        <g id="owlajgs" class="stem">
+                           <g id="bbox-owlajgs" class="stem bounding-box">
+                              <rect x="8131" y="1645" height="727" width="21" fill="transparent" stroke-width="0" />
+                           </g>
+                           <path d="M8142 1655 L8142 2361" stroke-width="21" stroke="currentColor" />
+                        </g>
+                        <g id="j14qhuvu" class="accid">
+                           <g id="bbox-j14qhuvu" class="accid bounding-box">
+                              <rect x="8132" y="1626" height="0" width="0" fill="transparent" stroke-width="0" />
+                           </g>
+                        </g>
+                     </g>
+                  </g>
+               </g>
+               <g id="f12ecyql" class="dynam">
+                  <g id="bbox-f12ecyql" class="dynam bounding-box">
+                     <rect x="8096" y="2566" height="558" width="633" fill="transparent" stroke-width="0" />
+                  </g>
+                  <use xlink:href="#E52D-l19nj5e9" transform="translate(8132, 2937) scale(0.84, 0.84)" />
+               </g>
+               <g id="k1dict13" class="fing" data-startid="#izv1mc9">
+                  <g id="bbox-k1dict13" class="fing bounding-box" data-startid="#izv1mc9" />
+                  <text x="8263" y="1366" text-anchor="middle" font-size="0px" font-family="Liberation">
+                     <tspan id="lcz237t" class="text">
+                        <g id="bbox-lcz237t" class="text bounding-box">
+                           <rect x="8157" y="1080" height="378" width="212" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="424px">0</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="mwxt00x" class="tie">
+                  <path d="M8446,1574 C8778,1395 9465,1395 9801,1574 C9453,1451 8790,1451 8446,1574" stroke-width="10" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" />
+                  <g id="bbox-mwxt00x" class="tie bounding-box">
+                     <rect x="8446" y="1438" height="136" width="1355" fill="transparent" stroke-width="0" />
+                  </g>
+               </g>
+               <g id="c1kyp1ws" class="barLine">
+                  <g id="bbox-c1kyp1ws" class="barLine bounding-box">
+                     <rect x="7297" y="1469" height="945" width="342" fill="transparent" stroke-width="0" />
+                  </g>
+                  <path d="M7350 1521 L7350 2361" stroke-width="105" stroke="currentColor" />
+                  <path d="M7502 1521 L7502 2361" stroke-width="31" stroke="currentColor" />
+                  <use xlink:href="#E044-l19nj5e9" transform="translate(7555, 1836) scale(0.84, 0.84)" />
+                  <use xlink:href="#E044-l19nj5e9" transform="translate(7555, 2046) scale(0.84, 0.84)" />
+               </g>
+               <g id="d1eyoooy" class="barLine">
+                  <g id="bbox-d1eyoooy" class="barLine bounding-box">
+                     <rect x="9492" y="1506" height="871" width="31" fill="transparent" stroke-width="0" />
+                  </g>
+                  <path d="M9508 1521 L9508 2361" stroke-width="31" stroke="currentColor" />
+               </g>
+            </g>
+            <g id="l1lqnom3" class="systemMilestoneEnd y1ccvmbx" />
+            <g id="z1onwf8y" class="ending systemMilestone">
+               <g id="bbox-z1onwf8y" class="ending bounding-box">
+                  <rect x="9500" y="547" height="398" width="1737" fill="transparent" stroke-width="0" />
+               </g>
+               <g class="voltaBracket">
+                  <text x="9593" y="937" font-size="0px">
+                     <tspan id="k9vx6f2" class="text">
+                        <g id="bbox-k9vx6f2" class="text bounding-box" />
+                        <tspan font-size="472px">1</tspan>
+                     </tspan>
+                  </text>
+                  <path d="M9508 554 L11230 554" stroke-width="15" stroke="currentColor" stroke-linecap="square" />
+                  <path d="M9508 554 L9508 937" stroke-width="15" stroke="currentColor" stroke-linecap="square" />
+                  <path d="M11230 554 L11230 937" stroke-width="15" stroke="currentColor" stroke-linecap="square" />
+               </g>
+            </g>
+            <g id="ndvl5ld" class="measure">
+               <g id="bbox-ndvl5ld" class="measure bounding-box" />
+               <g id="w1m11mph" class="staff">
+                  <g id="bbox-w1m11mph" class="staff bounding-box">
+                     <rect x="9515" y="1514" height="855" width="1926" fill="transparent" stroke-width="0" />
+                  </g>
+                  <path d="M9523 1521 L11434 1521" stroke-width="15" stroke="currentColor" />
+                  <path d="M9523 1731 L11434 1731" stroke-width="15" stroke="currentColor" />
+                  <path d="M9523 1941 L11434 1941" stroke-width="15" stroke="currentColor" />
+                  <path d="M9523 2151 L11434 2151" stroke-width="15" stroke="currentColor" />
+                  <path d="M9523 2361 L11434 2361" stroke-width="15" stroke="currentColor" />
+                  <g id="x1oxd4nf" class="layer">
+                     <g id="bbox-x1oxd4nf" class="layer bounding-box" />
+                     <g id="y23h8om" class="note">
+                        <g id="bbox-y23h8om" class="note bounding-box">
+                           <rect x="9853" y="1510" height="226" width="263" fill="transparent" stroke-width="0" />
+                        </g>
+                        <g class="notehead">
+                           <use xlink:href="#E0A3-l19nj5e9" transform="translate(9853, 1626) scale(0.84, 0.84)" />
+                        </g>
+                        <g id="p1pgsif9" class="stem">
+                           <g id="bbox-p1pgsif9" class="stem bounding-box">
+                              <rect x="9852" y="1645" height="727" width="21" fill="transparent" stroke-width="0" />
+                           </g>
+                           <path d="M9863 1655 L9863 2361" stroke-width="21" stroke="currentColor" />
+                        </g>
+                        <g id="z16wv72r" class="accid">
+                           <g id="bbox-z16wv72r" class="accid bounding-box">
+                              <rect x="9853" y="1626" height="0" width="0" fill="transparent" stroke-width="0" />
+                           </g>
+                        </g>
+                     </g>
+                  </g>
+               </g>
+               <g id="v1bpmbr1" class="barLine">
+                  <g id="bbox-v1bpmbr1" class="barLine bounding-box">
+                     <rect x="11094" y="1469" height="945" width="340" fill="transparent" stroke-width="0" />
+                  </g>
+                  <path d="M11230 1521 L11230 2361" stroke-width="31" stroke="currentColor" />
+                  <path d="M11382 1521 L11382 2361" stroke-width="105" stroke="currentColor" />
+                  <use xlink:href="#E044-l19nj5e9" transform="translate(11094, 1836) scale(0.84, 0.84)" />
+                  <use xlink:href="#E044-l19nj5e9" transform="translate(11094, 2046) scale(0.84, 0.84)" />
+               </g>
+            </g>
+            <g id="mixe56f" class="systemMilestoneEnd z1onwf8y" />
+            <g id="au36i87" class="ending systemMilestone">
+               <g id="bbox-au36i87" class="ending bounding-box">
+                  <rect x="11411" y="547" height="398" width="1666" fill="transparent" stroke-width="0" />
+               </g>
+               <g class="voltaBracket">
+                  <text x="11504" y="937" font-size="0px">
+                     <tspan id="ls2uhmg" class="text">
+                        <g id="bbox-ls2uhmg" class="text bounding-box" />
+                        <tspan font-size="472px">2</tspan>
+                     </tspan>
+                  </text>
+                  <path d="M11419 554 L13070 554" stroke-width="15" stroke="currentColor" stroke-linecap="square" />
+                  <path d="M11419 554 L11419 937" stroke-width="15" stroke="currentColor" stroke-linecap="square" />
+               </g>
+            </g>
+            <g id="a1n0fw13" class="measure">
+               <g id="bbox-a1n0fw13" class="measure bounding-box" />
+               <g id="jo3qcsy" class="staff">
+                  <g id="bbox-jo3qcsy" class="staff bounding-box">
+                     <rect x="11426" y="1514" height="855" width="1733" fill="transparent" stroke-width="0" />
+                  </g>
+                  <path d="M11434 1521 L13152 1521" stroke-width="15" stroke="currentColor" />
+                  <path d="M11434 1731 L13152 1731" stroke-width="15" stroke="currentColor" />
+                  <path d="M11434 1941 L13152 1941" stroke-width="15" stroke="currentColor" />
+                  <path d="M11434 2151 L13152 2151" stroke-width="15" stroke="currentColor" />
+                  <path d="M11434 2361 L13152 2361" stroke-width="15" stroke="currentColor" />
+                  <g id="kgtp1zt" class="layer">
+                     <g id="bbox-kgtp1zt" class="layer bounding-box" />
+                     <g id="m1c77hfv" class="chord">
+                        <g id="bbox-m1c77hfv" class="chord bounding-box" />
+                        <g id="q1m10xie" class="stem">
+                           <g id="bbox-q1m10xie" class="stem bounding-box">
+                              <rect x="12004" y="1231" height="898" width="21" fill="transparent" stroke-width="0" />
+                           </g>
+                           <path d="M12015 2118 L12015 1241" stroke-width="21" stroke="currentColor" />
+                        </g>
+                        <g id="l1wb3e2s" class="note">
+                           <g id="bbox-l1wb3e2s" class="note bounding-box">
+                              <rect x="11762" y="2035" height="226" width="263" fill="transparent" stroke-width="0" />
+                           </g>
+                           <g class="notehead">
+                              <use xlink:href="#E0A3-l19nj5e9" transform="translate(11762, 2151) scale(0.84, 0.84)" />
+                           </g>
+                        </g>
+                        <g id="pmwmthe" class="note">
+                           <g id="bbox-pmwmthe" class="note bounding-box">
+                              <rect x="11762" y="1825" height="226" width="263" fill="transparent" stroke-width="0" />
+                           </g>
+                           <g class="notehead">
+                              <use xlink:href="#E0A3-l19nj5e9" transform="translate(11762, 1941) scale(0.84, 0.84)" />
+                           </g>
+                           <g id="q14fmeoc" class="accid">
+                              <g id="bbox-q14fmeoc" class="accid bounding-box">
+                                 <rect x="11762" y="1941" height="0" width="0" fill="transparent" stroke-width="0" />
+                              </g>
+                           </g>
+                        </g>
+                     </g>
+                  </g>
+               </g>
+               <g id="n1p91bt0" class="fing" data-startid="#l1wb3e2s">
+                  <g id="bbox-n1p91bt0" class="fing bounding-box" data-startid="#l1wb3e2s" />
+                  <text x="11893" y="1377" text-anchor="middle" font-size="0px" font-family="Liberation">
+                     <tspan id="o1hn97h8" class="text">
+                        <g id="bbox-o1hn97h8" class="text bounding-box">
+                           <rect x="11787" y="1091" height="378" width="212" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="424px">0</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="rivwb27" class="dir">
+                  <g id="bbox-rivwb27" class="dir bounding-box" />
+                  <text x="13137" y="943" font-size="0px" font-family="Liberation" font-style="italic">
+                     <tspan id="s1f31sgl" class="text">
+                        <g id="bbox-s1f31sgl" class="text bounding-box">
+                           <rect x="13137" y="633" height="407" width="762" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="472px">Fim</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="i4s4uc4" class="barLine">
+                  <g id="bbox-i4s4uc4" class="barLine bounding-box">
+                     <rect x="13121" y="1506" height="871" width="31" fill="transparent" stroke-width="0" />
+                  </g>
+                  <path d="M13137 1521 L13137 2361" stroke-width="31" stroke="currentColor" />
+               </g>
+            </g>
+            <g id="n1t7t9o8" class="systemMilestoneEnd au36i87" />
+            <g id="b1bp6nfw" class="section placeholder systemMilestone">
+            </g>
+            <g id="t1ajik95" class="measure">
+               <g id="bbox-t1ajik95" class="measure bounding-box" />
+               <g id="cfjak8c" class="staff">
+                  <g id="bbox-cfjak8c" class="staff bounding-box">
+                     <rect x="13144" y="1298" height="1071" width="5716" fill="transparent" stroke-width="0" />
+                  </g>
+                  <path d="M13152 1521 L18853 1521" stroke-width="15" stroke="currentColor" />
+                  <path d="M13152 1731 L18853 1731" stroke-width="15" stroke="currentColor" />
+                  <path d="M13152 1941 L18853 1941" stroke-width="15" stroke="currentColor" />
+                  <path d="M13152 2151 L18853 2151" stroke-width="15" stroke="currentColor" />
+                  <path d="M13152 2361 L18853 2361" stroke-width="15" stroke="currentColor" />
+                  <g class="ledgerLines above">
+                     <path d="M15157 1311 L15531 1311" stroke-width="26" stroke="currentColor" />
+                  </g>
+                  <g id="e11izfdo" class="layer">
+                     <g id="bbox-e11izfdo" class="layer bounding-box" />
+                     <g id="fqn9gl2" class="beam">
+                        <g id="bbox-fqn9gl2" class="beam bounding-box">
+                           <rect x="13482" y="2308" height="315" width="1174" fill="transparent" stroke-width="0" />
+                        </g>
+                        <polygon stroke="currentColor" points="13482,2623 14656,2413 14656,2308 13482,2518" />
+                        <g id="goma0gm" class="tuplet">
+                           <g id="bbox-goma0gm" class="tuplet bounding-box" />
+                           <g id="s82tfll" class="tupletNum">
+                              <use xlink:href="#E883-l19nj5e9" transform="translate(14083, 2841) scale(0.84, 0.84)" />
+                              <g id="bbox-s82tfll" class="tupletNum bounding-box">
+                                 <rect x="14083" y="2568" height="273" width="214" fill="transparent" stroke-width="0" />
+                              </g>
+                           </g>
+                           <g id="r1jp5f3v" class="tupletBracket">
+                              <polyline stroke-width="21" stroke="currentColor" stroke-linecap="butt" stroke-linejoin="miter" fill="none" points="13492,2697 13492,2833 14031,2734 " />
+                              <polyline stroke-width="21" stroke="currentColor" stroke-linecap="butt" stroke-linejoin="miter" fill="none" points="14888,2440 14888,2576 14349,2676 " />
+                              <g id="bbox-r1jp5f3v" class="tupletBracket bounding-box">
+                                 <rect x="13481" y="2440" height="404" width="1417" fill="transparent" stroke-width="0" />
+                              </g>
+                           </g>
+                           <g id="h1a2rmes" class="note">
+                              <g id="bbox-h1a2rmes" class="note bounding-box">
+                                 <rect x="13482" y="1829" height="223" width="263" fill="transparent" stroke-width="0" />
+                              </g>
+                              <g class="notehead">
+                                 <use xlink:href="#E0A4-l19nj5e9" transform="translate(13482, 1941) scale(0.84, 0.84)" />
+                              </g>
+                              <g id="t14q1aig" class="stem">
+                                 <g id="bbox-t14q1aig" class="stem bounding-box">
+                                    <rect x="13481" y="1964" height="649" width="21" fill="transparent" stroke-width="0" />
+                                 </g>
+                                 <path d="M13492 1974 L13492 2602" stroke-width="21" stroke="currentColor" />
+                              </g>
+                              <g id="i4vs11m" class="accid">
+                                 <g id="bbox-i4vs11m" class="accid bounding-box">
+                                    <rect x="13482" y="1941" height="0" width="0" fill="transparent" stroke-width="0" />
+                                 </g>
+                              </g>
+                           </g>
+                           <g id="l1e7ub62" class="note">
+                              <g id="bbox-l1e7ub62" class="note bounding-box">
+                                 <rect x="14059" y="1724" height="223" width="263" fill="transparent" stroke-width="0" />
+                              </g>
+                              <g class="notehead">
+                                 <use xlink:href="#E0A4-l19nj5e9" transform="translate(14059, 1836) scale(0.84, 0.84)" />
+                              </g>
+                              <g id="u1w3vevx" class="stem">
+                                 <g id="bbox-u1w3vevx" class="stem bounding-box">
+                                    <rect x="14058" y="1859" height="649" width="21" fill="transparent" stroke-width="0" />
+                                 </g>
+                                 <path d="M14069 1869 L14069 2497" stroke-width="21" stroke="currentColor" />
+                              </g>
+                           </g>
+                           <g id="o1awc8ol" class="note">
+                              <g id="bbox-o1awc8ol" class="note bounding-box">
+                                 <rect x="14636" y="1619" height="223" width="263" fill="transparent" stroke-width="0" />
+                              </g>
+                              <g class="notehead">
+                                 <use xlink:href="#E0A4-l19nj5e9" transform="translate(14636, 1731) scale(0.84, 0.84)" />
+                              </g>
+                              <g id="v12wj9cg" class="stem">
+                                 <g id="bbox-v12wj9cg" class="stem bounding-box">
+                                    <rect x="14635" y="1754" height="649" width="21" fill="transparent" stroke-width="0" />
+                                 </g>
+                                 <path d="M14646 1764 L14646 2392" stroke-width="21" stroke="currentColor" />
+                              </g>
+                           </g>
+                        </g>
+                     </g>
+                     <g id="rxq6cll" class="note">
+                        <g id="bbox-rxq6cll" class="note bounding-box">
+                           <rect x="15213" y="1199" height="223" width="263" fill="transparent" stroke-width="0" />
+                        </g>
+                        <g class="notehead">
+                           <use xlink:href="#E0A4-l19nj5e9" transform="translate(15213, 1311) scale(0.84, 0.84)" />
+                        </g>
+                        <g id="w164cdfr" class="stem">
+                           <g id="bbox-w164cdfr" class="stem bounding-box">
+                              <rect x="15212" y="1334" height="723" width="21" fill="transparent" stroke-width="0" />
+                           </g>
+                           <path d="M15223 1344 L15223 2046" stroke-width="21" stroke="currentColor" />
+                        </g>
+                     </g>
+                  </g>
+               </g>
+               <g id="d16zdwlv" class="repeatMark">
+                  <g id="bbox-d16zdwlv" class="repeatMark bounding-box">
+                     <rect x="13482" y="33" height="548" width="451" fill="transparent" stroke-width="0" />
+                  </g>
+                  <use xlink:href="#E048-l19nj5e9" transform="translate(13482, 520) scale(0.84, 0.84)" />
+               </g>
+               <g id="j1s8kxne" class="fing" data-startid="#h1a2rmes">
+                  <g id="bbox-j1s8kxne" class="fing bounding-box" data-startid="#h1a2rmes" />
+                  <text x="13613" y="1377" text-anchor="middle" font-size="0px" font-family="Liberation">
+                     <tspan id="k19a056m" class="text">
+                        <g id="bbox-k19a056m" class="text bounding-box">
+                           <rect x="13507" y="1092" height="377" width="212" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="424px">1</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="mlwp7zq" class="fing" data-startid="#l1e7ub62">
+                  <g id="bbox-mlwp7zq" class="fing bounding-box" data-startid="#l1e7ub62" />
+                  <text x="14190" y="1377" text-anchor="middle" font-size="0px" font-family="Liberation">
+                     <tspan id="nt9ronl" class="text">
+                        <g id="bbox-nt9ronl" class="text bounding-box">
+                           <rect x="14084" y="1089" height="380" width="212" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="424px">3</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="p1ufntge" class="fing" data-startid="#o1awc8ol">
+                  <g id="bbox-p1ufntge" class="fing bounding-box" data-startid="#o1awc8ol" />
+                  <text x="14767" y="1377" text-anchor="middle" font-size="0px" font-family="Liberation">
+                     <tspan id="qg6e4o" class="text">
+                        <g id="bbox-qg6e4o" class="text bounding-box">
+                           <rect x="14661" y="1091" height="378" width="212" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="424px">2</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="s1xjwapg" class="fing" data-startid="#rxq6cll">
+                  <g id="bbox-s1xjwapg" class="fing bounding-box" data-startid="#rxq6cll" />
+                  <text x="15344" y="1055" text-anchor="middle" font-size="0px" font-family="Liberation">
+                     <tspan id="t16fzqxk" class="text">
+                        <g id="bbox-t16fzqxk" class="text bounding-box">
+                           <rect x="15132" y="769" height="378" width="424" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="424px">12</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="ulubfbi" class="fermata">
+                  <g id="bbox-ulubfbi" class="fermata bounding-box">
+                     <rect x="15092" y="446" height="271" width="504" fill="transparent" stroke-width="0" />
+                  </g>
+                  <use xlink:href="#E4C0-l19nj5e9" transform="translate(15092, 715) scale(0.84, 0.84)" />
+               </g>
+               <g id="v1n4j8tk" class="dir">
+                  <g id="bbox-v1n4j8tk" class="dir bounding-box" />
+                  <text x="16371" y="1372" font-size="0px" font-family="Liberation" font-style="italic">
+                     <tspan id="w1qijfro" class="text">
+                        <g id="bbox-w1qijfro" class="text bounding-box">
+                           <rect x="16371" y="1050" height="419" width="2157" fill="transparent" stroke-width="0" />
+                        </g>
+                        <tspan font-size="472px">D.S. al Fim</tspan>
+                     </tspan>
+                  </text>
+               </g>
+               <g id="bb8g0u0" class="barLine">
+                  <g id="bbox-bb8g0u0" class="barLine bounding-box">
+                     <rect x="16355" y="1469" height="945" width="220" fill="transparent" stroke-width="0" />
+                  </g>
+                  <path d="M16371 1521 L16371 2361" stroke-width="31" stroke="currentColor" />
+                  <path d="M16523 1521 L16523 2361" stroke-width="105" stroke="currentColor" />
+               </g>
+            </g>
+            <g id="o186unp8" class="systemMilestoneEnd b1bp6nfw" />
+            <g id="p1vt5nji" class="systemMilestoneEnd yhbsl03" />
+         </g>
+         <g id="qqy4i76" class="pageMilestoneEnd wtn72u">
+            <g id="bbox-qqy4i76" class="pageMilestoneEnd bounding-box" />
+         </g>
+         <g id="r3ruo0a" class="pageMilestoneEnd v3bpgbh">
+            <g id="bbox-r3ruo0a" class="pageMilestoneEnd bounding-box" />
+         </g>
+      </g>
+   </svg>
+   </svg>

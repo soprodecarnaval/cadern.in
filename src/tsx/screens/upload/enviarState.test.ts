@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { moveMarking, readManualOffsets } from "../../../lib/scoreRender/collisionSvg";
+import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { zFormattingProfile } from "../../../../types/formattingProfile";
-import { choicesFrom, formattingOf, hasOverride, metadataFromTags, metadataProblem, partRows, tagsFromText, rowsFromStored, withFingerings, withFormatting, withFormattingForAll, withInstrument, withoutOverride } from "./enviarState";
+import type { SmartFormattingResult } from "../../../lib/smartFormatting/types";
+import {
+  applySmartFormatting, choicesFrom, formattingOf, hasOverride, initialState, metadataFromTags, metadataProblem,
+  partRows, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
+  withFingerings, withFormatting, withFormattingForAll, withInstrument, withoutOverride,
+} from "./enviarState";
 
 const part = (ordinal: number, name: string, id: string, soundId: string | null = null, longName = name) =>
   ({ ordinal, name, instruments: id || soundId ? [{ id, soundId, longName, shortName: "" }] : [] });
@@ -182,5 +189,104 @@ describe("partRows: the part name over a contradicting instrument (024)", () => 
 
   it("drops the note when the instrument is changed by hand", () => {
     expect(withInstrument(rows[0], "flauta").idInstrument).toBeUndefined();
+  });
+});
+
+describe("smart formatting (041)", () => {
+  const rows = partRows([part(1, "Pete", "bb-trumpet"), part(2, "Tuba", "bb-tuba")]);
+  const fresh = { ...initialState(), rows };
+  const page = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g id="f1" class="fing"><text>3</text></g></svg>`;
+  const box = { x: 10, y: 10, w: 4, h: 3 };
+  const result = (parts: SmartFormattingResult["parts"]): SmartFormattingResult => ({ version: 7, parts });
+  const adjusted = (ordinal: number, change: Partial<SmartFormattingResult["parts"][number]> = {}) =>
+    ({ ordinal, formatting: {}, pages: [], unresolved: [], warnings: [], ...change });
+  beforeEach(() => {
+    vi.stubGlobal("DOMParser", DOMParser);
+    vi.stubGlobal("XMLSerializer", XMLSerializer);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it("writes sizes as part settings and moves as manual offsets, and records the run", () => {
+    const applied = applySmartFormatting(fresh, result([
+      adjusted(1, { formatting: { staffSize: 1.8, fingering: { size: 0.9 } }, pages: [{ page: 1, svg: page, moves: [{ id: "f1", x: 2, y: -3 }] }] }),
+      adjusted(2),
+    ]));
+    expect(formattingOf(applied.profile, rows[0])).toMatchObject({ staffSize: 1.8, fingering: { size: 0.9 } });
+    expect(formattingOf(applied.profile, rows[1]).staffSize).toBeUndefined();
+    expect(applied.profile.manualOffsets?.[1]).toEqual([expect.objectContaining({ target: { id: "f1" }, x: 2, y: -3 })]);
+    expect(applied.profile.manualOffsets?.[2]).toBeUndefined();
+    // Part 2 came back unchanged: it is not recorded as adjusted.
+    expect(applied.profile.smartFormatting).toEqual({ version: 7, parts: [1] });
+    expect(zFormattingProfile.safeParse(applied.profile).success).toBe(true);
+    expect(applied.smartFormatting.notice).toMatchObject({ adjusted: 2, review: 0 });
+  });
+
+  it("writes the spacing the sizes were found with", () => {
+    const applied = applySmartFormatting(fresh, result([
+      adjusted(1, { formatting: { staffSize: 1.1, spacing: { linear: 0.15, nonLinear: 0.55 } } }),
+    ]));
+    expect(formattingOf(applied.profile, rows[0])).toMatchObject({ staffSize: 1.1, spacing: { linear: 0.15, nonLinear: 0.55 } });
+  });
+
+  it("records nothing when the run changes nothing", () => {
+    const before = { ...fresh, profile: withFormatting(fresh.profile, rows[0], { staffSize: 1.8, fingering: { size: 0.9 } }) };
+    const applied = applySmartFormatting(before, result([
+      adjusted(1, { formatting: { staffSize: 1.8, fingering: { size: 0.9 } }, pages: [{ page: 1, svg: page, moves: [] }] }),
+      adjusted(2, { warnings: [{ kind: "overflow", pages: 2 }] }),
+    ]));
+    expect(applied.profile).toBe(before.profile);
+    expect(applied.smartFormatting.review[2]).toEqual([{ kind: "overflow", pages: 2 }]);
+    expect(applied.smartFormatting.notice).toMatchObject({ adjusted: 2, review: 1 });
+  });
+
+  it("replaces hand-made positions only on parts with a page result", () => {
+    const offset = { target: { id: "x" }, identity: "[]", x: 1, y: 1 };
+    const draft = { original: page, signature: "s", history: [page] };
+    const edited = { ...fresh, profile: { ...fresh.profile, manualOffsets: { 1: [offset], 2: [offset] } }, collisions: { 1: draft, 2: draft } };
+    const applied = applySmartFormatting(edited, result([adjusted(1, { pages: [{ page: 1, svg: page, moves: [] }] }), adjusted(2)]));
+    expect(applied.profile.manualOffsets).toEqual({ 1: [], 2: [offset] });
+    expect(Object.keys(applied.collisions)).toEqual(["2"]);
+  });
+
+  it("keeps offsets on later pages when adjusting the first page", () => {
+    const [first] = readManualOffsets(page, moveMarking(page, { id: "f1", x: 2, y: 3 })!);
+    const later = { ...first, target: { id: "on-page-2" } };
+    const edited = { ...fresh, profile: { ...fresh.profile, manualOffsets: { 1: [first, later] } } };
+    const applied = applySmartFormatting(edited, result([adjusted(1, {
+      pages: [{ page: 1, svg: page, moves: [{ id: "f1", x: 4, y: 5 }] }],
+      warnings: [{ kind: "overflow", pages: 2 }],
+    })]));
+    expect(applied.profile.manualOffsets?.[1]).toEqual([{ ...first, x: 4, y: 5 }, later]);
+  });
+
+  it("lists the parts that need review, with their reasons", () => {
+    const applied = applySmartFormatting(fresh, result([
+      adjusted(1, { warnings: [{ kind: "trimmed", sides: ["top", "right"] }], unresolved: [{ page: 1, targets: [{ id: "f1" }], box, classes: ["fing", "note"], reason: "fixed" }] }),
+      adjusted(2),
+    ]));
+    expect(applied.smartFormatting.review[1].map(reviewReasonText)).toEqual([
+      "Algo ficou cortado em cima e à direita.",
+      "1 colisão não foi resolvida.",
+    ]);
+    expect(applied.smartFormatting.review[2]).toBeUndefined();
+    expect(smartFormattingReport(applied.smartFormatting.notice!)).toBe("2 partes ajustadas · Revisar 1");
+    expect(smartFormattingReport({ adjusted: 1, review: 0 })).toBe("1 parte ajustada");
+  });
+
+  it("undoes to the exact previous profile and edits", () => {
+    const draft = { original: page, signature: "s", history: [page] };
+    const before = { ...fresh, profile: withFormatting(fresh.profile, rows[0], { staffSize: 2.5 }), collisions: { 1: draft } };
+    const applied = { ...before, ...applySmartFormatting(before, result([
+      adjusted(1, { formatting: { staffSize: 1.6 }, pages: [{ page: 1, svg: page, moves: [{ id: "f1", x: 1, y: 1 }] }], warnings: [{ kind: "overflow", pages: 2 }] }),
+    ])) };
+    expect(formattingOf(applied.profile, rows[0]).staffSize).toBe(1.6);
+    const undone = undoSmartFormatting(applied);
+    expect(undone.profile).toBe(before.profile);
+    expect(undone.collisions).toBe(before.collisions);
+    expect(undone.smartFormatting.review).toEqual({});
+    expect(undone.smartFormatting.notice).toBeNull();
+    // Nothing left to undo: unchanged.
+    const restored = { ...applied, ...undone };
+    expect(undoSmartFormatting(restored).profile).toBe(restored.profile);
   });
 });

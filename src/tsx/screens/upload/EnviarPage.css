@@ -128,6 +128,15 @@
   overflow: hidden;
 }
 /* Each section: a heading bar over its settings, so the two never blend. */
+.enviar-part-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-4);
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
 .enviar-controls-section {
   display: flex;
   flex-direction: column;
@@ -164,7 +173,7 @@
 }
 .enviar-toast {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--ds-space-3);
   padding: var(--ds-space-3) var(--ds-space-4);
   background: var(--ds-paper);
@@ -173,7 +182,9 @@
   box-shadow: var(--ds-shadow-raised);
   pointer-events: auto;
 }
+.enviar-toast > span { min-width: 0; }
 .enviar-toast-close {
+  flex-shrink: 0;
   margin-left: auto;
   border: none;
   background: none;
@@ -215,3 +226,7 @@
 .enviar-summary { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem var(--ds-space-3); }
 .enviar-summary dt { font-weight: var(--ds-weight-heading); }
 .enviar-summary dd { margin: 0; }
+
+.enviar-review { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-2); margin-top: var(--ds-space-2); }
+.enviar-review ul { margin: 0; padding-left: 1.25rem; flex: 1 1 12rem; }
+.enviar-toast-action { padding: 0; white-space: nowrap; text-decoration: underline; }

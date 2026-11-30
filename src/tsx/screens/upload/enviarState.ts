@@ -10,11 +10,13 @@ import type { PartChoice } from "../../../lib/scoreRender/renderForUpload";
 import type { ScoreIdentity } from "../../../../types/metajson";
 import type { ScoreMetadata } from "../../../../types/docs";
 import { safeFilename } from "../../../lib/partFiles";
-import { partKey, partOverride, type PartRef } from "../../../lib/scoreRender/profile";
+import { partKey, partOverride, resolvePartFormatting, type PartRef } from "../../../lib/scoreRender/profile";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../../types/formattingProfile";
 import type { RepinOutcome, UploadChecks } from "../../../lib/uploadFlow";
 import type { UploadProgress } from "../../../lib/uploadScore";
 import type { UploadTarget } from "../../../lib/uploadTarget";
+import type { SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
+import { applyManualOffsets, manualOffsetsFromMoves } from "../../../lib/scoreRender/collisionSvg";
 
 export type Step = "arquivo" | "partes" | "dados" | "formatacao" | "enviar" | "feito";
 export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] = [
@@ -199,6 +201,22 @@ export type PreviewAudio = { url: string; pageSvg: string; frames: readonly Play
 
 export type CollisionDraft = { original: string; signature: string; history: readonly string[] };
 
+/** What "Desfazer ajuste automático" restores: the draft as it was before smart formatting ran (041). */
+export type SmartFormattingSnapshot = {
+  profile: FormattingProfile;
+  collisions: Readonly<Record<number, CollisionDraft>>;
+  review: Readonly<Record<number, readonly SmartFormattingReason[]>>;
+};
+
+export type SmartFormattingState = {
+  /** Why parts adjusted by the last run need a look, by ordinal. */
+  review: Readonly<Record<number, readonly SmartFormattingReason[]>>;
+  /** The report of the last run, with its undo snapshot, until dismissed or undone. */
+  notice: { id: number; adjusted: number; review: number; undo: SmartFormattingSnapshot } | null;
+};
+
+export const initialSmartFormatting = (): SmartFormattingState => ({ review: {}, notice: null });
+
 export type Status =
   | { kind: "idle" }
   | { kind: "loading-engine" }
@@ -206,6 +224,7 @@ export type Status =
   | { kind: "preparing" }
   | { kind: "rendering"; progress?: RenderProgress }
   | { kind: "uploading"; progress?: UploadProgress }
+  | { kind: "smart-formatting"; progress?: SmartFormattingProgress }
   | { kind: "error"; message: string };
 
 export type EnviarState = {
@@ -225,6 +244,7 @@ export type EnviarState = {
   target: UploadTarget | null;
   checks: UploadChecks | null;
   result: { identity: ScoreIdentity; target: UploadTarget; repin: RepinOutcome } | null;
+  smartFormatting: SmartFormattingState;
 };
 
 export const initialState = (): EnviarState => ({
@@ -241,6 +261,7 @@ export const initialState = (): EnviarState => ({
   target: null,
   checks: null,
   result: null,
+  smartFormatting: initialSmartFormatting(),
 });
 
 /** A part as a stored revision lists it (its .metajson). */
@@ -283,4 +304,113 @@ export const tagsFromText = (text: string): string[] => text.split(",").map((tag
 /** Why the metadata cannot be sent yet, or null. */
 export function metadataProblem(metadata: ScoreMetadata): string | null {
   return metadata.title.trim() ? null : "Dê um título à partitura.";
+}
+
+/**
+ * The draft with a smart formatting result applied: each part's sizes as explicit settings (the
+ * same updater as the size controls), its page-1 moves as manual offsets (so the 021 editor's
+ * Desfazer and Restaurar posições work on them), the run recorded in the profile, and a snapshot
+ * of the previous profile and edits to undo it.
+ */
+export function applySmartFormatting(state: EnviarState, result: SmartFormattingResult): Pick<EnviarState, "profile" | "collisions" | "smartFormatting"> {
+  let profile = state.profile;
+  const collisions = { ...state.collisions };
+  const review: Record<number, readonly SmartFormattingReason[]> = { ...state.smartFormatting.review };
+  // Every part the run looked at, and those whose settings or positions it changed.
+  const processed: number[] = [];
+  const adjusted: number[] = [];
+  for (const part of result.parts) {
+    const row = state.rows.find((candidate) => candidate.ordinal === part.ordinal);
+    if (!row) {continue;}
+    processed.push(part.ordinal);
+    const { staffSize, fingering, spacing } = part.formatting;
+    const change: PartFormatting = {
+      ...(staffSize !== undefined ? { staffSize } : {}),
+      ...(fingering?.size !== undefined ? { fingering: { size: fingering.size } } : {}),
+      ...(spacing ? { spacing: { ...spacing } } : {}),
+    };
+    if (Object.keys(change).length) {
+      const changed = withFormatting(profile, row, change);
+      // A result equal to the part's settings changes nothing (and is not recorded as a change).
+      if (JSON.stringify(resolvePartFormatting(changed, row)) !== JSON.stringify(resolvePartFormatting(profile, row))) {
+        profile = changed;
+        adjusted.push(part.ordinal);
+      }
+    }
+    const page = part.pages.find((candidate) => candidate.page === 1);
+    if (page) {
+      const previousOffsets = profile.manualOffsets?.[part.ordinal];
+      const onOtherPages = previousOffsets?.length && part.warnings.some((warning) => warning.kind === "overflow")
+        ? applyManualOffsets(page.svg, previousOffsets, false).unmatched
+        : [];
+      const offsets = [...manualOffsetsFromMoves(page.svg, page.moves), ...onOtherPages];
+      const positionsChanged = JSON.stringify(offsets) !== JSON.stringify(previousOffsets ?? [])
+        || (previousOffsets === undefined && !!collisions[part.ordinal]?.history.length);
+      if (positionsChanged) {
+        if (!adjusted.includes(part.ordinal)) {adjusted.push(part.ordinal);}
+        profile = { ...profile, manualOffsets: { ...profile.manualOffsets, [part.ordinal]: offsets } };
+        // Rebuilt from the offsets when the page is drawn again.
+        delete collisions[part.ordinal];
+      }
+    }
+    const reasons: SmartFormattingReason[] = [...part.warnings];
+    if (part.unresolved.length && !reasons.some((reason) => reason.kind === "unresolved-collision")) {
+      reasons.push({ kind: "unresolved-collision", count: part.unresolved.length });
+    }
+    if (reasons.length) {review[part.ordinal] = reasons;}
+    else {delete review[part.ordinal];}
+  }
+  const previous = state.smartFormatting.notice?.id ?? 0;
+  return {
+    // A run that changed nothing leaves the profile (and its record of earlier runs) as it was.
+    profile: adjusted.length ? { ...profile, smartFormatting: { version: result.version, parts: adjusted } } : state.profile,
+    collisions,
+    smartFormatting: {
+      ...state.smartFormatting,
+      review,
+      notice: {
+        id: previous + 1,
+        adjusted: processed.length,
+        review: processed.filter((ordinal) => review[ordinal]?.length).length,
+        undo: { profile: state.profile, collisions: state.collisions, review: state.smartFormatting.review },
+      },
+    },
+  };
+}
+
+/** The draft as it was before the last smart formatting run; unchanged when there is nothing to undo. */
+export function undoSmartFormatting(state: EnviarState): Pick<EnviarState, "profile" | "collisions" | "smartFormatting"> {
+  const undo = state.smartFormatting.notice?.undo;
+  if (!undo) {return { profile: state.profile, collisions: state.collisions, smartFormatting: state.smartFormatting };}
+  return {
+    profile: undo.profile,
+    collisions: undo.collisions,
+    smartFormatting: { ...state.smartFormatting, review: undo.review, notice: null },
+  };
+}
+
+const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
+
+export function smartFormattingReport({ adjusted, review }: { adjusted: number; review: number }): string {
+  const parts = count(adjusted, "parte ajustada", "partes ajustadas");
+  return review > 0 ? `${parts} · Revisar ${review}` : parts;
+}
+
+const SIDES = { top: "em cima", bottom: "embaixo", left: "à esquerda", right: "à direita" } as const;
+const decimalMm = (value: number) => `${value.toFixed(2).replace(".", ",")} mm`;
+const listed = (items: readonly string[]) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
+
+/** Why a part needs review, in pt-BR. */
+export function reviewReasonText(reason: SmartFormattingReason): string {
+  switch (reason.kind) {
+    case "trimmed":
+      return `Algo ficou cortado ${listed(reason.sides.map((side) => SIDES[side]))}.`;
+    case "overflow":
+      return `Não coube em uma página (${count(reason.pages, "página", "páginas")}).`;
+    case "unresolved-collision":
+      return reason.count === 1 ? "1 colisão não foi resolvida." : `${reason.count} colisões não foram resolvidas.`;
+    case "staff-reduced-for-fingerings":
+      return `A pauta foi reduzida de ${decimalMm(reason.fromMm)} para ${decimalMm(reason.toMm)} para aumentar os piratas.`;
+  }
 }

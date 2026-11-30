@@ -6,7 +6,8 @@
 //      formatting control, upload; check the revision, the Storage files and
 //      the reader;
 //   2. a stale songbook link is refused and writes nothing;
-//   3. reformat that revision, then build a songbook PDF from its pages.
+//   3. reformat that revision, then build a songbook PDF from its pages;
+//   4. verify that smart-formatting moves make it into Storage and a songbook PDF.
 // Env: CHROME (a Chrome/Chromium binary; default: Playwright's Chromium),
 // E2E_PORT (default 5199). Fails when an engine asset is missing (the engine
 // cannot load) or when the staleness gate lets a stale link through.
@@ -49,7 +50,7 @@ for (const user of users) {
 
 const server = spawn(resolve('node_modules/.bin/vite'), ['--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], {
     stdio: ['ignore', 'ignore', 'inherit'],
-    env: { ...process.env, VITE_USE_EMULATORS: 'true', VITE_FEATURE_FLAG_COLLAB_FLOW: 'true', VITE_FEATURE_FLAG_BROWSER_UPLOAD: 'default' },
+    env: { ...process.env, VITE_USE_EMULATORS: 'true', VITE_FEATURE_FLAG_COLLAB_FLOW: 'true', VITE_FEATURE_FLAG_BROWSER_UPLOAD: 'default', VITE_FEATURE_FLAG_SMART_FORMATTING: 'true' },
 });
 let serverExit = null;
 server.on('exit', code => { serverExit = code; });
@@ -143,6 +144,17 @@ async function sendThroughScreen(page, { file, tweak = false, metadata = null } 
         assert.equal(await page.getByLabel('Tags').inputValue(), metadata.expect.tags);
     }
     await page.getByRole('button', { name: /^Formatar/ }).click();
+    await page.getByRole('heading', { name: 'Formatação', exact: true }).waitFor();
+    const undoAuto = page.getByRole('button', { name: 'Desfazer ajuste automático' });
+    if (file) {
+        await undoAuto.waitFor({ timeout: 300000 });
+        if (tweak) await page.getByText(/^19 partes ajustadas/).waitFor();
+        assert.equal(await page.getByRole('dialog', { name: /Ajuste automático/ }).count(), 0);
+        await undoAuto.click();
+    } else {
+        assert.equal(await page.getByRole('button', { name: 'Cancelar' }).count(), 0, 'reformat does not start an automatic run');
+        assert.equal(await undoAuto.count(), 0, 'reformat has no automatic adjustment to undo');
+    }
     await page.waitForFunction(() => document.querySelectorAll('.enviar-preview iframe').length > 0 && !document.querySelector('.enviar-preview[aria-busy=true]'), null, { timeout: 300000 });
     let correction;
     if (tweak) {
@@ -365,6 +377,71 @@ try {
         const text = Buffer.concat(chunks).toString('latin1');
         assert(text.startsWith('%PDF'), 'a PDF');
         assert(/LiberationSerif/.test(text), 'the shared text fonts are embedded');
+        await page.close();
+    });
+    await step('stores smart-formatting moves and prints the adjusted page', async () => {
+        const page = await signedInPage('/acervo-dev/enviar');
+        await page.locator('input[type=file]').setInputFiles(SCORE);
+        await page.getByRole('heading', { name: 'Partes', exact: true }).waitFor({ timeout: 180000 });
+        const trumpet = page.getByRole('checkbox', { name: /^Enviar Trompete/ }).first();
+        const trumpetName = await trumpet.getAttribute('aria-label');
+        assert(trumpetName, 'the fixture has a trumpet part');
+        for (const part of await page.getByRole('checkbox', { name: /^Enviar/ }).all()) {
+            if (await part.getAttribute('aria-label') !== trumpetName) await part.uncheck();
+        }
+        await page.getByRole('button', { name: 'Continuar' }).click();
+        await page.getByLabel('Título').fill('Ajuste automático E2E');
+        await page.getByRole('button', { name: /^Formatar/ }).click();
+        await page.getByText(/^1 parte ajustada/).waitFor({ timeout: 120000 });
+        await page.getByRole('radio', { name: 'Pistos' }).check();
+        const preview = page.locator('.enviar-preview iframe');
+        await page.frameLocator('.enviar-preview iframe').locator('g.fing').first().waitFor();
+        await page.getByRole('button', { name: 'Fechar aviso' }).click();
+        await page.getByRole('button', { name: /Ajuste automático/ }).click();
+        await page.getByRole('button', { name: 'Desfazer ajuste automático' }).waitFor({ timeout: 120000 });
+        await preview.waitFor();
+        const previewMarkup = await preview.getAttribute('srcdoc');
+
+        await page.getByRole('button', { name: 'Continuar' }).click();
+        await page.getByRole('button', { name: 'Enviar partitura' }).click();
+        await page.locator('#enviar-feito').waitFor({ timeout: 300000 });
+        const href = await page.getByRole('link', { name: 'Ver a partitura' }).getAttribute('href');
+        const [, scoreId, revision] = /\/partituras\/([^/]+)\/versoes\/([^/?]+)/.exec(href);
+        const data = await doc(`scores/${scoreId}/scoreRevisions/${revision}`);
+        const [part] = data.parts.arrayValue.values.map((value) => value.mapValue.fields);
+        const svg = part.svg.arrayValue.values.map((value) => str(value.mapValue.fields.url));
+        const storedSvg = await (await fetch(svg[0])).text();
+        const manifest = await (await fetch(str(data.metajson.mapValue.fields.url))).json();
+        const [ordinal] = manifest.formatting.smartFormatting.parts;
+        const offsets = manifest.formatting.manualOffsets[ordinal];
+        assert(offsets.length > 0, 'the automatic moves were saved with the revision');
+        const transforms = await page.evaluate(({ previewMarkup, storedSvg, offsets }) => {
+            const preview = new DOMParser().parseFromString(previewMarkup, 'text/html');
+            const stored = new DOMParser().parseFromString(storedSvg, 'image/svg+xml');
+            const transform = (doc, { id, voltaIndex }) => (id
+                ? doc.getElementById(id) : doc.querySelectorAll('g.ending > g.voltaBracket')[voltaIndex])
+                ?.getAttribute('transform') ?? null;
+            return offsets.map(({ target, x, y }) => ({
+                expected: transform(preview, target), actual: transform(stored, target), prefix: `translate(${x} ${y})`,
+            }));
+        }, { previewMarkup, storedSvg, offsets });
+        for (const { actual, expected, prefix } of transforms) {
+            assert(actual?.startsWith(prefix), 'each recorded offset is applied in the saved SVG');
+            assert.equal(actual, expected, 'Storage contains the exact automatic preview moves');
+        }
+
+        const download = page.waitForEvent('download', { timeout: 120000 });
+        await page.evaluate(async ({ svg }) => {
+            const { createSongBook } = await import('/src/createSongBook.ts');
+            await createSongBook({ title: 'Ajuste E2E', instrument: 'trompete pirata', coverImageUrl: '', backSheetPageNumber: false,
+                carnivalMode: false, antiAssedioPages: false,
+                sections: [{ title: 'Seção', scores: [{ score: { id: 's', title: 'Ajuste automático E2E', composer: '', sub: '', tags: [] },
+                    revision: { parts: [{ name: 'Trompete', instrument: 'trompete pirata', svg, midi: '' }] }, index: 1 }] }] });
+        }, { svg });
+        const pdf = await (await download).createReadStream();
+        const chunks = [];
+        for await (const chunk of pdf) chunks.push(chunk);
+        assert(Buffer.concat(chunks).subarray(0, 4).equals(Buffer.from('%PDF')), 'the adjusted revision prints to PDF');
         await page.close();
     });
 } finally {

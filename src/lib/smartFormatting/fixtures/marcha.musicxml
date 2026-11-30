@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Trompete</part-name></score-part></part-list>
+<part id="P1">
+<measure number="1"><attributes><divisions>2</divisions><key><fifths>-2</fifths></key><time><beats>2</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+<direction placement="above"><direction-type><words font-weight="bold">Marcha</words></direction-type><sound tempo="120"/></direction>
+<direction placement="above"><direction-type><rehearsal>A</rehearsal></direction-type></direction>
+<direction placement="above"><direction-type><segno/></direction-type></direction>
+<direction placement="below"><direction-type><wedge type="crescendo"/></direction-type></direction>
+<note><pitch><step>C</step><alter>1</alter><octave>5</octave></pitch><duration>1</duration><type>eighth</type><accidental>sharp</accidental><beam number="1">begin</beam><notations><technical><fingering>1</fingering></technical><articulations><staccato/></articulations><slur type="start" number="1"/></notations></note>
+<note><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam><notations><technical><fingering>3</fingering></technical><slur type="stop" number="1"/></notations></note>
+<note><rest/><duration>1</duration><type>eighth</type></note>
+<note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type><notations><technical><fingering>2</fingering></technical><articulations><accent/></articulations></notations></note>
+<direction placement="below"><direction-type><wedge type="stop"/></direction-type></direction>
+</measure>
+<measure number="2">
+<barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>
+<direction placement="below"><direction-type><dynamics><mf/></dynamics></direction-type></direction>
+<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><type>half</type><notations><tied type="start"/><technical><fingering>0</fingering></technical></notations></note>
+</measure>
+<measure number="3">
+<barline location="left"><ending number="1" type="start">1.</ending></barline>
+<note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><type>half</type><notations><tied type="stop"/></notations></note>
+<barline location="right"><bar-style>light-heavy</bar-style><ending number="1" type="stop"/><repeat direction="backward"/></barline>
+</measure>
+<measure number="4">
+<barline location="left"><ending number="2" type="start">2.</ending></barline>
+<note><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>half</type><notations><technical><fingering>0</fingering></technical></notations></note>
+<note><chord/><pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch><duration>4</duration><type>half</type></note>
+<direction placement="above"><direction-type><words>Fim</words></direction-type></direction>
+<barline location="right"><ending number="2" type="discontinue"/></barline>
+</measure>
+<measure number="5">
+<direction placement="above"><direction-type><coda/></direction-type></direction>
+<note><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">begin</beam><notations><tuplet type="start" bracket="yes"/><technical><fingering>1</fingering></technical></notations></note>
+<note><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">continue</beam><notations><technical><fingering>3</fingering></technical></notations></note>
+<note><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification><pitch><step>D</step><octave>5</octave></pitch><duration>1</duration><type>eighth</type><beam number="1">end</beam><notations><tuplet type="stop"/><technical><fingering>2</fingering></technical></notations></note>
+<note><pitch><step>A</step><octave>5</octave></pitch><duration>2</duration><type>quarter</type><notations><fermata type="upright"/><technical><fingering>12</fingering></technical></notations></note>
+<direction placement="above"><direction-type><words>D.S. al Fim</words></direction-type></direction>
+<barline location="right"><bar-style>light-heavy</bar-style></barline>
+</measure>
+</part></score-partwise>

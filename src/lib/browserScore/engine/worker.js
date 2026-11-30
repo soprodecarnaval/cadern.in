@@ -59,6 +59,11 @@ self.onmessage = ({ data }) => {
                 result = await renderSheet(...data.params);
                 break;
             }
+            case 'measureSheet': {
+                const { measureSheet } = await import('./renderer.js');
+                result = await measureSheet(...data.params);
+                break;
+            }
             case 'destroy':
                 score?.destroy();
                 score = undefined;
