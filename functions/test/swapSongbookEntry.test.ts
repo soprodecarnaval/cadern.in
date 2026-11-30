@@ -66,11 +66,14 @@ describe("swapSongbookEntryToFork", () => {
   });
 
   it("carries the print settings over (037)", async () => {
-    const print = { fallbacks: ["tuba"], backSheetPageNumber: true, antiAssedioPages: false };
+    const print = {
+      fallbacks: ["tuba"], backSheetPageNumber: true, antiAssedioPages: false,
+    };
     const songbook = db().collection("songbooks").doc(SB);
     await songbook.collection("songbookRevisions").doc("r1").update({ print });
     const { revisionId } = await swap("ed");
-    const revision = await songbook.collection("songbookRevisions").doc(revisionId).get();
+    const revision = await songbook.collection("songbookRevisions")
+      .doc(revisionId).get();
     expect(revision.get("print")).toEqual(print);
   });
 
