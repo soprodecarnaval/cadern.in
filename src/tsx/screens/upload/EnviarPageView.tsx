@@ -397,7 +397,7 @@ function Controls({ state, onProfile, onRows, onCollision, smartFormatting, show
     <form className="enviar-controls" onSubmit={(event) => event.preventDefault()} aria-label="Formatação">
       {report ? (
         <Toast notice={{ id: `smart-${report.id}`, text: smartFormattingReport(report) }} onClose={smartFormatting.onCloseNotice}
-          action={{ label: "Desfazer ajuste automático", onClick: smartFormatting.onUndo }} />
+          action={{ label: "Desfazer", accessibleLabel: "Desfazer ajuste automático", onClick: smartFormatting.onUndo }} />
       ) : (
         <Toast notice={notice} onClose={() => setNotice(null)} />
       )}
@@ -489,10 +489,8 @@ function SmartFormattingDialog({ trigger, shownRow, shownLabel, included, onConf
       </Modal.Header>
       <Modal.Body>
         <p>
-          Vamos escolher o maior tamanho de pauta e de piratas que cabe em uma página sem cortar nada nas bordas, e tentar
-          resolver colisões, movendo os piratas por último. <strong>Este recurso é experimental e pode errar</strong>: confira
-          cada parte antes de enviar. Tamanhos e posições ajustados à mão nas partes escolhidas serão substituídos, mas você
-          pode desfazer.
+          Ajusta a pauta e os piratas e tenta resolver colisões. Substitui ajustes manuais e pode ser desfeito.
+          Confira a prévia antes de enviar.
         </p>
         {chooses && (
           <ChoiceGroup legend="Partes">
@@ -523,7 +521,7 @@ function Toast({ notice, onClose, action }: {
   notice: { id: number | string; text: string } | null;
   onClose: () => void;
   /** A toast with an action stays until it is used or closed, so there is time to reach it. */
-  action?: { label: string; onClick: () => void };
+  action?: { label: string; accessibleLabel: string; onClick: () => void };
 }) {
   const close = useRef(onClose);
   close.current = onClose;
@@ -538,7 +536,7 @@ function Toast({ notice, onClose, action }: {
       {notice && (
         <div className="enviar-toast" key={notice.id}>
           <span>{notice.text}</span>
-          {action && <Button size="sm" variant="text" className="enviar-toast-action" onClick={action.onClick}>{action.label}</Button>}
+          {action && <Button size="sm" variant="text" className="enviar-toast-action" aria-label={action.accessibleLabel} onClick={action.onClick}>{action.label}</Button>}
           <button type="button" className="enviar-toast-close" aria-label="Fechar aviso" onClick={onClose}>×</button>
         </div>
       )}

@@ -419,11 +419,9 @@ export function undoSmartFormatting(state: EnviarState): Pick<EnviarState, "prof
 
 const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
 
-/** The report toast: "N partes ajustadas · M precisam de revisão". */
 export function smartFormattingReport({ adjusted, review }: { adjusted: number; review: number }): string {
   const parts = count(adjusted, "parte ajustada", "partes ajustadas");
-  const pending = review === 0 ? "nenhuma precisa de revisão" : count(review, "precisa de revisão", "precisam de revisão");
-  return `${parts} · ${pending}`;
+  return review > 0 ? `${parts} · Revisar ${review}` : parts;
 }
 
 const SIDES = { top: "em cima", bottom: "embaixo", left: "à esquerda", right: "à direita" } as const;

@@ -290,8 +290,8 @@ describe("smart formatting (041)", () => {
       "1 colisão não foi resolvida.",
     ]);
     expect(applied.smartFormatting.review[2]).toBeUndefined();
-    expect(smartFormattingReport(applied.smartFormatting.notice!)).toBe("2 partes ajustadas · 1 precisa de revisão");
-    expect(smartFormattingReport({ adjusted: 1, review: 0 })).toBe("1 parte ajustada · nenhuma precisa de revisão");
+    expect(smartFormattingReport(applied.smartFormatting.notice!)).toBe("2 partes ajustadas · Revisar 1");
+    expect(smartFormattingReport({ adjusted: 1, review: 0 })).toBe("1 parte ajustada");
   });
 
   it("undoes to the exact previous profile and edits", () => {

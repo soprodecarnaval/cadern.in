@@ -173,7 +173,7 @@
 }
 .enviar-toast {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--ds-space-3);
   padding: var(--ds-space-3) var(--ds-space-4);
   background: var(--ds-paper);
@@ -182,7 +182,9 @@
   box-shadow: var(--ds-shadow-raised);
   pointer-events: auto;
 }
+.enviar-toast > span { min-width: 0; }
 .enviar-toast-close {
+  flex-shrink: 0;
   margin-left: auto;
   border: none;
   background: none;

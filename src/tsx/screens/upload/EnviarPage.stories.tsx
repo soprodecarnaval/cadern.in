@@ -545,7 +545,7 @@ export const SmartFormattingOnImport: Story = {
   render: function Render(args) { return <SmartFormattingHarness args={args} engine={engineWithReview} />; },
   play: async ({ args, canvasElement }) => {
     const modal = within(await dialog());
-    await expect(modal.getByText(/Este recurso é experimental e pode errar/)).toBeVisible();
+    await expect(modal.getByText(/Confira a prévia antes de enviar/)).toBeVisible();
     await expect(modal.getByText(/mas você pode desfazer/)).toBeVisible();
     await expect(modal.queryByRole("radio")).toBeNull();
     await expect(modal.getByRole("button", { name: "Ajustar" })).toBeVisible();
@@ -623,7 +623,7 @@ export const SmartFormattingResult: Story = {
     const modal = within(await dialog());
     await userEvent.click(modal.getByRole("radio", { name: "Todas as partes" }));
     await userEvent.click(modal.getByRole("button", { name: "Ajustar" }));
-    await expect(await body.findByText("3 partes ajustadas · 1 precisa de revisão")).toBeVisible();
+    await expect(await body.findByText("3 partes ajustadas · Revisar 1")).toBeVisible();
     await expect(canvas.getByRole("spinbutton", { name: "Tamanho da pauta (mm)" })).toHaveValue("1,60");
     const tuba = canvas.getByRole("tab", { name: /Tuba.*Revisar/ });
     await expect(canvas.getAllByText("Revisar")).toHaveLength(1);
