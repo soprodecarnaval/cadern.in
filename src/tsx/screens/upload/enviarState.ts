@@ -327,7 +327,7 @@ export function offerSmartFormatting(state: EnviarState, options: { enabled: boo
 }
 
 const offsetsFromMoves = (page: SmartFormattingResult["parts"][number]["pages"][number]) =>
-  readManualOffsets(page.svg, page.moves.reduce((svg, move) => moveMarking(svg, move) ?? svg, page.svg));
+  page.moves.length ? readManualOffsets(page.svg, page.moves.reduce((svg, move) => moveMarking(svg, move) ?? svg, page.svg)) : [];
 
 /**
  * The draft with a smart formatting result applied: each part's sizes as explicit settings (the
