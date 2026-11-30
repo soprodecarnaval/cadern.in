@@ -238,6 +238,22 @@ export async function writeComparison(out: string, baseline: readonly ScoreResul
     `| Remaining collisions on later pages (overflow review) | — | ${moves.laterCollisions} |`,
     "",
   ];
+  lines.push("## Placement error by marking class", "",
+    "Each column uses matches in the same measure on the paired parts. Match counts can differ between renders.",
+    "Distance is in staff spaces, with the vertical coordinate signed by the side of the staff.", "",
+    "| Class | Baseline matches | Baseline median distance | Smart matches | Smart median distance |",
+    "|---|---:|---:|---:|---:|");
+  for (const name of MARKING_CLASSES) {
+    const distances = (mode: "baseline" | "smart") => pairs.flatMap((pair) =>
+      pair[mode].placements.filter((placement) => placement.class === name && placement.sameMeasure)
+        .map(({ hand, rendered }) => {
+          const dy = hand.side === rendered.side ? hand.dy - rendered.dy : hand.dy + rendered.dy;
+          return Math.hypot(hand.dx - rendered.dx, dy);
+        }));
+    const before = distances("baseline"), after = distances("smart");
+    lines.push(`| ${name} | ${before.length} | ${fixed(median(before))} | ${after.length} | ${fixed(median(after))} |`);
+  }
+  lines.push("");
   const layoutKeys = ["pages", "staffSpaceMm", "digitMm"] as const;
   const headings = [...layoutKeys, ...SIDES.map((side) => `trim_${side}`), "collisions"];
   const layout = (part: PartMetrics["rendered"] | PartMetrics["hand"]) =>
