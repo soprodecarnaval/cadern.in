@@ -98,8 +98,8 @@ export type SmartFormattingPartResult = {
     spacing?: { linear?: number; nonLinear?: number };
   };
   /**
-   * Marking moves per page (044). A part with a page here has its hand-made positions replaced
-   * by these moves (an empty `moves` clears them); a part without pages keeps its positions.
+   * Marking moves per page (044). Each listed page has its existing positions replaced by these
+   * moves (an empty `moves` clears them); unlisted pages keep their positions.
    * Only page 1 is moved: the 021 editor and `manualOffsets` cover the first page (044, 7b).
    */
   pages: readonly SmartFormattingPage[];

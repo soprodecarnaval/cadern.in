@@ -24,7 +24,7 @@ const UPLOAD_PAGE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50
 /** A session whose parts fit up to 1.8 mm of staff space and fingering scale 1; part 1 has fingerings. */
 function fakeSession(boxed = EMPTY_PAGE) {
   const layouts: Array<{ partId: string; layout: SheetLayout }> = [];
-  const measureSheet = vi.fn((partId: string, layout: SheetLayout): Promise<SheetMeasure> => {
+  const measureSheet = vi.fn((partId: string, layout: SheetLayout, _options?: { includeFirstPageOnOverflow?: boolean }): Promise<SheetMeasure> => {
     layouts.push({ partId, layout });
     const fits = layout.staffSpaceMm! <= 1.8 + 1e-9 && layout.fingeringScale! <= 1 + 1e-9;
     return Promise.resolve({ pageCount: fits ? 1 : 2, staffSpaceMm: layout.staffSpaceMm!, fingeringScale: layout.fingeringScale!, fingered: partId === "p1",
@@ -33,7 +33,7 @@ function fakeSession(boxed = EMPTY_PAGE) {
   const getPages = vi.fn(() => Promise.resolve({ revision: 3, pageCount: 1 }));
   const renderPage = vi.fn(() => Promise.resolve({ svg: boxed === EMPTY_PAGE ? EMPTY_PAGE : UPLOAD_PAGE }));
   const session = { measureSheet, getPages, renderPage } as unknown as ScoreSession;
-  return { session, layouts, measureSheet, renderPage };
+  return { session, layouts, measureSheet, getPages, renderPage };
 }
 const options = (signal: AbortSignal, onProgress?: (step: SmartFormattingProgress) => void, useProfile = vi.fn()) => ({
   signal, onProgress, useProfile,
@@ -107,13 +107,22 @@ describe("runSmartFormatting", () => {
     });
   });
 
-  it("leaves the positions of a part on more than one page alone", async () => {
-    const { session, measureSheet, renderPage } = fakeSession();
-    measureSheet.mockImplementation((_, layout) =>
-      Promise.resolve({ pageCount: 2, staffSpaceMm: layout.staffSpaceMm!, fingeringScale: layout.fingeringScale!, fingered: false }));
+  it("resolves only the first page of a multipage part and reports overflow", async () => {
+    const { session, measureSheet, getPages, renderPage } = fakeSession(COLLIDING_PAGE);
+    measureSheet.mockImplementation((_, layout, measureOptions) =>
+      Promise.resolve({
+        pageCount: 2, staffSpaceMm: layout.staffSpaceMm!, fingeringScale: layout.fingeringScale!, fingered: false,
+        ...(measureOptions?.includeFirstPageOnOverflow ? { page: { svg: COLLIDING_PAGE, fingerings: [] } } : {}),
+      }));
+    getPages.mockResolvedValue({ revision: 3, pageCount: 2 });
     const result = await runSmartFormatting(session, [part(2, "Tuba")], DEFAULT_FORMATTING_PROFILE, options(new AbortController().signal));
-    expect(result.parts[0]).toMatchObject({ pages: [], unresolved: [], warnings: [{ kind: "overflow", pages: 2 }] });
-    expect(renderPage).not.toHaveBeenCalled();
+    expect(result.parts[0]).toMatchObject({
+      pages: [{ page: 1, moves: [{ id: "t1", x: 0, y: -100 }] }],
+      unresolved: [],
+      warnings: [{ kind: "overflow", pages: 2 }],
+    });
+    expect(renderPage).toHaveBeenCalledTimes(1);
+    expect(renderPage).toHaveBeenCalledWith({ kind: "part", partId: "p2" }, 1, { expectedRevision: 3 });
   });
 
   it("stops between layouts when aborted", async () => {

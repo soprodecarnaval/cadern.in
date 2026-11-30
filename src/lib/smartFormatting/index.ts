@@ -112,16 +112,15 @@ const rect = ({ x, y, w, h }: Box): PageRect => ({ x, y, w, h });
 /**
  * The marking moves of a part's first page (044): resolves the collisions at the sizes chosen,
  * escalating to smaller sizes while fingerings stay in collisions, then draws the upload-ready page
- * at the sizes kept and expresses the moves on it. Null when the part takes more than one page:
- * other pages are never moved (044, 7b) and its hand-made positions stay.
+ * at the sizes kept and expresses the moves on it. When there are other pages, it reports the
+ * overflow and only supplies moves on page 1 (044, 7b).
  */
 async function resolvePart(
   session: ScoreSession, part: Part, profile: FormattingProfile, sizes: SizingResult<SheetSpacing>, given: SheetSpacing,
   { signal, useProfile: applyProfile, parse = parseSvg }: { signal: AbortSignal; useProfile: (profile: FormattingProfile) => void; parse?: ParseSvg },
 ): Promise<{ result: SmartFormattingPartResult; profile: FormattingProfile } | null> {
-  if (sizes.pages !== 1) {return null;}
   const first = { staffSpaceMm: sizes.staffSpaceMm, fingeringScale: sizes.fingeringScale };
-  const layouts = new Map<LayoutSizes, ReturnType<typeof pageGeometry>>();
+  const layouts = new Map<LayoutSizes, { geometry: ReturnType<typeof pageGeometry>; pageCount: number }>();
   const { attempt } = await resolveWithEscalation<LayoutSizes>({
     sizes: escalationSizes(first),
     signal,
@@ -129,20 +128,21 @@ async function resolvePart(
       const { staffSpaceMm, fingeringScale } = candidate;
       const measure = await session.measureSheet(part.id, {
         staffSpaceMm, fingeringScale: fingeringScale ?? SIZING_CONSTANTS.fingeringMin, ...sizes.spacing,
-      }, { signal });
-      if (measure.pageCount !== 1 || !measure.page) {return null;}
+      }, { signal, includeFirstPageOnOverflow: candidate === first });
+      if (!measure.page) {return null;}
       const geometry = pageGeometry(parse(measure.page.svg), measure.page.fingerings);
       if (candidate !== first) {
         const trim = trimOf(geometry);
         const sidesMovable = [...trim.elements.left, ...trim.elements.right].every((box) => box.movable);
-        if (!fits({ pages: 1, trim, sidesMovable, fingered: measure.fingered })) {return null;}
+        if (!fits({ pages: measure.pageCount, trim, sidesMovable, fingered: measure.fingered })) {return null;}
       }
-      layouts.set(candidate, geometry);
+      layouts.set(candidate, { geometry, pageCount: measure.pageCount });
       return geometry;
     },
   });
   if (!attempt) {return null;}
-  const kept: SizingResult<SheetSpacing> = { ...sizes, ...attempt.sizes };
+  const measured = layouts.get(attempt.sizes)!;
+  const kept: SizingResult<SheetSpacing> = { ...sizes, ...attempt.sizes, pages: measured.pageCount };
   const { resolution } = attempt;
   const base = partResult(part.ordinal, kept, given);
   // The upload-ready page at the sizes kept: the page the moves apply to (as renderForUpload draws it).
@@ -153,7 +153,7 @@ async function resolvePart(
   // Abort between calls so an in-flight render does not tear down the upload's score session.
   const { revision, pageCount } = await session.getPages(view);
   signal.throwIfAborted();
-  if (pageCount !== 1) {return { result: { ...base, warnings: [...base.warnings, { kind: "overflow", pages: pageCount }] }, profile: drawnWith };}
+  if (pageCount !== measured.pageCount) {return { result: partResult(part.ordinal, { ...kept, pages: pageCount }, given), profile: drawnWith };}
   const page = await session.renderPage(view, 1, { expectedRevision: revision });
   signal.throwIfAborted();
   const markings = pageMarkings(parse(page.svg));
@@ -161,7 +161,7 @@ async function resolvePart(
   const missing = new Set(unmatched);
   const applied = resolution.shifts.filter((shift) => !missing.has(shift));
   const finalGeometry = unmatched.length
-    ? shiftedGeometry(layouts.get(attempt.sizes)!, new Map(applied.map((shift) => [shift.box, shift])))
+    ? shiftedGeometry(measured.geometry, new Map(applied.map((shift) => [shift.box, shift])))
     : resolution.geometry;
   const unresolved: UnresolvedCollision[] = [
     ...unresolvedOf(finalGeometry).map(({ box, with: other, reason }) => ({

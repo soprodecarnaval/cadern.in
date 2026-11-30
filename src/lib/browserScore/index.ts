@@ -804,7 +804,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             };
                         });
                     },
-                    measureSheet(partId: PartId, override: SheetLayout, operation: Operation = {}) {
+                    measureSheet(partId: PartId, override: SheetLayout, operation: Operation & { includeFirstPageOnOverflow?: boolean } = {}) {
                         return run('measureSheet', operation?.signal, async (): Promise<SheetMeasure> => {
                             if (partPageStyle === 'plain') {throw new ScoreError('UNSUPPORTED_CAPABILITY', 'measureSheet', 'Only songbook and fitted parts are measured');}
                             if (!override || typeof override !== 'object') {throw new ScoreError('INVALID_INPUT', 'measureSheet', 'Expected a sheet layout');}
@@ -819,7 +819,9 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             if (operation.signal?.aborted) {throw new ScoreError('ABORTED', 'measureSheet', 'Operation aborted before layout');}
                             const area = partPageStyle === 'songbook' ? { widthMm: MUSIC_AREA.widthMm, heightMm: MUSIC_AREA.heightMm } : { widthMm: fitArea.widthMm, heightMm: fitArea.heightMm };
                             const { sheetLayout } = rendererLayout(parts[index], override);
-                            const output = await call('measureSheet', [source.built.musicXml, area, source.built.measureWeights, sheetLayout]) as Partial<SheetMeasure> | undefined;
+                            const output = await call('measureSheet', [source.built.musicXml, area, source.built.measureWeights, {
+                                ...sheetLayout, includeFirstPageOnOverflow: operation.includeFirstPageOnOverflow === true,
+                            }]) as Partial<SheetMeasure> | undefined;
                             if (!output || !Number.isSafeInteger(output.pageCount) || typeof output.staffSpaceMm !== 'number' || typeof output.fingeringScale !== 'number'
                                 || (output.page !== undefined && typeof output.page?.svg !== 'string')) {throw new ScoreError('UNSUPPORTED_CAPABILITY', 'measureSheet', 'The renderer could not read the part MusicXML');}
                             return { pageCount: output.pageCount!, staffSpaceMm: output.staffSpaceMm, fingeringScale: output.fingeringScale, fingered: output.fingered === true,

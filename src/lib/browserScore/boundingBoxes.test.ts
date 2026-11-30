@@ -1,9 +1,15 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import { describe, expect, it, vi } from "vitest";
+import { moveMarking, readManualOffsets } from "../scoreRender/collisionSvg";
+import { resolveCollisions } from "../smartFormatting/collisions";
+import { pageGeometry } from "../smartFormatting/geometry";
+import { markingMoves, pageMarkings } from "../smartFormatting/pageMoves";
+import type { SheetMeasure } from "./types";
 import tubas from "../scoreRender/fixtures/allInstrumentsTubas.json";
 // @ts-expect-error plain JS engine module, loaded in the worker at run time
-import { renderSheet, verovioScale, withNoteHeightFingerings } from "./engine/renderer.js";
+import { measureSheet, renderSheet, verovioScale, withNoteHeightFingerings } from "./engine/renderer.js";
 
 // The renderer loads Verovio from the copied engine assets; tests use the npm package.
 vi.mock("./verovio/verovio-module.mjs", () => import("verovio/wasm"));
@@ -74,5 +80,43 @@ describe("renderSheet bounding boxes", () => {
     }
     const enlarged = await render(marcha, AREA, measures(marcha), { boundingBoxes: true, fingeringScale: 1.4 });
     for (const fingering of enlarged.boxes![0].fingerings) {expect(fingering.scale).toBeCloseTo(1.4, 2);}
+  }, 30_000);
+
+  it("can opt in to boxes for the first page on overflow", async () => {
+    const measure = measureSheet as (
+      xml: string, area: { widthMm: number; heightMm: number }, widths: number[],
+      layout: { unit: number; systems: number; includeFirstPageOnOverflow?: boolean },
+    ) => Promise<SheetMeasure>;
+    const layout = { unit: 9, systems: measures(marcha).length };
+    const area = { widthMm: AREA.widthMm, heightMm: 40 };
+    const regular = await measure(marcha, area, measures(marcha), layout);
+    expect(regular.pageCount).toBeGreaterThan(1);
+    expect(regular.page).toBeUndefined();
+    const overflow = await measure(marcha, area, measures(marcha), { ...layout, includeFirstPageOnOverflow: true });
+    expect(overflow.pageCount).toBe(regular.pageCount);
+    expect(overflow.page?.svg).toContain("bounding-box");
+  }, 30_000);
+
+  it("applies calculated moves from boxed geometry to upload-ready SVG", async () => {
+    vi.stubGlobal("DOMParser", DOMParser);
+    vi.stubGlobal("XMLSerializer", XMLSerializer);
+    try {
+      const { pages: [page], boxes } = await render(marcha, AREA, measures(marcha), { boundingBoxes: true });
+      const [boxed] = boxes!;
+      const parse = (svg: string) => new DOMParser().parseFromString(svg, "image/svg+xml") as unknown as Document;
+      const { shifts } = resolveCollisions(pageGeometry(parse(boxed.svg), boxed.fingerings));
+      const { moves, unmatched } = markingMoves(pageMarkings(parse(page)), shifts);
+      expect(moves.length).toBeGreaterThan(0);
+      expect(unmatched).toEqual([]);
+      const moved = moves.reduce((svg, move) => {
+        const updated = moveMarking(svg, move);
+        expect(updated).not.toBeNull();
+        return updated ?? svg;
+      }, page);
+      expect(readManualOffsets(page, moved)).toHaveLength(moves.length);
+      expect(moved).not.toContain("bounding-box");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   }, 30_000);
 });
