@@ -233,9 +233,28 @@ describe("smart formatting (041)", () => {
     expect(formattingOf(applied.profile, rows[1]).staffSize).toBeUndefined();
     expect(applied.profile.manualOffsets?.[1]).toEqual([expect.objectContaining({ target: { id: "f1" }, x: 2, y: -3 })]);
     expect(applied.profile.manualOffsets?.[2]).toBeUndefined();
-    expect(applied.profile.smartFormatting).toEqual({ version: 7, parts: [1, 2] });
+    // Part 2 came back unchanged: it is not recorded as adjusted.
+    expect(applied.profile.smartFormatting).toEqual({ version: 7, parts: [1] });
     expect(zFormattingProfile.safeParse(applied.profile).success).toBe(true);
     expect(applied.smartFormatting.notice).toMatchObject({ adjusted: 2, review: 0 });
+  });
+
+  it("writes the spacing the sizes were found with", () => {
+    const applied = applySmartFormatting(fresh, result([
+      adjusted(1, { formatting: { staffSize: 1.1, spacing: { linear: 0.15, nonLinear: 0.55 } } }),
+    ]));
+    expect(formattingOf(applied.profile, rows[0])).toMatchObject({ staffSize: 1.1, spacing: { linear: 0.15, nonLinear: 0.55 } });
+  });
+
+  it("records nothing when the run changes nothing", () => {
+    const before = { ...fresh, profile: withFormatting(fresh.profile, rows[0], { staffSize: 1.8, fingering: { size: 0.9 } }) };
+    const applied = applySmartFormatting(before, result([
+      adjusted(1, { formatting: { staffSize: 1.8, fingering: { size: 0.9 } } }),
+      adjusted(2, { warnings: [{ kind: "overflow", pages: 2 }] }),
+    ]));
+    expect(applied.profile).toBe(before.profile);
+    expect(applied.smartFormatting.review[2]).toEqual([{ kind: "overflow", pages: 2 }]);
+    expect(applied.smartFormatting.notice).toMatchObject({ adjusted: 2, review: 1 });
   });
 
   it("replaces hand-made positions only on parts with a page result", () => {

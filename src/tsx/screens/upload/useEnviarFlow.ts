@@ -503,6 +503,9 @@ export function useEnviarFlow(deps: EnviarDeps) {
     smartController.current = run;
     const { signal } = run;
     const draft = signatures.profile;
+    // The sizing search measures without changing the session's profile; only an engine step that
+    // lays parts out with another profile (useProfile) needs the draft restored afterwards.
+    let replaced = false;
     update({ status: { kind: "smart-formatting", progress: { done: 0, total: targets.length, part: targets[0].part.name } } });
     try {
       const engine = await smart.load();
@@ -510,7 +513,10 @@ export function useEnviarFlow(deps: EnviarDeps) {
       const result = await engine(open, targets, draft, {
         signal,
         onProgress: (progress) => {if (!signal.aborted) {update({ status: { kind: "smart-formatting", progress } });}},
-        useProfile: (profile) => layoutWith(open, profile),
+        useProfile: (profile) => {
+          replaced = true;
+          layoutWith(open, profile);
+        },
       });
       signal.throwIfAborted();
       // Pages whose marking moves changed are drawn again, so the 021 draft is rebuilt from the new offsets.
@@ -519,7 +525,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
     } catch (error) {
       if (!signal.aborted) {fail(error);}
     } finally {
-      if (session.current === open) {layoutWith(open, draft);}
+      if (replaced && session.current === open) {layoutWith(open, draft);}
       if (smartController.current === run) {smartController.current = null;}
     }
   }, [fail, layoutWith, signatures.profile, state.rows, update]);
