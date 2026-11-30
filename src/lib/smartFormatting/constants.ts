@@ -7,7 +7,7 @@
 // Values marked PLACEHOLDER keep the tickets' initial values until 043/044 can be fitted on the corpus.
 
 /** Recorded with each result so a stored revision can be traced back to these constants. */
-export const SMART_FORMATTING_VERSION = 3;
+export const SMART_FORMATTING_VERSION = 4;
 
 /** Default placement of a marking class (044), in staff spaces, from the hand-formatted medians. */
 export type MarkingDefault = {

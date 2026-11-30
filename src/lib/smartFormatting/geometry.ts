@@ -28,6 +28,8 @@ export type Box = {
   h: number;
   /** The note a fingering belongs to. */
   startId?: string;
+  /** The horizontal stroke of a volta, in page coordinates. */
+  voltaLine?: { left: number; right: number; y: number };
   /** Markings the Formatação editor (021) can move: fingerings, tempo, texts, rehearsal marks, segno and coda, voltas. */
   movable: boolean;
   /** Index of the measure on the page, in drawing order; -1 for elements drawn across measures (voltas). */
@@ -202,6 +204,7 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
   // Each box rect belongs to the nearest group around its bounding-box group: the element itself,
   // or, for text, the element whose <text> holds it.
   const owners = new Map<Element, Rect>();
+  const voltaLines = new Map<Element, NonNullable<Box["voltaLine"]>>();
   for (const box of boxGroups) {
     const owner = groupOf(box);
     const ownerClass = owner && (groupNames.get(owner) ?? classOf(owner)[0]);
@@ -210,6 +213,21 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
     // enclosing ending group, so the box needs the bracket's translation too.
     const volta = ownerClass === "ending" ? childElements(owner).find((child) => groupNames.get(child) === "voltaBracket") : undefined;
     const [voltaX, voltaY] = volta ? translationOf(volta) : [0, 0];
+    if (volta && !voltaLines.has(owner)) {
+      for (const path of childElements(volta)) {
+        if (nameOf(path) !== "path") {continue;}
+        const line = /^M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*L\s*(-?[\d.]+)[\s,]+(-?[\d.]+)$/.exec(path.getAttribute("d") ?? "");
+        if (!line || line[2] !== line[4] || line[1] === line[3]) {continue;}
+        const [dx, dy] = offsetOf(path, scale);
+        const [from, to] = [Number(line[1]), Number(line[3])];
+        voltaLines.set(owner, {
+          left: round((Math.min(from, to) + dx) * mm),
+          right: round((Math.max(from, to) + dx) * mm),
+          y: round((Number(line[2]) + dy) * mm),
+        });
+        break;
+      }
+    }
     for (const rect of childElements(box).filter((child) => nameOf(child) === "rect")) {
       const [x, y, w, h] = ["x", "y", "width", "height"].map((name) => Number(rect.getAttribute(name)));
       if (![x, y, w, h].every(Number.isFinite) || (w <= 0 && h <= 0)) {continue;}
@@ -247,10 +265,12 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
     const system = ancestor(owner, (element) => systems.has(element));
     const measure = ancestor(owner, (element) => measures.has(element));
     const startId = owner.getAttribute("data-startid")?.replace(/^#/, "");
+    const voltaLine = voltaLines.get(owner);
     const box: Box = {
       id: owner.getAttribute("id") ?? "", kind: KINDS[name] ?? "symbol", class: name,
       x: round(rect.x * mm), y: round(rect.y * mm), w: round(rect.w * mm), h: round(rect.h * mm),
       ...(startId ? { startId } : {}),
+      ...(voltaLine ? { voltaLine } : {}),
       movable: MOVABLE.has(name),
       measure: measure ? measures.get(measure)! : -1,
       system: system ? systems.get(system)! : 0,

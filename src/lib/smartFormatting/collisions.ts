@@ -81,7 +81,14 @@ export function shiftedGeometry(geometry: PageGeometry, shifts: ReadonlyMap<Box,
       staves: system.staves,
       elements: system.elements.map((box) => {
         const shift = shifts.get(box);
-        return shift && (shift.dx || shift.dy) ? { ...box, x: round(box.x + shift.dx), y: round(box.y + shift.dy) } : box;
+        if (!shift || (!shift.dx && !shift.dy)) {return box;}
+        const { voltaLine } = box;
+        return {
+          ...box, x: round(box.x + shift.dx), y: round(box.y + shift.dy),
+          ...(voltaLine ? { voltaLine: {
+            left: round(voltaLine.left + shift.dx), right: round(voltaLine.right + shift.dx), y: round(voltaLine.y + shift.dy),
+          } } : {}),
+        };
       }),
     })),
   };
@@ -206,14 +213,14 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
    * Scores the shifts of a marking: null for infeasible ones (a fixed element, outside the page, into
    * a staff, out of its measure, a fingering nearer another note, or onto `avoid`).
    */
-  function scorer(box: Box, shifts: readonly Shift[], avoid?: Box) {
+  function scorer(box: Box, shifts: readonly Shift[], avoid?: Box, moving: readonly Box[] = []) {
     const envelope = shifts.reduce<Rect>((union, shift) => {
       const rect = at(box, shift);
       const x = Math.min(union.x, rect.x), y = Math.min(union.y, rect.y);
       return { x, y, w: Math.max(union.x + union.w, rect.x + rect.w) - x, h: Math.max(union.y + union.h, rect.y + rect.h) - y };
     }, { ...box });
     const nearFixed = fixed.filter((other) => !isBenign(box, other) && touches(envelope, other));
-    const nearMarkings = movable.filter((other) => other !== box && !isBenign(box, other) && touches(envelope, current(other)))
+    const nearMarkings = movable.filter((other) => other !== box && !moving.includes(other) && !isBenign(box, other) && touches(envelope, current(other)))
       .map((other) => current(other));
     const ownIntrusion = intrusion(box);
     const measure = box.measure >= 0 ? measures.get(`${box.system}:${box.measure}`) : undefined;
@@ -298,11 +305,96 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     if (shift) {placed.set(box, shift);}
   }
 
+  // Side-by-side endings on the same staff share the height of their printed horizontal strokes.
+  const aligned = new Set<Box>();
+  for (const system of geometry.systems) {
+    const endings = system.elements.filter((box) => box.movable && box.voltaLine)
+      .sort((a, b) => a.voltaLine!.left - b.voltaLine!.left);
+    const byStaff = new Map<StaffLines | undefined, Box[][]>();
+    for (const ending of endings) {
+      const staff = ownStaff(ending);
+      const groups = byStaff.get(staff) ?? [];
+      const group = groups.at(-1);
+      const previous = group?.at(-1);
+      const gap = previous ? ending.voltaLine!.left - previous.voltaLine!.right : Infinity;
+      if (group && gap >= -0.5 * sp && gap <= 1.5 * sp) {group.push(ending);}
+      else {groups.push([ending]);}
+      byStaff.set(staff, groups);
+    }
+    for (const group of [...byStaff.values()].flat()) {
+      if (group.length < 2) {continue;}
+      const heights = new Set(group.map((box) => round(box.voltaLine!.y + placed.get(box)!.dy)));
+      const last = group.at(-1)!;
+      const staff = ownStaff(last);
+      const rehearsal = staff && system.elements.find((box) => box.class === "reh" && box.movable && ownStaff(box) === staff
+        && box.x + box.w >= last.voltaLine!.right - 0.5 * sp
+        && box.x <= last.voltaLine!.right + 1.5 * sp
+        && box.y + box.h >= last.voltaLine!.y - sp && box.y < last.voltaLine!.y + 0.5 * sp);
+      const alreadyAligned = heights.size === 1;
+      if (alreadyAligned && !rehearsal) {
+        for (const box of group) {aligned.add(box);}
+        continue;
+      }
+      for (const box of group) {
+        for (const shift of candidates(box, "vertical")) {heights.add(round(box.voltaLine!.y + shift.dy));}
+      }
+      const rows = [...heights].map((height) => group.map((box) => ({
+        dx: placed.get(box)!.dx, dy: round(height - box.voltaLine!.y),
+      })));
+      const scoreRows = (choices: readonly Shift[][]) => {
+        const scores = group.map((box, index) => scorer(box, choices.map((row) => row[index])));
+        let best: { row: Shift[]; cost: number } | undefined;
+        for (const row of choices) {
+          let cost = 0;
+          for (const [index, shift] of row.entries()) {
+            const candidate = scores[index](shift);
+            cost += candidate?.clean && Math.abs(shift.dy) <= constants.maxDySp * sp ? candidate.cost : Infinity;
+          }
+          if (Number.isFinite(cost) && (!best || cost < best.cost)) {best = { row, cost };}
+        }
+        return best;
+      };
+
+      // A rehearsal mark at the end of the run reads more clearly beneath the volta strokes.
+      let best: Shift[] | undefined;
+      if (rehearsal && staff) {
+        const previous = placed.get(rehearsal)!;
+        const lower = candidates(rehearsal).filter(({ dy }) => dy > 0
+          && rehearsal.y + rehearsal.h + dy <= staff.top);
+        const scoreRehearsal = scorer(rehearsal, lower, undefined, group);
+        let preferred: { row: Shift[]; mark: Shift; cost: number } | undefined;
+        for (const mark of lower) {
+          const score = scoreRehearsal(mark);
+          if (!score?.clean) {continue;}
+          placed.set(rehearsal, mark);
+          const clear = scoreRows(rows.filter((row) => row.every(({ dy }) => dy < 0)
+            && last.voltaLine!.y + row.at(-1)!.dy <= rehearsal.y + mark.dy - 0.5 * sp));
+          if (clear && (!preferred || clear.cost + score.cost < preferred.cost)) {
+            preferred = { row: clear.row, mark, cost: clear.cost + score.cost };
+          }
+        }
+        placed.set(rehearsal, preferred?.mark ?? previous);
+        best = preferred?.row;
+        if (preferred) {aligned.add(rehearsal);}
+      }
+      if (!best && !alreadyAligned) {best = scoreRows(rows)?.row;}
+      if (!best && alreadyAligned) {
+        for (const box of group) {aligned.add(box);}
+      }
+      if (best) {
+        for (const [index, box] of group.entries()) {
+          placed.set(box, best[index]);
+          aligned.add(box);
+        }
+      }
+    }
+  }
+
   // Fingerings last: moved only when moving the markings they collide with does not clear them.
   for (const box of queue.filter((candidate) => candidate.class === "fing")) {
     const conflict = conflicts(box);
     if (!conflict.outside && !conflict.fixed.length && !conflict.markings.length) {continue;}
-    if (!conflict.outside && !conflict.fixed.length && conflict.markings.every((other) => other.class !== "fing")) {
+    if (!conflict.outside && !conflict.fixed.length && conflict.markings.every((other) => other.class !== "fing" && !aligned.has(other))) {
       const before = new Map(conflict.markings.map((other) => [other, placed.get(other) ?? ZERO]));
       let cleared = true;
       for (const other of conflict.markings) {

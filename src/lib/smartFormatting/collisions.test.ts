@@ -57,6 +57,33 @@ describe("resolveCollisions", () => {
     expect(shifts(resolveCollisions(geometry))).toEqual([["e1", 0, -1]]);
   });
 
+  it("keeps adjacent volta strokes aligned when only one clearance changes", () => {
+    const geometry = page(...BARS,
+      ["ending", "e1", 15, 11, 28, 5, { voltaLine: { left: 15, right: 43, y: 12 } }],
+      ["ending", "e2", 44, 12, 28, 4, { voltaLine: { left: 44, right: 72, y: 12 } }],
+      ["fing", "f1", 25, 14, 2, 3]);
+    const resolution = resolveCollisions(geometry);
+    const [first, second] = resolution.geometry.systems[0].elements.filter((box) => box.voltaLine);
+    expect(first.voltaLine!.y).toBe(second.voltaLine!.y);
+    expect(first.voltaLine!.y).toBeLessThan(12);
+    expect(shifts(resolution).map(([id]) => id)).toEqual(["e1", "e2"]);
+    expect(resolution.unresolved).toEqual([]);
+  });
+
+  it("raises neighboring voltas together and lowers the rehearsal mark at their right edge", () => {
+    const geometry = page(...BARS,
+      ["ending", "e1", 15, 11, 28, 4, { voltaLine: { left: 15, right: 43, y: 11 } }],
+      ["ending", "e2", 44, 12, 28, 4, { voltaLine: { left: 44, right: 72, y: 12 } }],
+      ["reh", "f", 71.9, 10, 4, 4]);
+    const result = resolveCollisions(geometry);
+    const [first, second, mark] = result.geometry.systems[0].elements.slice(-3);
+    expect(first.voltaLine!.y).toBe(second.voltaLine!.y);
+    expect(first.voltaLine!.y).toBeLessThan(11);
+    expect(mark.y).toBeGreaterThan(10);
+    expect(mark.y + mark.h).toBeLessThanOrEqual(20);
+    expect(result.unresolved).toEqual([]);
+  });
+
   it("moves a fingering, vertically, when nothing else can clear it", () => {
     // A fermata (fixed) over the fingering: only the fingering can move.
     const geometry = page(...BARS, NOTE, ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["fermata", "x1", 39, 16, 4, 2]);
@@ -136,7 +163,9 @@ describe("resolveCollisions", () => {
     // fingering under the fermata moved last.
     expect(first.before).toBe(4);
     expect(first.after).toBeLessThan(first.before);
-    expect(first.shifts.map(({ box }) => box.class)).toEqual(["ending", "repeatMark", "dir", "fing"]);
+    expect(first.shifts.map(({ box }) => box.class)).toEqual(["ending", "ending", "repeatMark", "dir", "fing"]);
+    const endingHeights = first.geometry.systems.flatMap(({ elements }) => elements.flatMap(({ voltaLine }) => voltaLine ? [voltaLine.y] : []));
+    expect(new Set(endingHeights).size).toBe(1);
     expect(first.unresolved).toEqual([]);
   });
 

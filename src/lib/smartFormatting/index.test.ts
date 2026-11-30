@@ -55,7 +55,7 @@ describe("runSmartFormatting", () => {
     const result = await runSmartFormatting(session, [part(1, "Pete"), part(2, "Tuba")], DEFAULT_FORMATTING_PROFILE,
       options(new AbortController().signal, (step) => progress.push(step)));
     expect(progress).toEqual([{ done: 0, total: 2, part: "Pete" }, { done: 1, total: 2, part: "Tuba" }]);
-    expect(SMART_FORMATTING_VERSION).toBe(3);
+    expect(SMART_FORMATTING_VERSION).toBe(4);
     // Nothing collides: each part's first page, with no moves (its hand-made positions are cleared).
     const page = { page: 1, svg: EMPTY_PAGE, moves: [], overlay: EMPTY_OVERLAY };
     expect(result).toEqual({

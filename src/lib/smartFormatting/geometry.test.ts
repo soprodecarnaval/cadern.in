@@ -40,7 +40,7 @@ describe("pageGeometry", () => {
   it("moves an ending box with the displayed volta bracket", () => {
     const volta = `<g id="e1" class="ending systemMilestone">${box("e1", "ending", 3000, 600, 2010, 500)}` +
       `<g class="voltaBracket" transform="translate(200 -300)"><path d="M3000 600 L5010 600" /></g></g>`;
-    expect(elements(volta).find(({ id }) => id === "e1")).toMatchObject({ x: 33, y: 5, w: 20.1, h: 5 });
+    expect(elements(volta).find(({ id }) => id === "e1")).toMatchObject({ x: 33, y: 5, w: 20.1, h: 5, voltaLine: { left: 33, right: 53.1, y: 5 } });
   });
 
   it("boxes each element of a synthetic page in mm on the page", () => {
