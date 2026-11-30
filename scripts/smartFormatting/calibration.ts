@@ -65,33 +65,52 @@ const nullable = (value: number | null) => value === null ? null : round(value);
 
 type SizingObservation = { handStaffMm: number; handDigitMm: number; candidates: SizingCandidate[] };
 
-function fitTradeOff(observations: readonly SizingObservation[], staffMin: number) {
-  const measurable = observations.filter(({ candidates }) => {
-    const largest = candidates[0];
-    return candidates.slice(1).some((candidate) => candidate.staffMm >= staffMin && candidate.digitMm > largest.digitMm);
-  });
-  if (measurable.length < 10) {return null;}
-  // The first fitting reduction meeting the thresholds is what production chooses. Minimize the
-  // average absolute relative error of staff space and digit height on parts where a choice exists.
-  let best: { k: number; gain: number; comfort: number; error: number } | null = null;
+function fitTradeOff(
+  observations: readonly SizingObservation[], staffMin: number,
+  range: { min: number; max: number; digitPerScale: number },
+) {
+  if (observations.length < 10) {return null;}
+  // Cap each measured largest-fitting digit at the candidate scale. For smaller scales the
+  // production search makes the same choice at each staff as long as fitting is monotone (043).
+  const min = Math.min(range.max, round(range.min + 0.05, 2));
+  const caps = Array.from({ length: Math.round((range.max - min) / 0.05) + 1 }, (_, i) => round(range.max - i * 0.05, 2));
+  type Choice = { cap: number; k: number; gain: number; comfort: number; error: number; n: number };
+  let best: Choice | null = null;
+  let fullRange: Choice | null = null;
   const gains = [0.4, 0.35, 0.45, 0.3, 0.5, 0.25, 0.55, 0.2, 0.6, 0.15, 0.1, 0.05];
   const comforts = [2.6, 2.5, 2.7, 2.4, 2.8, 2.3, 2.9, 2.2, 3, 2.1, 3.1, 2, 3.2, 3.3, 3.4, 3.5, 3.6];
-  for (const k of [3, 2, 1]) {
-    for (const gain of gains) {
-      for (const comfort of comforts) {
-        const error = measurable.reduce((sum, { handStaffMm, handDigitMm, candidates }) => {
-          const largest = candidates[0];
-          const tradeOff = largest.digitMm < comfort && candidates.slice(1).find((candidate) =>
-            candidate.steps <= k && candidate.staffMm >= staffMin && candidate.digitMm - largest.digitMm >= gain - 1e-9,
-          );
-          const selected = tradeOff || largest;
-          return sum + Math.abs(selected.staffMm / handStaffMm - 1) + Math.abs(selected.digitMm / handDigitMm - 1);
-        }, 0) / (2 * measurable.length);
-        if (best === null || error < best.error - 1e-9) {best = { k, gain, comfort, error };}
+  for (const cap of caps) {
+    const capped = observations.map((part) => ({
+      ...part,
+      candidates: part.candidates.map((candidate) => ({
+        ...candidate, digitMm: Math.min(candidate.digitMm, candidate.staffMm * range.digitPerScale * cap),
+      })),
+    }));
+    const n = capped.filter(({ candidates }) => candidates.slice(1).some((candidate) =>
+      candidate.staffMm >= staffMin && candidate.digitMm > candidates[0].digitMm + 1e-9,
+    )).length;
+    // When tightening the scale range leaves too few trade-offs, use the thresholds we could
+    // identify with the full measured range.
+    const fallback = fullRange ?? { k: PLACEHOLDERS.K, gain: PLACEHOLDERS.GAIN_MIN, comfort: PLACEHOLDERS.FINGER_COMFORT };
+    for (const k of n >= 10 ? [3, 2, 1] : [fallback.k]) {
+      for (const gain of n >= 10 ? gains : [fallback.gain]) {
+        for (const comfort of n >= 10 ? comforts : [fallback.comfort]) {
+          const error = capped.reduce((sum, { handStaffMm, handDigitMm, candidates }) => {
+            const largest = candidates[0];
+            const tradeOff = largest.digitMm < comfort && candidates.slice(1).find((candidate) =>
+              candidate.steps <= k && candidate.staffMm >= staffMin && candidate.digitMm - largest.digitMm >= gain - 1e-9,
+            );
+            const selected = tradeOff || largest;
+            return sum + Math.abs(selected.staffMm / handStaffMm - 1) + Math.abs(selected.digitMm / handDigitMm - 1);
+          }, 0) / (2 * capped.length);
+          const choice = { cap, k, gain, comfort, error, n };
+          if (cap === range.max && n >= 10 && (!fullRange || error < fullRange.error - 1e-9)) {fullRange = choice;}
+          if (best === null || error < best.error - 1e-9) {best = choice;}
+        }
       }
     }
   }
-  return best && { ...best, n: measurable.length };
+  return best && { ...best, fittedOn: best.n >= 10 ? best.n : fullRange?.n ?? 0 };
 }
 
 /** Fits the constants on the primary set's training split. */
@@ -129,8 +148,9 @@ export function calibrate(results: readonly ScoreResult[], version = 1, sizingRe
       return staffSpaceMm && digitMm && part.sizingCandidates?.length
         ? [{ handStaffMm: staffSpaceMm, handDigitMm: digitMm, candidates: part.sizingCandidates }] : [];
     }));
-  const tradeOff = fitTradeOff(observations, staffMin);
-  if (!tradeOff) {placeholders.push("sizing.K", "sizing.GAIN_MIN", "sizing.FINGER_COMFORT");}
+  const searchMax = Math.max(fMax, fMin);
+  const tradeOff = fitTradeOff(observations, staffMin, { min: fMin, max: searchMax, digitPerScale });
+  if (!tradeOff || tradeOff.fittedOn < 10) {placeholders.push("sizing.K", "sizing.GAIN_MIN", "sizing.FINGER_COMFORT");}
 
   const placement = Object.fromEntries(MARKING_CLASSES.map((name) => {
     const list = parts.flatMap((part) => part.handPlacements.filter((found) => found.class === name).map((found) => found.placement));
@@ -155,7 +175,7 @@ export function calibrate(results: readonly ScoreResult[], version = 1, sizingRe
       trainScores: train.length, trainParts: parts.length, testScores: test.length,
       testParts: test.reduce((n, result) => n + result.parts.length, 0), fingeredTrainParts: fingered.length,
     },
-    sizing: { F_MIN: fMin, F_MAX: Math.max(fMax, fMin), K: tradeOff?.k ?? PLACEHOLDERS.K, GAIN_MIN: tradeOff?.gain ?? PLACEHOLDERS.GAIN_MIN, STAFF_MIN: staffMin, FINGER_COMFORT: tradeOff?.comfort ?? PLACEHOLDERS.FINGER_COMFORT, FINGER_DIGIT_PER_SCALE: digitPerScale },
+    sizing: { F_MIN: fMin, F_MAX: tradeOff?.cap ?? searchMax, K: tradeOff?.k ?? PLACEHOLDERS.K, GAIN_MIN: tradeOff?.gain ?? PLACEHOLDERS.GAIN_MIN, STAFF_MIN: staffMin, FINGER_COMFORT: tradeOff?.comfort ?? PLACEHOLDERS.FINGER_COMFORT, FINGER_DIGIT_PER_SCALE: digitPerScale },
     placement,
     cost: { ...COST_PLACEHOLDERS },
     placeholders,
@@ -166,8 +186,11 @@ export function calibrate(results: readonly ScoreResult[], version = 1, sizingRe
       handDigitMm: summary(handDigits),
       browserDigitMm: summary(fingered.flatMap((part) => part.rendered.digitMm ?? [])),
       digitPerScale: summary(ratios),
+      sizingTrainingSampleScores: sizingResults.filter((result) => trainingIds.has(result.score.id) && result.split === "train").length,
+      sizingSearchRangeMax: searchMax,
       sizingPartsWithCandidates: observations.length,
       sizingPartsWithTradeOff: tradeOff?.n ?? 0,
+      sizingThresholdFitParts: tradeOff?.fittedOn ?? 0,
       tradeOffTrainingError: tradeOff ? round(tradeOff.error, 4) : null,
       // Pairs for fitting GAIN_MIN and FINGER_COMFORT: the hand-chosen staff and digit height against
       // the baseline's, per fingered training part (no names).
@@ -183,7 +206,7 @@ const json = (value: unknown) => JSON.stringify(value);
 
 /** The constants module, as written to src/lib/smartFormatting/constants.ts. */
 export function constantsSource(calibration: Calibration): string {
-  const { corpus, sizing, placement, cost, placeholders } = calibration;
+  const { corpus, sizing, placement, cost, placeholders, evidence } = calibration;
   const marked = (path: string) => placeholders.includes(path) ? " // PLACEHOLDER: not calibrated yet" : "";
   const lines = [
     "// Smart formatting constants (040), generated by scripts/smartFormatting/corpus.ts --calibrate",
@@ -191,6 +214,9 @@ export function constantsSource(calibration: Calibration): string {
     `// Corpus: ${corpus.scores} primary scores (${corpus.parts} parts), split by score (seed ${SPLIT_SEED}):`,
     `// ${corpus.trainScores} scores (${corpus.trainParts} parts, ${corpus.fingeredTrainParts} with fingerings) for calibration,`,
     `// ${corpus.testScores} (${corpus.testParts} parts) held out for the report.`,
+    ...(evidence.sizingTrainingSampleScores ? [
+      `// Sizing candidates measured on ${Number(evidence.sizingTrainingSampleScores)} training scores (${Number(evidence.sizingPartsWithCandidates)} fingered parts).`,
+    ] : []),
     "// Values marked PLACEHOLDER keep the tickets' initial values until 043/044 can be fitted on the corpus.",
     "",
     "/** Recorded with each result so a stored revision can be traced back to these constants. */",

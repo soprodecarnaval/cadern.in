@@ -129,9 +129,12 @@ if (args["reuse-results"]) {
 if (!args.corpus) {throw new Error("Pass --corpus <dir>.");}
 const corpus = await realpath(args.corpus);
 
-const sizing = mode === "sizing" && existsSync(sizingPath)
-  ? (JSON.parse(await readFile(sizingPath, "utf8")) as Calibration).sizing
-  : undefined;
+const priorCalibration = mode === "sizing" && existsSync(sizingPath)
+  ? JSON.parse(await readFile(sizingPath, "utf8")) as Calibration : null;
+const sizing = priorCalibration ? {
+  ...priorCalibration.sizing,
+  F_MAX: Number(priorCalibration.evidence.sizingSearchRangeMax ?? priorCalibration.sizing.F_MAX),
+} : undefined;
 if (mode === "sizing" && !sizing) {throw new Error("Run the baseline with --calibrate before measuring sizing candidates.");}
 
 const splitFor = (score: ScoreEntry) => splitOf(partKeyOf(score.stem));

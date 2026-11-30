@@ -78,6 +78,21 @@ describe("calibrate", () => {
     expect(fitted.placeholders).not.toContain("sizing.GAIN_MIN");
   });
 
+  it("fits the scale cap against the hand digit height at the renderer's staff size", () => {
+    const sizing = results.map((found) => ({
+      ...found,
+      parts: found.parts.filter((p) => p.fingered).map((p) => ({
+        ...p,
+        hand: { ...p.hand, staffSpaceMm: 1.55, digitMm: 2.44125 },
+        sizingCandidates: [{ steps: 0, staffMm: 1.55, digitMm: 3.25 }],
+      })),
+    }));
+    const fitted = calibrate(results, 3, sizing);
+    expect(fitted.sizing.F_MAX).toBe(1.05);
+    expect(fitted.evidence.tradeOffTrainingError).toBe(0);
+    expect(fitted.placeholders).toContain("sizing.GAIN_MIN");
+  });
+
   it("sets each class's default side and distance from the hand-formatted medians", () => {
     expect(calibration.placement.rehearsal).toMatchObject({ side: "above", distance: 3, dx: -1, spread: 0, sideShare: 1 });
     expect(calibration.placement.tempo).toBeNull();
