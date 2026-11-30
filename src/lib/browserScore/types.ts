@@ -56,7 +56,15 @@ export type SvgPage = { view: View; revision: Revision; pageNumber: number; page
     /** 'shared-fonts': the text fonts are the manifest's textFonts files, not in the SVG. */
     portability: 'self-contained' | 'shared-fonts';
     /** Present on 'songbook' and 'fitted' pages. */
-    layout?: SheetLayoutResult };
+    layout?: SheetLayoutResult;
+    /** The page drawn with Verovio's bounding boxes, when the part layout asked for them (`boundingBoxes`). */
+    boxes?: SheetPageBoxes };
+/**
+ * A 'songbook' or 'fitted' page drawn again with Verovio's `svgBoundingBoxes`, for smart formatting's
+ * page geometry (src/lib/smartFormatting/geometry.ts): `svg` has the box markup and Verovio's
+ * fingering positions, `fingerings` how the renderer then moved each fingering (page units).
+ */
+export type SheetPageBoxes = { svg: string; fingerings: readonly { id: string; dy: number; scale: number; clampedBy: number }[] };
 /**
  * Layout a host fixes for one 'songbook' or 'fitted' part instead of searching it: the staff space
  * in mm (otherwise the largest that fits one page), the number of systems (otherwise balanced) and
@@ -65,7 +73,9 @@ export type SvgPage = { view: View; revision: Revision; pageNumber: number; page
 export type SheetLayout = { staffSpaceMm?: number; systems?: number; spacingLinear?: number; spacingNonLinear?: number; spacingSystem?: number;
     evenNoteSpacing?: boolean;
     /** Verovio fingeringScale: fingering text size relative to the staff (default 0.9). */
-    fingeringScale?: number };
+    fingeringScale?: number;
+    /** Also draw each page with bounding boxes (SvgPage.boxes); the pages themselves are unchanged. */
+    boundingBoxes?: boolean };
 export const capabilities = [
     'import.mscx', 'import.mscz', 'parts.enumerate', 'parts.generateIfAbsent',
     'svg.page', 'export.musicxml', 'export.midi', 'selection.note', 'edit.pitch', 'edit.rhythm', 'edit.pageLayout',

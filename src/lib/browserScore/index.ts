@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { inspect, defaultLimits } from './input';
 import { strToU8, zipSync } from 'fflate';
-import { ScoreError, hasOwn, capabilities, type Warning, type PartId, type LibraryOptions, type ScoreLibrary, type ScoreSession, type SongbookInfo, type Part, type PartCatalog, type Operation, type View, type MusicXmlPart, type MusicXmlExport, type MidiExport, type ArrangementRender, type PlaybackFrame, type RendererInfo, type PartTransform, type SheetLayout, type SheetLayoutResult } from './types';
+import { ScoreError, hasOwn, capabilities, type Warning, type PartId, type LibraryOptions, type ScoreLibrary, type ScoreSession, type SongbookInfo, type Part, type PartCatalog, type Operation, type View, type MusicXmlPart, type MusicXmlExport, type MidiExport, type ArrangementRender, type PlaybackFrame, type RendererInfo, type PartTransform, type SheetLayout, type SheetLayoutResult, type SheetPageBoxes } from './types';
 import { arrangementMusicXml, partMusicXml } from './parts';
 import { excerptInstruments, instrumentIdsOf } from './partInstruments';
 import { excerptMasterParts, musicXmlTargets as matchMusicXmlTargets, type NativePart } from './excerptLinks';
@@ -576,7 +576,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                     };
                 };
                 // Part pages are drawn by the MusicXML renderer, one part at a time.
-                const rendered = new Map<PartId, { revision: number; pages: string[]; warnings: Warning[]; geometry: { widthMm: number; heightMm: number }; layout?: SheetLayoutResult; playback?: RenderedPlayback }>();
+                const rendered = new Map<PartId, { revision: number; pages: string[]; warnings: Warning[]; geometry: { widthMm: number; heightMm: number }; layout?: SheetLayoutResult; playback?: RenderedPlayback; boxes?: SheetPageBoxes[] }>();
                 const partPages = async (index: number, metadata: Metadata, signal?: AbortSignal) => {
                     const part = parts[index];
                     const cached = rendered.get(part.id);
@@ -604,10 +604,10 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                     const sheetLayout = { ...Object.fromEntries(Object.entries({ unit: layout.staffSpaceMm === undefined ? undefined : layout.staffSpaceMm * 5,
                         systems: layout.systems, spacingLinear: layout.spacingLinear, spacingNonLinear: layout.spacingNonLinear, spacingSystem: layout.spacingSystem, fingeringScale: layout.fingeringScale })
                         .filter(([, value]) => typeof value === 'number' && Number.isFinite(value))),
-                        evenNoteSpacing: layout.evenNoteSpacing === true };
+                        evenNoteSpacing: layout.evenNoteSpacing === true, ...(layout.boundingBoxes === true ? { boundingBoxes: true } : {}) };
                     const output = await (fitted
                         ? call('renderSheet', [built.musicXml, area, built.measureWeights, sheetLayout, options.partPlayback ?? false], signal)
-                        : call('renderMusicXml', [built.musicXml, built.geometry, options.partPlayback ?? false], signal)) as { pages?: unknown; staffSpaceMm?: unknown; systems?: unknown; contentHeightMm?: unknown; fingeringScale?: unknown; spacingTightened?: unknown; playback?: RenderedPlayback };
+                        : call('renderMusicXml', [built.musicXml, built.geometry, options.partPlayback ?? false], signal)) as { pages?: unknown; staffSpaceMm?: unknown; systems?: unknown; contentHeightMm?: unknown; fingeringScale?: unknown; spacingTightened?: unknown; playback?: RenderedPlayback; boxes?: SheetPageBoxes[] };
                     if (!output || !Array.isArray(output.pages) || output.pages.some(page => typeof page !== 'string')) {throw new ScoreError('UNSUPPORTED_CAPABILITY', 'getPages', 'The renderer could not read the part MusicXML');}
                     let pages = output.pages as string[];
                     // Shared text fonts: drop the renderer's embedded @font-face rules; the pages keep naming the families.
@@ -637,7 +637,8 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             fingeringScale: typeof output.fingeringScale === 'number' ? output.fingeringScale : 0.9 } : undefined;
                     if (layoutResult && layout.fingeringScale === undefined && layoutResult.fingeringScale < 0.9) {warnings.push({ code: 'FINGERINGS_REDUCED', message: `The fingerings were reduced to ${Math.round(layoutResult.fingeringScale / 0.9 * 100)}% to fit one sheet.` });}
                     if (output.spacingTightened === true) {warnings.push({ code: 'SHEET_SPACING_TIGHTENED', message: 'The part is dense: its horizontal spacing was tightened to fit one sheet.' });}
-                    const entry = { revision, pages, warnings, geometry, layout: layoutResult, playback: output.playback };
+                    const boxes = Array.isArray(output.boxes) && output.boxes.length === pages.length ? output.boxes : undefined;
+                    const entry = { revision, pages, warnings, geometry, layout: layoutResult, playback: output.playback, ...(boxes ? { boxes } : {}) };
                     rendered.set(part.id, entry);
                     return entry;
                 };
@@ -725,7 +726,8 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             const target = part ? `part-${String(part.ordinal).padStart(3, '0')}-${stem(part.name, 'part')}` : 'score';
                             return { view: part ? { kind: 'part' as const, partId: part.id } : { kind: 'score' as const }, revision, pageNumber, pageCount, widthMm, heightMm, svg,
                                 filename: `${scoreStem}--${target}--page-${String(pageNumber).padStart(4, '0')}.svg`, portability: drawn && sharedTextFonts && partPageStyle !== 'songbook' ? 'shared-fonts' as const : 'self-contained' as const,
-                                warnings: pageWarnings.map(warning => ({ ...warning })), ...(drawn?.layout ? { layout: { ...drawn.layout } } : {}) };
+                                warnings: pageWarnings.map(warning => ({ ...warning })), ...(drawn?.layout ? { layout: { ...drawn.layout } } : {}),
+                                ...(drawn?.boxes ? { boxes: drawn.boxes[pageNumber - 1] } : {}) };
                         });
                     },
                     invalidate(view?: View) {
