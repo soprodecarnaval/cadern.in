@@ -123,12 +123,18 @@ function ancestor(node: Node, test: (element: Element) => boolean): Element | nu
   return null;
 }
 
+function translationOf(element: Element): [number, number] {
+  const translate = /translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*\)/.exec(element.getAttribute("transform") ?? "");
+  return translate ? [Number(translate[1]), Number(translate[2])] : [0, 0];
+}
+
 /** Sum of the `translate(x, y)` transforms of the groups between a node and the definition scale. */
 function offsetOf(node: Node, scale: Element): [number, number] {
   let x = 0, y = 0;
   for (let parent = node.parentNode; parent && parent !== scale && parent.nodeType === 1; parent = parent.parentNode) {
-    const translate = /translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*\)/.exec((parent as Element).getAttribute("transform") ?? "");
-    if (translate) { x += Number(translate[1]); y += Number(translate[2]); }
+    const [dx, dy] = translationOf(parent as Element);
+    x += dx;
+    y += dy;
   }
   return [x, y];
 }
@@ -198,7 +204,12 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
   const owners = new Map<Element, Rect>();
   for (const box of boxGroups) {
     const owner = groupOf(box);
-    if (!owner || SVG_CONTAINERS.has(groupNames.get(owner) ?? classOf(owner)[0])) {continue;}
+    const ownerClass = owner && (groupNames.get(owner) ?? classOf(owner)[0]);
+    if (!owner || SVG_CONTAINERS.has(ownerClass ?? "")) {continue;}
+    // The editor moves the printed volta bracket. Verovio stores its box beside it, on the
+    // enclosing ending group, so the box needs the bracket's translation too.
+    const volta = ownerClass === "ending" ? childElements(owner).find((child) => groupNames.get(child) === "voltaBracket") : undefined;
+    const [voltaX, voltaY] = volta ? translationOf(volta) : [0, 0];
     for (const rect of childElements(box).filter((child) => nameOf(child) === "rect")) {
       const [x, y, w, h] = ["x", "y", "width", "height"].map((name) => Number(rect.getAttribute(name)));
       if (![x, y, w, h].every(Number.isFinite) || (w <= 0 && h <= 0)) {continue;}
@@ -215,7 +226,7 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
         area = { x: tx + (area.x - tx) * s, y: ty + (area.y - ty) * s + placement.dy, w: area.w * s, h: area.h * s };
       }
       const [dx, dy] = offsetOf(box, scale);
-      owners.set(owner, union(owners.get(owner), { ...area, x: area.x + dx, y: area.y + dy }));
+      owners.set(owner, union(owners.get(owner), { ...area, x: area.x + dx + voltaX, y: area.y + dy + voltaY }));
     }
   }
 

@@ -37,6 +37,12 @@ const ids = (boxes: readonly Box[]) => boxes.map((element) => element.id);
 const NONE = { top: 0, bottom: 0, left: 0, right: 0, elements: { top: [], bottom: [], left: [], right: [] } };
 
 describe("pageGeometry", () => {
+  it("moves an ending box with the displayed volta bracket", () => {
+    const volta = `<g id="e1" class="ending systemMilestone">${box("e1", "ending", 3000, 600, 2010, 500)}` +
+      `<g class="voltaBracket" transform="translate(200 -300)"><path d="M3000 600 L5010 600" /></g></g>`;
+    expect(elements(volta).find(({ id }) => id === "e1")).toMatchObject({ x: 33, y: 5, w: 20.1, h: 5 });
+  });
+
   it("boxes each element of a synthetic page in mm on the page", () => {
     const geometry = geometryOf(fingering(1000, 400));
     expect(geometry.staffSpaceMm).toBe(2);
