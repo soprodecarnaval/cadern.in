@@ -15,7 +15,7 @@ export function FeedbackButton({ email }: { email: string | null | undefined }) 
         setContext({ page: window.location.href, errors: errorLog.list(), userAgent: navigator.userAgent });
         setOpens((n) => n + 1);
       }}>
-        Reportar erro ou sugestão
+        Reportar
       </button>
       {context && (
         <FeedbackModalView

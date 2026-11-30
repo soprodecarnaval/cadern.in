@@ -54,7 +54,7 @@ export const ReportFromFooter: Story = {
   play: async ({ canvasElement }) => {
     // In the footer, on every page; the account's email starts filled in.
     const footer = within(within(canvasElement).getByRole("navigation", { name: "Rodapé" }));
-    await userEvent.click(footer.getByRole("button", { name: "Reportar erro ou sugestão" }));
+    await userEvent.click(footer.getByRole("button", { name: "Reportar" }));
     const dialog = await screen.findByRole("dialog", { name: "Reportar erro, sugestão ou elogio" });
     await expect(within(dialog).getByRole("textbox", { name: /Seu email/ })).toHaveValue(user.email);
     await expect(within(dialog).getByLabelText("Detalhes técnicos")).toHaveTextContent("Página: ");
