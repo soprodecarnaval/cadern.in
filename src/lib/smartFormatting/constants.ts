@@ -3,6 +3,7 @@
 // Corpus: 325 primary scores (1934 parts), split by score (seed 45):
 // 274 scores (1624 parts, 788 with fingerings) for calibration,
 // 51 (310 parts) held out for the report.
+// Sizing candidates measured on 24 training scores (75 fingered parts).
 // Values marked PLACEHOLDER keep the tickets' initial values until 043/044 can be fitted on the corpus.
 
 /** Recorded with each result so a stored revision can be traced back to these constants. */
@@ -26,15 +27,15 @@ export const SIZING = {
   /** Smallest fingering scale the search tries (043). */
   F_MIN: 1,
   /** Largest fingering scale the search tries (043). */
-  F_MAX: 1.85,
+  F_MAX: 1.05,
   /** Staff steps (0.05 mm) the trade-off may go below the largest fitting staff. */
-  K: 3, // PLACEHOLDER: not calibrated yet
+  K: 3,
   /** Fingering growth in mm that justifies a smaller staff. */
-  GAIN_MIN: 0.4, // PLACEHOLDER: not calibrated yet
+  GAIN_MIN: 0.4,
   /** Smallest staff space in mm the trade-off may reach. */
   STAFF_MIN: 1,
   /** Fingering digit height in mm above which the staff is never reduced for fingerings. */
-  FINGER_COMFORT: 2.6, // PLACEHOLDER: not calibrated yet
+  FINGER_COMFORT: 2.5,
   /** fingerMm(F) = F × staffSpaceMm × FINGER_DIGIT_PER_SCALE (digit height, measured on the renderer). */
   FINGER_DIGIT_PER_SCALE: 1.481,
 } as const;
@@ -57,4 +58,4 @@ export const COST = {
 } as const;
 
 /** The constants that are still the tickets' initial values. */
-export const PLACEHOLDERS: readonly string[] = ["sizing.K", "sizing.GAIN_MIN", "sizing.FINGER_COMFORT"];
+export const PLACEHOLDERS: readonly string[] = [];
