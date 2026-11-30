@@ -399,8 +399,7 @@ try {
         await page.getByRole('button', { name: 'Fechar aviso' }).click();
         await page.getByRole('button', { name: /Ajuste automático/ }).click();
         await page.getByRole('button', { name: 'Desfazer ajuste automático' }).waitFor({ timeout: 120000 });
-        await page.getByRole('checkbox', { name: 'Mostrar ajustes' }).check();
-        assert(await page.locator('.enviar-smart-moved').count() > 0, 'the fixture produces automatic moves');
+        await preview.waitFor();
         const previewMarkup = await preview.getAttribute('srcdoc');
 
         await page.getByRole('button', { name: 'Continuar' }).click();
@@ -416,7 +415,6 @@ try {
         const [ordinal] = manifest.formatting.smartFormatting.parts;
         const offsets = manifest.formatting.manualOffsets[ordinal];
         assert(offsets.length > 0, 'the automatic moves were saved with the revision');
-        assert(!storedSvg.includes('enviar-smart-overlay'), 'overlay markup stays out of Storage');
         const transforms = await page.evaluate(({ previewMarkup, storedSvg, offsets }) => {
             const preview = new DOMParser().parseFromString(previewMarkup, 'text/html');
             const stored = new DOMParser().parseFromString(storedSvg, 'image/svg+xml');

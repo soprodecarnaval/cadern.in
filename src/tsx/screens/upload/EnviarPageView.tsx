@@ -50,7 +50,7 @@ import { withTextFonts } from "../../../lib/sharedFonts";
 import { CollisionPage } from "./CollisionPage";
 import { manualOffsetsFor, type MarkingMove } from "../../../lib/scoreRender/collisionSvg";
 import { FINGERING_SIZE, STAFF_SIZE, stepSize, type SizeRange } from "./fingeringSize";
-import type { SmartFormattingOverlay, SmartFormattingReason } from "../../../lib/smartFormatting/types";
+import type { SmartFormattingReason } from "../../../lib/smartFormatting/types";
 
 import "./EnviarPage.css";
 
@@ -439,8 +439,8 @@ function PositioningControls({ state, row, preview, onCollision, smartFormatting
           onClick={() => onCollision(row.ordinal, "reset")}>Restaurar posições</Button>
         {smartFormatting && (
           <>
-            <Button size="sm" variant="secondary" className="enviar-smart-button" disabled={busy(state)} onClick={() => smartFormatting.onRun([row.ordinal])}>
-              Ajuste automático <Badge>Experimental</Badge>
+            <Button size="sm" variant="secondary" disabled={busy(state)} onClick={() => smartFormatting.onRun([row.ordinal])}>
+              Ajuste automático
             </Button>
             {included.length > 1 && (
               <Button size="sm" variant="secondary" disabled={busy(state)} onClick={() => smartFormatting.onRun(included.map(({ ordinal }) => ordinal))}>
@@ -614,13 +614,11 @@ function FingeringAndCleanupControls({ settings, onChange, showTrombone }: {
   );
 }
 
-function PreviewCard({ row, label, preview, draft, midi, overlay, onListen, onCollision, MidiPlayer }: {
+function PreviewCard({ row, label, preview, draft, midi, onListen, onCollision, MidiPlayer }: {
   row: PartRow; label: string; preview: Preview | undefined; draft: CollisionDraft | undefined; midi: PreviewAudio | undefined;
   onListen: (ordinal: number) => void; onCollision: EnviarPageViewProps["onCollision"];
   MidiPlayer: ComponentType<MidiPlayerProps>;
-  overlay?: SmartFormattingOverlay;
 }) {
-  const [showOverlay, setShowOverlay] = useState(false);
   const ready = !!preview?.pageSvg && !preview.rendering && !preview.error;
   const pageSvg = ready ? preview.pageSvg : undefined;
   const audio = pageSvg && midi?.pageSvg === pageSvg ? midi : undefined;
@@ -642,7 +640,6 @@ function PreviewCard({ row, label, preview, draft, midi, overlay, onListen, onCo
     : preview?.svg;
   return (
     <article className="enviar-preview" aria-busy={preview?.rendering ?? true} aria-label={`Prévia de ${label}`} data-part-name={row.name} data-part-ordinal={row.ordinal}>
-      {ready && overlay && <Checkbox label="Mostrar ajustes" checked={showOverlay} onChange={(event) => setShowOverlay(event.target.checked)} />}
       <div className="enviar-sheet" style={{ aspectRatio: `${SONGBOOK_FIT_AREA.widthMm} / ${SONGBOOK_FIT_AREA.heightMm}` }}>
         {ready && svg ? (
           <CollisionPage svg={svg} label={`Página de ${label}`} activeNotes={playing?.url === audio?.url ? playing?.notes : undefined} onMove={(move) => onCollision(row.ordinal, move)} />
@@ -650,17 +647,6 @@ function PreviewCard({ row, label, preview, draft, midi, overlay, onListen, onCo
           <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt={`Página de ${label}`} />
         ) : (
           <span className="enviar-sheet-placeholder">{preview?.error ?? "Desenhando…"}</span>
-        )}
-        {ready && overlay && showOverlay && (
-          <svg className="enviar-smart-overlay" viewBox={`0 0 ${overlay.widthMm} ${overlay.heightMm}`}
-            role="img" aria-label="Marcações movidas e colisões pendentes">
-            {overlay.moved.map((box, index) => (
-              <rect key={index} className="enviar-smart-moved" x={box.x} y={box.y} width={box.w} height={box.h} />
-            ))}
-            {overlay.unresolved.map((box, index) => (
-              <rect key={index} className="enviar-smart-unresolved" x={box.x} y={box.y} width={box.w} height={box.h} />
-            ))}
-          </svg>
         )}
         {preview?.rendering && preview.svg && <span className="enviar-sheet-updating">Atualizando…</span>}
       </div>
@@ -763,7 +749,6 @@ function FormatStep(props: EnviarPageViewProps) {
             >
               <PreviewCard key={`${shownRow.ordinal}:${shownPreview?.signature ?? ""}`} row={shownRow} label={shownLabel} preview={shownPreview}
                 draft={state.collisions[shownRow.ordinal]} onCollision={props.onCollision}
-                overlay={props.smartFormatting ? state.smartFormatting.overlays[shownRow.ordinal] : undefined}
                 midi={state.midi[shownRow.ordinal]} onListen={onListen} MidiPlayer={components.MidiPlayer} />
             </PartTabs>
           )}

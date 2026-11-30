@@ -40,7 +40,6 @@ const options = (signal: AbortSignal, onProgress?: (step: SmartFormattingProgres
   signal, onProgress, useProfile,
 });
 const UPWARD_MOVE = { id: "t1", x: 0, y: expect.any(Number) as number };
-const EMPTY_OVERLAY = { widthMm: 190, heightMm: 128, moved: [], unresolved: [] };
 
 describe("runSmartFormatting", () => {
   beforeEach(() => {
@@ -57,7 +56,7 @@ describe("runSmartFormatting", () => {
     expect(progress).toEqual([{ done: 0, total: 2, part: "Pete" }, { done: 1, total: 2, part: "Tuba" }]);
     expect(SMART_FORMATTING_VERSION).toBe(4);
     // Nothing collides: each part's first page, with no moves (its hand-made positions are cleared).
-    const page = { page: 1, svg: EMPTY_PAGE, moves: [], overlay: EMPTY_OVERLAY };
+    const page = { page: 1, svg: EMPTY_PAGE, moves: [] };
     expect(result).toEqual({
       version: SMART_FORMATTING_VERSION,
       parts: [
@@ -77,12 +76,11 @@ describe("runSmartFormatting", () => {
     // The page is drawn with the part's new sizes, as the upload will draw it.
     expect(useProfile).toHaveBeenCalledWith(expect.objectContaining({ parts: { "#2": { staffSize: 1.8 } } }));
     expect(renderPage).toHaveBeenCalledWith({ kind: "part", partId: "p2" }, 1, expect.objectContaining({ expectedRevision: 3 }));
-    // The calibrated choice clears the note, and the overlay tracks the SVG move in mm.
+    // The calibrated choice clears the note.
     const moved = result.parts[0].pages[0].moves[0];
     expect(moved.y).toBeLessThanOrEqual(-100);
     expect(result.parts[0].pages).toEqual([{
       page: 1, svg: UPLOAD_PAGE, moves: [{ ...UPWARD_MOVE, y: moved.y }],
-      overlay: { widthMm: 100, heightMm: 50, moved: [{ x: 28, y: 17 + moved.y / 100, w: 8, h: 3 }], unresolved: [] },
     }]);
     expect(result.parts[0].unresolved).toEqual([]);
   });
@@ -93,7 +91,7 @@ describe("runSmartFormatting", () => {
     const result = await runSmartFormatting(session, [part(2, "Tuba")], DEFAULT_FORMATTING_PROFILE,
       options(new AbortController().signal));
     expect(result.parts[0]).toMatchObject({
-      pages: [{ moves: [], overlay: { moved: [], unresolved: [{ x: 28, y: 17 }, { x: 28, y: 17 }] } }],
+      pages: [{ moves: [] }],
       unresolved: [{ reason: "fixed", classes: ["tempo", "note"] }, { reason: "unmatched", classes: ["tempo"] }],
       warnings: [{ kind: "unresolved-collision", count: 2 }],
     });

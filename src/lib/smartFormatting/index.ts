@@ -170,18 +170,7 @@ async function resolvePart(
       page: 1, targets: [], box: rect(box), classes: [box.class], reason: "unmatched" as const,
     })),
   ];
-  const pages: SmartFormattingPage[] = [{
-    page: 1,
-    svg: page.svg,
-    moves,
-    overlay: {
-      widthMm: resolution.geometry.area.widthMm,
-      heightMm: resolution.geometry.area.heightMm,
-      moved: applied
-        .map(({ box, dx, dy }) => ({ x: box.x + dx, y: box.y + dy, w: box.w, h: box.h })),
-      unresolved: unresolved.map(({ box }) => box),
-    },
-  }];
+  const pages: SmartFormattingPage[] = [{ page: 1, svg: page.svg, moves }];
   const final = partResult(part.ordinal, kept, given, trimOf(finalGeometry));
   const warnings = unresolved.length
     ? [...final.warnings, { kind: "unresolved-collision" as const, count: unresolved.length }]

@@ -197,7 +197,6 @@ describe("smart formatting (041)", () => {
   const fresh = { ...initialState(), rows };
   const page = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><g id="f1" class="fing"><text>3</text></g></svg>`;
   const box = { x: 10, y: 10, w: 4, h: 3 };
-  const overlay = { widthMm: 100, heightMm: 50, moved: [box], unresolved: [] };
   const result = (parts: SmartFormattingResult["parts"]): SmartFormattingResult => ({ version: 7, parts });
   const adjusted = (ordinal: number, change: Partial<SmartFormattingResult["parts"][number]> = {}) =>
     ({ ordinal, formatting: {}, pages: [], unresolved: [], warnings: [], ...change });
@@ -209,7 +208,7 @@ describe("smart formatting (041)", () => {
 
   it("writes sizes as part settings and moves as manual offsets, and records the run", () => {
     const applied = applySmartFormatting(fresh, result([
-      adjusted(1, { formatting: { staffSize: 1.8, fingering: { size: 0.9 } }, pages: [{ page: 1, svg: page, overlay, moves: [{ id: "f1", x: 2, y: -3 }] }] }),
+      adjusted(1, { formatting: { staffSize: 1.8, fingering: { size: 0.9 } }, pages: [{ page: 1, svg: page, moves: [{ id: "f1", x: 2, y: -3 }] }] }),
       adjusted(2),
     ]));
     expect(formattingOf(applied.profile, rows[0])).toMatchObject({ staffSize: 1.8, fingering: { size: 0.9 } });
@@ -232,7 +231,7 @@ describe("smart formatting (041)", () => {
   it("records nothing when the run changes nothing", () => {
     const before = { ...fresh, profile: withFormatting(fresh.profile, rows[0], { staffSize: 1.8, fingering: { size: 0.9 } }) };
     const applied = applySmartFormatting(before, result([
-      adjusted(1, { formatting: { staffSize: 1.8, fingering: { size: 0.9 } }, pages: [{ page: 1, svg: page, moves: [], overlay }] }),
+      adjusted(1, { formatting: { staffSize: 1.8, fingering: { size: 0.9 } }, pages: [{ page: 1, svg: page, moves: [] }] }),
       adjusted(2, { warnings: [{ kind: "overflow", pages: 2 }] }),
     ]));
     expect(applied.profile).toBe(before.profile);
@@ -244,7 +243,7 @@ describe("smart formatting (041)", () => {
     const offset = { target: { id: "x" }, identity: "[]", x: 1, y: 1 };
     const draft = { original: page, signature: "s", history: [page] };
     const edited = { ...fresh, profile: { ...fresh.profile, manualOffsets: { 1: [offset], 2: [offset] } }, collisions: { 1: draft, 2: draft } };
-    const applied = applySmartFormatting(edited, result([adjusted(1, { pages: [{ page: 1, svg: page, overlay, moves: [] }] }), adjusted(2)]));
+    const applied = applySmartFormatting(edited, result([adjusted(1, { pages: [{ page: 1, svg: page, moves: [] }] }), adjusted(2)]));
     expect(applied.profile.manualOffsets).toEqual({ 1: [], 2: [offset] });
     expect(Object.keys(applied.collisions)).toEqual(["2"]);
   });
@@ -254,7 +253,7 @@ describe("smart formatting (041)", () => {
     const later = { ...first, target: { id: "on-page-2" } };
     const edited = { ...fresh, profile: { ...fresh.profile, manualOffsets: { 1: [first, later] } } };
     const applied = applySmartFormatting(edited, result([adjusted(1, {
-      pages: [{ page: 1, svg: page, overlay, moves: [{ id: "f1", x: 4, y: 5 }] }],
+      pages: [{ page: 1, svg: page, moves: [{ id: "f1", x: 4, y: 5 }] }],
       warnings: [{ kind: "overflow", pages: 2 }],
     })]));
     expect(applied.profile.manualOffsets?.[1]).toEqual([{ ...first, x: 4, y: 5 }, later]);
@@ -278,14 +277,12 @@ describe("smart formatting (041)", () => {
     const draft = { original: page, signature: "s", history: [page] };
     const before = { ...fresh, profile: withFormatting(fresh.profile, rows[0], { staffSize: 2.5 }), collisions: { 1: draft } };
     const applied = { ...before, ...applySmartFormatting(before, result([
-      adjusted(1, { formatting: { staffSize: 1.6 }, pages: [{ page: 1, svg: page, overlay, moves: [{ id: "f1", x: 1, y: 1 }] }], warnings: [{ kind: "overflow", pages: 2 }] }),
+      adjusted(1, { formatting: { staffSize: 1.6 }, pages: [{ page: 1, svg: page, moves: [{ id: "f1", x: 1, y: 1 }] }], warnings: [{ kind: "overflow", pages: 2 }] }),
     ])) };
     expect(formattingOf(applied.profile, rows[0]).staffSize).toBe(1.6);
     const undone = undoSmartFormatting(applied);
     expect(undone.profile).toBe(before.profile);
     expect(undone.collisions).toBe(before.collisions);
-    expect(applied.smartFormatting.overlays[1]).toEqual(overlay);
-    expect(undone.smartFormatting.overlays).toEqual({});
     expect(undone.smartFormatting.review).toEqual({});
     expect(undone.smartFormatting.notice).toBeNull();
     // Nothing left to undo: unchanged.

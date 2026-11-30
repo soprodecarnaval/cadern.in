@@ -144,8 +144,8 @@ export const Formatting: Story = {
     await userEvent.click(canvas.getByRole("tab", { name: "Flauta" }));
     await expect(canvas.getByRole("tab", { name: "Flauta" })).toHaveAttribute("aria-selected", "true");
     const part = within(canvas.getByRole("region", { name: "Parte: Flauta" }));
-    await expect(part.getAllByRole("group")[0]).toHaveAccessibleName("Espaçamento");
-    await expect(part.getByRole("checkbox", { name: "Espaçamento uniforme de notas e pausas" })).toBeChecked();
+    const spacing = within(part.getByRole("group", { name: "Espaçamento", exact: true }));
+    await expect(spacing.getByRole("checkbox", { name: "Espaçamento uniforme de notas e pausas" })).toBeChecked();
     await expect(part.getByRole("spinbutton", { name: "Tamanho da pauta (mm)" })).toHaveValue("1,45");
     const positioning = within(part.getByRole("group", { name: "Posicionamento" }));
     await expect(positioning.getByRole("button", { name: "Desfazer último movimento" })).toBeDisabled();
@@ -534,7 +534,7 @@ export const SmartFormattingFromButton: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     const trigger = canvas.getByRole("button", { name: /Ajuste automático/ });
-    await expect(trigger).toHaveTextContent("Experimental");
+    await expect(trigger).toHaveAccessibleName("Ajuste automático");
     await userEvent.click(trigger);
     await expect(args.smartFormatting?.onRun).toHaveBeenCalledWith([2]);
     await expect(within(document.body).queryByRole("dialog")).toBeNull();
@@ -588,6 +588,7 @@ export const SmartFormattingResult: Story = {
     await userEvent.click(tuba);
     const reasons = canvas.getByRole("list", { name: "Motivos para revisar" });
     await expect(reasons).toHaveTextContent("Algo ficou cortado embaixo.");
+    await expect(canvas.queryByRole("checkbox", { name: "Mostrar ajustes" })).toBeNull();
     await expect(reasons).toHaveTextContent("A pauta foi reduzida de 1,80 mm para 1,60 mm para aumentar os piratas.");
     await userEvent.click(body.getByRole("button", { name: "Desfazer ajuste automático" }));
     await expect(args.smartFormatting?.onUndo).toHaveBeenCalled();
@@ -595,41 +596,5 @@ export const SmartFormattingResult: Story = {
     await expect(body.queryByText(/partes ajustadas/)).toBeNull();
     await userEvent.click(canvas.getByRole("tab", { name: "Trompete" }));
     await expect(canvas.getByRole("spinbutton", { name: "Tamanho da pauta (mm)" })).toHaveValue("1,45");
-  },
-};
-
-
-export const SmartFormattingCollisionOverlay: Story = {
-  args: {
-    state: {
-      ...formatting,
-      editing: 2,
-      smartFormatting: {
-        ...formatting.smartFormatting,
-        overlays: {
-          2: {
-            widthMm: 171.7, heightMm: 98.2,
-            moved: [{ x: 25, y: 12, w: 6, h: 5 }],
-            unresolved: [{ x: 48, y: 29, w: 10, h: 7 }],
-          },
-        },
-      },
-    },
-    smartFormatting: smartHandlers,
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const toggle = canvas.getByRole("checkbox", { name: "Mostrar ajustes" });
-    const label = "Marcações movidas e colisões pendentes";
-    await expect(toggle).not.toBeChecked();
-    await expect(canvas.queryByRole("img", { name: label })).toBeNull();
-    await userEvent.click(toggle);
-    const overlay = canvas.getByRole("img", { name: label });
-    await expect(overlay.querySelector(".enviar-smart-moved")).toBeVisible();
-    await expect(overlay.querySelector(".enviar-smart-unresolved")).toBeVisible();
-    const sheet = canvas.getByTitle("Página de Trompete");
-    await expect(sheet.getAttribute("srcdoc")).not.toContain("enviar-smart-overlay");
-    await userEvent.click(toggle);
-    await expect(canvas.queryByRole("img", { name: label })).toBeNull();
   },
 };

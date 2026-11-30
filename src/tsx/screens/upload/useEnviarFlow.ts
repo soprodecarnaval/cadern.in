@@ -562,15 +562,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
       return draft && part && draft.signature === pageSignature(nextProfile, part, choice.instrument)
         ? [[choice.ordinal, draft] as const] : [];
     }));
-    update((current) => {
-      const overlays = Object.fromEntries(choices.flatMap((choice) => {
-        const overlay = current.smartFormatting.overlays[choice.ordinal];
-        const part = parts.current.find((candidate) => candidate.ordinal === choice.ordinal);
-        return overlay && part && signatures.parts[choice.ordinal] === pageSignature(nextProfile, part, choice.instrument)
-          ? [[choice.ordinal, overlay] as const] : [];
-      }));
-      return { rows, profile, collisions: nextCollisions, smartFormatting: { ...current.smartFormatting, overlays } };
-    });
+    update({ rows, profile, collisions: nextCollisions });
     return true;
   };
 
@@ -595,12 +587,9 @@ export function useEnviarFlow(deps: EnviarDeps) {
       else {delete collisions[ordinal];}
       const saved = manualOffsetsFor(current.profile, ordinal) ?? recoveredOffsets.current.get(ordinal) ?? [];
       const unmatched = action === "reset" ? [] : applyManualOffsets(preview.pageSvg, saved, preview.pages === 1).unmatched;
-      const overlays = { ...current.smartFormatting.overlays };
-      delete overlays[ordinal];
       const offsets = history.length ? readManualOffsets(preview.pageSvg, history[history.length - 1]) : [];
       return {
         collisions,
-        smartFormatting: { ...current.smartFormatting, overlays },
         profile: { ...current.profile, manualOffsets: { ...current.profile.manualOffsets, [ordinal]: [...offsets, ...unmatched] } },
         previews: { ...current.previews, [ordinal]: {
           ...preview, warnings: action === "reset" ? preview.warnings.filter(({ code }) => code !== "MANUAL_OFFSETS_UNMATCHED") : preview.warnings,

@@ -209,23 +209,6 @@
 }
 .enviar-sheet img, .enviar-collision-page { width: 100%; height: 100%; }
 .enviar-collision-page { border: 0; }
-.enviar-smart-overlay {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.enviar-smart-overlay rect {
-  fill: none;
-  stroke-width: 2px;
-  vector-effect: non-scaling-stroke;
-}
-.enviar-smart-moved { stroke: #1758ad; }
-.enviar-smart-unresolved { stroke: #b00020; stroke-dasharray: 4px 2px; }
-@media (forced-colors: active) {
-  .enviar-smart-overlay rect { stroke: CanvasText; }
-}
 .enviar-sheet-placeholder { color: var(--ds-text-secondary); }
 .enviar-sheet-updating {
   position: absolute;
@@ -244,9 +227,6 @@
 .enviar-summary dt { font-weight: var(--ds-weight-heading); }
 .enviar-summary dd { margin: 0; }
 
-/* Smart formatting (041): the experimental badge inside the button, the review list, the toast's undo. */
-.enviar-smart-button { display: inline-flex; align-items: center; gap: var(--ds-space-2); }
-.enviar-smart-button .ds-badge { font-size: var(--ds-caption); padding: 0 var(--ds-space-1); }
 .enviar-review { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-2); margin-top: var(--ds-space-2); }
 .enviar-review ul { margin: 0; padding-left: 1.25rem; flex: 1 1 12rem; }
 .enviar-toast-action { padding: 0; white-space: nowrap; text-decoration: underline; }

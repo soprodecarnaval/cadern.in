@@ -64,17 +64,6 @@ export type UnresolvedCollision = {
 };
 
 /**
- * What the preview overlay ("Mostrar ajustes") outlines on a page: each moved marking where it
- * ends up, and each unresolved collision. Only for display: never drawn into a stored SVG.
- */
-export type SmartFormattingOverlay = {
-  widthMm: number;
-  heightMm: number;
-  moved: readonly PageRect[];
-  unresolved: readonly PageRect[];
-};
-
-/**
  * The marking moves for one page (044), in the format of collisionSvg.ts: each move translates
  * one marking of `svg`, the page as the engine rendered it with the part's new `formatting`.
  */
@@ -82,7 +71,6 @@ export type SmartFormattingPage = {
   page: number;
   svg: string;
   moves: readonly MarkingMove[];
-  overlay: SmartFormattingOverlay;
 };
 
 export type SmartFormattingPartResult = {
