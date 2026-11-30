@@ -15,11 +15,15 @@ import { caderninhoPartTransform } from "../../../lib/scoreRender/partTransform"
 import { keyedByOrdinal, libraryOptionsFor, resolvePartFormatting, sheetLayoutFor, type PartRef } from "../../../lib/scoreRender/profile";
 import { arrangementOptions, profileWithChoices, renderForUpload } from "../../../lib/scoreRender/renderForUpload";
 import { commitUpload, prepareUpload, type UploadContext, type UploadFlowServices } from "../../../lib/uploadFlow";
-import { MAX_SCORE_BYTES, choicesFrom, initialState, metadataFromTags, partRows, rowsFromStored, type EnviarState, type PartRow, type Step, type StoredPart } from "./enviarState";
+import {
+  MAX_SCORE_BYTES, applySmartFormatting, choicesFrom, initialSmartFormatting, initialState, metadataFromTags, offerSmartFormatting,
+  partRows, rowsFromStored, undoSmartFormatting, type EnviarState, type PartRow, type Step, type StoredPart,
+} from "./enviarState";
 import { zMetajson } from "../../../../types/metajson";
 import type { ScoreMetadata } from "../../../../types/docs";
 import { applyManualOffsets, manualOffsetsFor, moveMarking, readManualOffsets, recoverManualOffsets, type MarkingMove } from "../../../lib/scoreRender/collisionSvg";
 import type { Instrument } from "../../../../types/instrument";
+import type { RunSmartFormatting, SmartFormattingTarget } from "../../../lib/smartFormatting/types";
 
 export { initialState, MAX_SCORE_BYTES, type EnviarState } from "./enviarState";
 export type { Preview, Status } from "./enviarState";
@@ -30,6 +34,11 @@ export type EnviarDeps = {
   services: UploadFlowServices & Pick<typeof import("../../../lib/db"), "getScoreRevision">;
   loadLibrary: (options: ReturnType<typeof libraryOptionsFor> & { signal: AbortSignal; partPlayback: boolean }) => Promise<ScoreLibrary>;
   upload: Parameters<typeof commitUpload>[4]["upload"];
+  /**
+   * Smart formatting (041), only with its flag on: loads the engine (a lazy chunk) when the user
+   * confirms the dialog. Left out, nothing of it is offered or loaded.
+   */
+  smartFormatting?: { load: () => Promise<RunSmartFormatting> };
 };
 
 
@@ -67,6 +76,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
   const bytes = useRef<Uint8Array | null>(null);
   const midiUrls = useRef(new Map<number, string>());
   const controller = useRef(new AbortController());
+  const smartController = useRef<AbortController | null>(null);
   const effective = useRef<FormattingProfile>(DEFAULT_FORMATTING_PROFILE);
   const rendered = useRef(new Map<number, string>());
   const legacyPartPages = useRef<ReadonlyMap<string, string>>(new Map());
@@ -122,6 +132,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
   // Leaving the page cancels whatever runs and frees the engine.
   useEffect(() => () => {
     controller.current.abort();
+    smartController.current?.abort();
     void session.current?.dispose().catch(() => undefined);
     void library.current?.dispose().catch(() => undefined);
     clearMidi();
@@ -224,6 +235,10 @@ export function useEnviarFlow(deps: EnviarDeps) {
       update({ status: { kind: "error", message: "Envie um arquivo .mscz (ou .mscx) salvo no MuseScore." } });
       return;
     }
+    // A new file is offered smart formatting again, and the last run's report and undo go with the old one.
+    smartController.current?.abort();
+    smartController.current = null;
+    update({ smartFormatting: initialSmartFormatting() });
     await openBytes(() => file.arrayBuffer().then((buffer) => new Uint8Array(buffer)), file.name);
   }, [openBytes, update]);
 
@@ -320,6 +335,25 @@ export function useEnviarFlow(deps: EnviarDeps) {
     };
   }, [signatures, state.step, update]);
 
+  // The first time a newly chosen file reaches Formatação, offer smart formatting once (041).
+  useEffect(() => {
+    if (state.step !== "formatacao") {return;}
+    const { context, smartFormatting } = depsRef.current;
+    setState((current) => offerSmartFormatting(current, { enabled: !!smartFormatting, reformat: context.mode === "reformat" }));
+  }, [state.step]);
+
+  /** Lays parts out with `profile` in the open session, invalidating the parts whose pages it changes. */
+  const layoutWith = useCallback((open: ScoreSession, profile: FormattingProfile) => {
+    effective.current = profile;
+    for (const part of catalogRef.current?.parts ?? []) {
+      const signature = pageSignature(profile, part, instruments.current.get(part.ordinal));
+      if (rendered.current.get(part.ordinal) !== signature) {
+        open.invalidate({ kind: "part", partId: part.id });
+        rendered.current.delete(part.ordinal);
+      }
+    }
+  }, []);
+
   const goTo = useCallback(async (step: Step) => {
     const signal = controller.current.signal;
     if (step === "formatacao" && !session.current && bytes.current) {
@@ -383,16 +417,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
           session: open,
           catalog: catalogRef.current!,
           renderer: library.current.renderer,
-          useProfile: (profile) => {
-            effective.current = profile;
-            for (const part of catalogRef.current?.parts ?? []) {
-              const signature = pageSignature(profile, part, instruments.current.get(part.ordinal));
-              if (rendered.current.get(part.ordinal) !== signature) {
-                open.invalidate({ kind: "part", partId: part.id });
-                rendered.current.delete(part.ordinal);
-              }
-            }
-          },
+          useProfile: (profile) => layoutWith(open, profile),
         },
         onProgress: (progress) => {if (!signal.aborted) {update({ status: { kind: "rendering", progress } });}},
       });
@@ -414,7 +439,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
     } catch (error) {
       if (!signal.aborted) {fail(error);}
     }
-  }, [fail, openSession, state.fileName, state.metadata, state.profile, state.rows, state.target, update]);
+  }, [fail, layoutWith, openSession, state.fileName, state.metadata, state.profile, state.rows, state.target, update]);
 
   const previewArrangement = useCallback(async (signal: AbortSignal) => {
     const open = session.current;
@@ -460,7 +485,53 @@ export function useEnviarFlow(deps: EnviarDeps) {
     }
   }, [fail, signatures.parts, state.midi, state.previews, update]);
 
+  /**
+   * Runs smart formatting on the given parts and applies the result to the draft, with an undo
+   * snapshot. Cancelling (or a failure) leaves the draft as it was.
+   */
+  const runSmartFormatting = useCallback(async (ordinals: readonly number[]) => {
+    update((current) => ({ smartFormatting: { ...current.smartFormatting, dialog: null } }));
+    const smart = depsRef.current.smartFormatting;
+    const open = session.current;
+    const targets = choicesFrom(state.rows).flatMap((choice): SmartFormattingTarget[] => {
+      const part = parts.current.find((candidate) => candidate.ordinal === choice.ordinal);
+      return part && ordinals.includes(choice.ordinal) ? [{ part, instrument: choice.instrument }] : [];
+    });
+    if (!smart || !open || !targets.length) {return;}
+    smartController.current?.abort();
+    const run = new AbortController();
+    smartController.current = run;
+    const { signal } = run;
+    const draft = signatures.profile;
+    update({ status: { kind: "smart-formatting", progress: { done: 0, total: targets.length, part: targets[0].part.name } } });
+    try {
+      const engine = await smart.load();
+      signal.throwIfAborted();
+      const result = await engine(open, targets, draft, {
+        signal,
+        onProgress: (progress) => {if (!signal.aborted) {update({ status: { kind: "smart-formatting", progress } });}},
+        useProfile: (profile) => layoutWith(open, profile),
+      });
+      signal.throwIfAborted();
+      // Pages whose marking moves changed are drawn again, so the 021 draft is rebuilt from the new offsets.
+      for (const part of result.parts) {if (part.pages.length) {rendered.current.delete(part.ordinal);}}
+      setState((current) => ({ ...current, ...applySmartFormatting(current, result), status: { kind: "idle" } }));
+    } catch (error) {
+      if (!signal.aborted) {fail(error);}
+    } finally {
+      if (session.current === open) {layoutWith(open, draft);}
+      if (smartController.current === run) {smartController.current = null;}
+    }
+  }, [fail, layoutWith, signatures.profile, state.rows, update]);
+
   const cancel = useCallback(() => {
+    // Cancelling smart formatting stops only it: the previews and the draft stay as they are.
+    if (smartController.current) {
+      smartController.current.abort();
+      smartController.current = null;
+      update({ status: { kind: "idle" } });
+      return;
+    }
     controller.current.abort();
     controller.current = new AbortController();
     rendered.current.clear();
@@ -528,8 +599,17 @@ export function useEnviarFlow(deps: EnviarDeps) {
     setMetadata: (metadata: ScoreMetadata) => update({ metadata }),
     setEditing: (editing: number | null) => update({ editing }),
     dismissError: () => update({ status: { kind: "idle" } }),
+    smartFormatting: deps.smartFormatting ? {
+      onOpen: () => update((current) => ({ smartFormatting: { ...current.smartFormatting, dialog: "button" } })),
+      onDismiss: () => update((current) => ({ smartFormatting: { ...current.smartFormatting, dialog: null } })),
+      onConfirm: (ordinals: readonly number[]) => void runSmartFormatting(ordinals),
+      onUndo: () => setState((current) => ({ ...current, ...undoSmartFormatting(current) })),
+      onCloseNotice: () => update((current) => ({ smartFormatting: { ...current.smartFormatting, notice: null } })),
+    } : undefined,
     reset: () => {
       controller.current.abort();
+      smartController.current?.abort();
+      smartController.current = null;
       controller.current = new AbortController();
       void closeSession();
       clearMidi();

@@ -8,9 +8,14 @@ import { uploadScore } from "../../../lib/uploadScore";
 import { MidiPlayer } from "../../components/audio/MidiPlayer";
 import { EnviarPageView } from "./EnviarPageView";
 import { useEnviarFlow } from "./useEnviarFlow";
+import { FEATURE_FLAG_SMART_FORMATTING } from "../../../featureFlags";
 
 const services = { ...db };
 const components = { MidiPlayer };
+// With the flag off the engine is never imported, so its chunk is never requested (041).
+const smartFormatting = FEATURE_FLAG_SMART_FORMATTING
+  ? { load: () => import("../../../lib/smartFormatting").then((engine) => engine.runSmartFormatting) }
+  : undefined;
 
 /** /:slug/enviar — send a score: format it in the browser and upload it (ticket 012). */
 export function EnviarPage() {
@@ -18,7 +23,7 @@ export function EnviarPage() {
   const [params] = useSearchParams();
   const { currentUser } = useAuth();
   const context = useMemo(() => uploadContextFromSearchParams(slug, params), [slug, params]);
-  const flow = useEnviarFlow({ context, user: currentUser, services, loadLibrary: loadScoreLibrary, upload: uploadScore });
+  const flow = useEnviarFlow({ context, user: currentUser, services, loadLibrary: loadScoreLibrary, upload: uploadScore, smartFormatting });
   return (
     <EnviarPageView
       state={flow.state}
@@ -38,6 +43,7 @@ export function EnviarPage() {
       onCancel={flow.cancel}
       onDismissError={flow.dismissError}
       onReset={flow.reset}
+      smartFormatting={flow.smartFormatting}
     />
   );
 }

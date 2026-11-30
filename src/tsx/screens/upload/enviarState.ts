@@ -15,6 +15,8 @@ import { DEFAULT_FORMATTING_PROFILE } from "../../../../types/formattingProfile"
 import type { RepinOutcome, UploadChecks } from "../../../lib/uploadFlow";
 import type { UploadProgress } from "../../../lib/uploadScore";
 import type { UploadTarget } from "../../../lib/uploadTarget";
+import type { SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
+import { moveMarking, readManualOffsets } from "../../../lib/scoreRender/collisionSvg";
 
 export type Step = "arquivo" | "partes" | "dados" | "formatacao" | "enviar" | "feito";
 export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] = [
@@ -199,6 +201,26 @@ export type PreviewAudio = { url: string; pageSvg: string; frames: readonly Play
 
 export type CollisionDraft = { original: string; signature: string; history: readonly string[] };
 
+/** What "Desfazer ajuste automático" restores: the draft as it was before smart formatting ran (041). */
+export type SmartFormattingSnapshot = {
+  profile: FormattingProfile;
+  collisions: Readonly<Record<number, CollisionDraft>>;
+  review: Readonly<Record<number, readonly SmartFormattingReason[]>>;
+};
+
+export type SmartFormattingState = {
+  /** The dialog was already offered for the file chosen last; reset by choosing a file. */
+  offered: boolean;
+  /** The open dialog and what opened it: reaching Formatação with a new file, or the button. */
+  dialog: "import" | "button" | null;
+  /** Why parts adjusted by the last run need a look, by ordinal. */
+  review: Readonly<Record<number, readonly SmartFormattingReason[]>>;
+  /** The report of the last run, with its undo snapshot, until dismissed or undone. */
+  notice: { id: number; adjusted: number; review: number; undo: SmartFormattingSnapshot } | null;
+};
+
+export const initialSmartFormatting = (): SmartFormattingState => ({ offered: false, dialog: null, review: {}, notice: null });
+
 export type Status =
   | { kind: "idle" }
   | { kind: "loading-engine" }
@@ -206,6 +228,7 @@ export type Status =
   | { kind: "preparing" }
   | { kind: "rendering"; progress?: RenderProgress }
   | { kind: "uploading"; progress?: UploadProgress }
+  | { kind: "smart-formatting"; progress?: SmartFormattingProgress }
   | { kind: "error"; message: string };
 
 export type EnviarState = {
@@ -225,6 +248,7 @@ export type EnviarState = {
   target: UploadTarget | null;
   checks: UploadChecks | null;
   result: { identity: ScoreIdentity; target: UploadTarget; repin: RepinOutcome } | null;
+  smartFormatting: SmartFormattingState;
 };
 
 export const initialState = (): EnviarState => ({
@@ -241,6 +265,7 @@ export const initialState = (): EnviarState => ({
   target: null,
   checks: null,
   result: null,
+  smartFormatting: initialSmartFormatting(),
 });
 
 /** A part as a stored revision lists it (its .metajson). */
@@ -283,4 +308,112 @@ export const tagsFromText = (text: string): string[] => text.split(",").map((tag
 /** Why the metadata cannot be sent yet, or null. */
 export function metadataProblem(metadata: ScoreMetadata): string | null {
   return metadata.title.trim() ? null : "Dê um título à partitura.";
+}
+
+// Smart formatting (041). The engine (043, 044) only proposes sizes and moves;
+// these rules decide when it is offered and how its result lands in the draft.
+
+/**
+ * The state with the smart formatting dialog opened, once per newly chosen file, the first time
+ * that file reaches Formatação. Never with the flag off, and never on reformat (its revision
+ * already has a formatting someone chose).
+ */
+export function offerSmartFormatting(state: EnviarState, options: { enabled: boolean; reformat: boolean }): EnviarState {
+  const { smartFormatting } = state;
+  if (!options.enabled || options.reformat || state.step !== "formatacao" || smartFormatting.offered) {return state;}
+  return { ...state, smartFormatting: { ...smartFormatting, offered: true, dialog: "import" } };
+}
+
+const offsetsFromMoves = (page: SmartFormattingResult["parts"][number]["pages"][number]) =>
+  readManualOffsets(page.svg, page.moves.reduce((svg, move) => moveMarking(svg, move) ?? svg, page.svg));
+
+/**
+ * The draft with a smart formatting result applied: each part's sizes as explicit settings (the
+ * same updater as the size controls), its page-1 moves as manual offsets (so the 021 editor's
+ * Desfazer and Restaurar posições work on them), the run recorded in the profile, and a snapshot
+ * of the previous profile and edits to undo it.
+ */
+export function applySmartFormatting(state: EnviarState, result: SmartFormattingResult): Pick<EnviarState, "profile" | "collisions" | "smartFormatting"> {
+  let profile = state.profile;
+  const collisions = { ...state.collisions };
+  const review: Record<number, readonly SmartFormattingReason[]> = { ...state.smartFormatting.review };
+  const adjusted: number[] = [];
+  for (const part of result.parts) {
+    const row = state.rows.find((candidate) => candidate.ordinal === part.ordinal);
+    if (!row) {continue;}
+    adjusted.push(part.ordinal);
+    const { staffSize, fingering } = part.formatting;
+    const change: PartFormatting = {
+      ...(staffSize !== undefined ? { staffSize } : {}),
+      ...(fingering?.size !== undefined ? { fingering: { size: fingering.size } } : {}),
+    };
+    if (Object.keys(change).length) {profile = withFormatting(profile, row, change);}
+    const page = part.pages.find((candidate) => candidate.page === 1);
+    if (page) {
+      profile = { ...profile, manualOffsets: { ...profile.manualOffsets, [part.ordinal]: offsetsFromMoves(page) } };
+      // Rebuilt from the offsets when the page is drawn again.
+      delete collisions[part.ordinal];
+    }
+    const reasons: SmartFormattingReason[] = [...part.warnings];
+    if (part.unresolved.length && !reasons.some((reason) => reason.kind === "unresolved-collision")) {
+      reasons.push({ kind: "unresolved-collision", count: part.unresolved.length });
+    }
+    if (reasons.length) {review[part.ordinal] = reasons;}
+    else {delete review[part.ordinal];}
+  }
+  const previous = state.smartFormatting.notice?.id ?? 0;
+  return {
+    profile: { ...profile, smartFormatting: { version: result.version, parts: adjusted } },
+    collisions,
+    smartFormatting: {
+      ...state.smartFormatting,
+      dialog: null,
+      review,
+      notice: {
+        id: previous + 1,
+        adjusted: adjusted.length,
+        review: adjusted.filter((ordinal) => review[ordinal]?.length).length,
+        undo: { profile: state.profile, collisions: state.collisions, review: state.smartFormatting.review },
+      },
+    },
+  };
+}
+
+/** The draft as it was before the last smart formatting run; unchanged when there is nothing to undo. */
+export function undoSmartFormatting(state: EnviarState): Pick<EnviarState, "profile" | "collisions" | "smartFormatting"> {
+  const undo = state.smartFormatting.notice?.undo;
+  if (!undo) {return { profile: state.profile, collisions: state.collisions, smartFormatting: state.smartFormatting };}
+  return {
+    profile: undo.profile,
+    collisions: undo.collisions,
+    smartFormatting: { ...state.smartFormatting, review: undo.review, notice: null },
+  };
+}
+
+const count = (value: number, one: string, many: string) => `${value} ${value === 1 ? one : many}`;
+
+/** The report toast: "N partes ajustadas · M precisam de revisão". */
+export function smartFormattingReport({ adjusted, review }: { adjusted: number; review: number }): string {
+  const parts = count(adjusted, "parte ajustada", "partes ajustadas");
+  const pending = review === 0 ? "nenhuma precisa de revisão" : count(review, "precisa de revisão", "precisam de revisão");
+  return `${parts} · ${pending}`;
+}
+
+const SIDES = { top: "em cima", bottom: "embaixo", left: "à esquerda", right: "à direita" } as const;
+const decimalMm = (value: number) => `${value.toFixed(2).replace(".", ",")} mm`;
+const listed = (items: readonly string[]) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
+
+/** Why a part needs review, in pt-BR. */
+export function reviewReasonText(reason: SmartFormattingReason): string {
+  switch (reason.kind) {
+    case "trimmed":
+      return `Algo ficou cortado ${listed(reason.sides.map((side) => SIDES[side]))}.`;
+    case "overflow":
+      return `Não coube em uma página (${count(reason.pages, "página", "páginas")}).`;
+    case "unresolved-collision":
+      return reason.count === 1 ? "1 colisão não foi resolvida." : `${reason.count} colisões não foram resolvidas.`;
+    case "staff-reduced-for-fingerings":
+      return `A pauta foi reduzida de ${decimalMm(reason.fromMm)} para ${decimalMm(reason.toMm)} para aumentar os piratas.`;
+  }
 }
