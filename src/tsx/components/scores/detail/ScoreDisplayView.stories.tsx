@@ -77,7 +77,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // The band glides through the music while the playing note keeps its glow.
-export const Playing: Story = {};
+// The part's MIDI download is a button beside the player.
+export const Playing: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const download = await canvas.findByRole("link", { name: "Baixar MIDI de Flauta" }, { timeout: 5000 });
+    await expect(download).toHaveAttribute("target", "_blank");
+    await expect(canvas.queryByText("sem MIDI")).toBeNull();
+  },
+};
 
 // Paused in bar 6, on the second page: the band and the glow are on that page.
 export const PausedOnSecondPage: Story = {
