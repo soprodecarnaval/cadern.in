@@ -57,7 +57,7 @@ export const articles: Article[] = [
       },
       {
         type: "paragraph",
-        text: "É com muita emoção e calor no coração que anunciamos a publicação do novo site do [Cadern.in](https://cadern.in)! Esse é um trabalho que se concretiza através de muitas e muitas mãos, ao longo de muitos e muitos anos. Tudo foi pensado para tornar a vida de quem toca e organiza fanfarras e blocos de rua muito mais fácil.",
+        text: "É com muita emoção e calor no coração que anunciamos a publicação do novo site do [cadern.in](https://cadern.in)! Esse é um trabalho que se concretiza através de muitas e muitas mãos, ao longo de muitos e muitos anos. Tudo foi pensado para tornar a vida de quem toca e organiza fanfarras e blocos de rua muito mais fácil.",
       },
       { type: "heading", text: "Afinal, o que é o “caderninho” e o que é o Cadern.in?" },
       {
