@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { SongbookDoc } from "../../../../types/docs";
-import { zInstrument, type Instrument } from "../../../../types/instrument";
+import { printInstruments, zInstrument, type Instrument } from "../../../../types/instrument";
 import type { WithId } from "../../../lib/db";
 import {
   instrumentLabel,
@@ -147,7 +147,7 @@ export function LibraryPageView({
               onChange={(e) => chooseInstrument(e.target.value)}
             >
               <option value={ANY_INSTRUMENT}>Todos</option>
-              {zInstrument.options.map((option) => (
+              {printInstruments.map((option) => (
                 <option key={option} value={option}>
                   {instrumentLabel(option)}
                 </option>

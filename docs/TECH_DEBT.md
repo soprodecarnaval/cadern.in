@@ -43,6 +43,11 @@ Download URLs (with Firebase Storage tokens) are persisted in Firestore revision
 cadern.in uses its own internal instrument identifiers (`types/instrument.ts`: `bombardino`, `sax alto`, `tuba eb`, …), which differ from MuseScore 4 `instrumentId`s (`euphonium`, `alto-saxophone`, `bass-eb-tuba`, …). The export app bridges them with a hand-maintained map in `scripts/lib/scoreInstrument.ts`, which must be extended whenever a new MS4 id appears. If the cadern.in IDs were derived from / matched MS4 ids, this map would shrink or disappear and instrument detection would be far more robust. Caveat: cadern.in makes distinctions MS4 doesn't expose via `instrumentId` (e.g. `tuba` vs `tuba eb`, the `pirata` variants), so a full 1:1 match isn't possible — those would still need name/heuristic handling.
 
 ## Remove the `pirata` instrument variants
+**Update (2026-12):** browser uploads now file fingered trumpet and trombone
+parts as piratas (`pirataInstrument`), so the survey below is out of date.
+Printing, the songbook reader and the Biblioteca's menu merge them with their
+instrument (`partsFor` and `printInstruments` in `types/instrument.ts`).
+
 `types/instrument.ts` still declares `trombone pirata` and `trompete pirata`, but
 nothing can produce them: every alias that mapped to them in `src/instrument.ts`
 is commented out (lines 31-48), and `allInstruments` in `PdfGenerator.tsx` omits

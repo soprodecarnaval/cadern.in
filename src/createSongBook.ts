@@ -2,7 +2,7 @@ import { partInstrumentLabel } from "./lib/preferredInstrument";
 import { safeFilename } from "./lib/partFiles";
 import SVGtoPDF from "svg-to-pdfkit";
 import { loadTextFonts, pdfFontName, textFontCallback } from "./lib/sharedFonts";
-import type { Instrument } from "../types/instrument";
+import { partsFor, type Instrument } from "../types/instrument";
 import type { ScoreViewModel, PartViewModel } from "../types/viewModels";
 import { Section } from "./lib/pdfGeneration";
 import { COVER_LAYOUT, POINTS_PER_CM, carnivalCoverUrl } from "./lib/pdfPreview";
@@ -124,14 +124,7 @@ export const createSongBook = async (opts: CreateSongBookOptions) => {
         continue;
       }
       // Get all parts for the current instrument, with optional fallback
-      let partsForInstrument =
-        revision.parts?.filter((p) => p.instrument === instrument) ?? [];
-
-      if (partsForInstrument.length === 0 && opts.fallbackInstrument) {
-        partsForInstrument =
-          revision.parts?.filter((p) => p.instrument === opts.fallbackInstrument) ??
-          [];
-      }
+      const partsForInstrument = partsFor(revision.parts, instrument, opts.fallbackInstrument);
 
       if (partsForInstrument.length > 0) {
         const isMultiPart = partsForInstrument.length > 1;
@@ -766,12 +759,7 @@ const addIndexPage = (
         }
       }
 
-      let partsForInstrument =
-        revision.parts?.filter((p) => p.instrument === instrument) ?? [];
-      if (partsForInstrument.length === 0 && fallbackInstrument) {
-        partsForInstrument =
-          revision.parts?.filter((p) => p.instrument === fallbackInstrument) ?? [];
-      }
+      const partsForInstrument = partsFor(revision.parts, instrument, fallbackInstrument);
       const hasInstrument = !deleted && partsForInstrument.length > 0;
       const isMultiPart = partsForInstrument.length > 1;
       songCount++;

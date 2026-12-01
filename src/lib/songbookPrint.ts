@@ -1,5 +1,5 @@
 import type { SongbookPrintSettings, SongbookRevisionDoc } from "../../types/docs";
-import { zInstrument, type Instrument } from "../../types/instrument";
+import { partsFor, printInstruments, type Instrument } from "../../types/instrument";
 import { instrumentFallbacks, type Section } from "./pdfGeneration";
 
 /** What an older revision without print settings prints with (037). */
@@ -45,9 +45,9 @@ export function printableInstruments(
 ): PrintableInstrument[] {
   const scores = sections.flatMap((s) => s.scores).filter((s) => !s.deleted);
   const has = (instrument: Instrument) =>
-    scores.some(({ revision: r }) => r.parts.some((p) => p.instrument === instrument));
+    scores.some(({ revision: r }) => partsFor(r.parts, instrument).length > 0);
   const enabled = new Set(printSettingsOf(revision).fallbacks);
-  return zInstrument.options.flatMap((instrument): PrintableInstrument[] => {
+  return printInstruments.flatMap((instrument): PrintableInstrument[] => {
     if (has(instrument)) {
       return [{ instrument }];
     }

@@ -41,6 +41,17 @@ describe("computeInstrumentStats", () => {
     expect(stats.find((s) => s.instrument === "trompete")?.count).toBe(2);
   });
 
+  it("counts pirata parts as their instrument, also for a fallback", () => {
+    const scores = [
+      item("a", ["trompete pirata", "trombone pirata"], 1),
+      item("b", ["trompete"], 2),
+    ];
+    const { stats } = computeInstrumentStats(scores);
+    expect(stats.filter((s) => s.count > 0).map((s) => [s.instrument, s.count]))
+      .toEqual([["trompete", 2], ["trombone", 1]]);
+    expect(stats.find((s) => s.instrument === "tuba")?.countWithFallback).toBe(1);
+  });
+
   it("omits instruments with no parts and no fallback coverage", () => {
     const scores = [item("a", ["trompete"], 1)];
     const { stats } = computeInstrumentStats(scores);

@@ -1,4 +1,4 @@
-import { compareInstrumentOrder, zInstrument, type Instrument } from "../../types/instrument";
+import { compareInstrumentOrder, plainInstrument, zInstrument, type Instrument } from "../../types/instrument";
 
 // The instrument a reader last chose. The songbook reader opens on it, and the
 // Biblioteca's "Instrumento" menu sets it.
@@ -35,7 +35,8 @@ export function partInstrumentLabels<T extends { instrument: string | null }>(pa
 export function readPreferredInstrument(): Instrument | null {
   try {
     const parsed = zInstrument.safeParse(localStorage.getItem(INSTRUMENT_KEY));
-    return parsed.success ? parsed.data : null;
+    // A pirata remembered from before they were merged.
+    return parsed.success ? plainInstrument(parsed.data) : null;
   } catch {
     return null;
   }
