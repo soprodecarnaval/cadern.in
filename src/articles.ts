@@ -43,7 +43,7 @@ export const articles: Article[] = [
     slug: "novo-site",
     kicker: "Notícias",
     title: "O novo site do Cadern.in está no ar para ajudar todo mundo a soprar na rua!",
-    deck: "A plataforma gratuita e colaborativa para fanfarras e blocos ganhou interface responsiva, formatação de partituras direto no site e um leitor de caderninhos para acessar de qualquer dispositivo",
+    deck: "A plataforma gratuita e colaborativa ganhou interface responsiva, formatação de partituras direto no site e um leitor de caderninhos para acessar de qualquer dispositivo",
     author: "Equipe cadern.in",
     date: "2026-12-01",
     body: [
