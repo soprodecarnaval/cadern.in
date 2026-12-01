@@ -11,7 +11,7 @@ import type { CommentAnchor, ReviewCommentDoc } from "../../../../types/docs";
 import { commentThreads } from "../../../lib/comments";
 import type { LoadedScore } from "../../../lib/loadScore";
 import { canDeleteScore, canEditScoreMetadata, isEditor, isReviewer } from "../../../lib/roles";
-import { BROWSER_UPLOAD_MODE, FEATURE_FLAG_BROWSER_UPLOAD } from "../../../featureFlags";
+import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../featureFlags";
 import { buildExportDeepLink } from "../../../../types/exportDeepLink";
 import { Link as ButtonLink } from "../../atoms/Link";
 import { ProjectBreadcrumb } from "../../components/navigation/ProjectBreadcrumb";
@@ -149,7 +149,7 @@ export function ScorePageView({
     <Page className="mt-4">
       {collabEnabled && (
         <ProjectBreadcrumb
-          signedIn={!!currentUser}
+          member={role !== "loading" && isReviewer(role)}
           project={{ id: score.projectId, title: score.projectTitle }}
           score={{ id: score.scoreId, title: score.title }}
         />
@@ -179,7 +179,8 @@ export function ScorePageView({
               </ButtonLink>
             </>
           )}
-          {canUpload && BROWSER_UPLOAD_MODE !== "default" && (
+          {/* Without the upload page (which links to the Exportador), MuseScore is the only way in. */}
+          {canUpload && !FEATURE_FLAG_BROWSER_UPLOAD && (
             <a className="btn btn-outline-secondary ds-button btn-sm" href={buildExportDeepLink(sendContext)}>
               Enviar nova versão pelo MuseScore
             </a>

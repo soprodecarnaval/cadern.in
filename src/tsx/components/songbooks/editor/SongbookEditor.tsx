@@ -2,7 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { isSongbookSection, songbookSection } from "../../../../lib/songbook";
 import { generateSectionsByStyle, sortSongsWithinSections } from "../../../../utils/songBookRows";
 import { parseSortValue } from "../../scores/sortOptions";
-import { SongBookTableView } from "./SongBookTableView";
+import { SongBookTableView, SongbookCount } from "./SongBookTableView";
 import type { SongbookEditorState } from "./useSongbookEditor";
 import { SongbookToolbar } from "./toolbar/SongbookToolbar";
 import "./SongbookEditor.css";
@@ -50,7 +50,7 @@ export function SongbookEditorToolbar({
   );
 }
 
-/** Montar's Caderninho: its title and the list of sections and songs. */
+/** Montar's Caderninho: its title and count, and the list of sections and songs. */
 export function SongbookEditorList({
   editor,
   Card,
@@ -62,14 +62,17 @@ export function SongbookEditorList({
   Card: ComponentProps<typeof SongBookTableView>["Card"];
   /** The project being edited, so songs from other projects say so. */
   songbookProjectId?: string;
-  /** In place of "Limpar tudo", beside the count of sections and songs. */
+  /** In place of "Limpar tudo", below the list. */
   countAction?: ReactNode;
   /** Shown under the title, e.g. Montar's save dialog. */
   children?: ReactNode;
 }) {
   return (
     <>
-      <h3 className="results songbook-editor-title">Caderninho</h3>
+      <div className="songbook-editor-heading">
+        <h3 className="results songbook-editor-title">Caderninho</h3>
+        <SongbookCount rows={editor.items} />
+      </div>
       {children}
       <SongBookTableView
         Card={Card}
@@ -82,6 +85,7 @@ export function SongbookEditorList({
         showSectionsByStyle={false}
         showSort={false}
         showAddSection={false}
+        showCount={false}
         onManualReorder={() => editor.setSort("")}
         onSectionsCollapsedChange={editor.setSectionsCollapsed}
         countAction={countAction}

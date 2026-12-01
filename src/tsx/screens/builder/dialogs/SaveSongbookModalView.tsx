@@ -9,7 +9,7 @@ import { Link, useNavigate } from "react-router-dom";
 import type { WithId } from "../../../../lib/db";
 import { isAdmin } from "../../../../lib/roles";
 
-import { newProjectPath, songbookPath } from "../../../../lib/routes";
+import { newProjectPath, songbookDetailsPath } from "../../../../lib/routes";
 
 import type { ProjectDoc } from "../../../../../types/docs";
 import type { SongbookItemViewModel } from "../../../../../types/viewModels";
@@ -74,7 +74,7 @@ export function SaveSongbookModalView({
         items,
         user,
       });
-      void navigate(songbookPath(projectId, slug));
+      void navigate(songbookDetailsPath(projectId, slug));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Erro ao salvar");
       setPending(false);

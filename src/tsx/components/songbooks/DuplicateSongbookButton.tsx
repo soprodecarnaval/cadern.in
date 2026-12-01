@@ -3,10 +3,10 @@ import { useNavigate } from "react-router-dom";
 import type { User } from "firebase/auth";
 import { copyTitle, duplicateSongbook, type DuplicateSongbookServices } from "../../../lib/duplicateSongbook";
 import { canEditSongbook } from "../../../lib/roles";
-import { songbookPath } from "../../../lib/routes";
-import { BsFiles } from "react-icons/bs";
+import { songbookEditPath } from "../../../lib/routes";
 import { Button, type ButtonProps } from "../../atoms/Button";
 import { ProjectPickerModal, type ProjectPickerServices } from "../projects/ProjectPickerModal";
+import { DuplicateIcon } from "./DuplicateIcon";
 
 export type DuplicateSongbookButtonServices = ProjectPickerServices & DuplicateSongbookServices;
 
@@ -48,7 +48,7 @@ export function DuplicateSongbookButton({
         aria-label={`Duplicar ${songbook.title}`}
         title={iconOnly ? `Duplicar ${songbook.title}` : undefined}
       >
-        {iconOnly ? <BsFiles aria-hidden /> : "Duplicar"}
+        {iconOnly ? <DuplicateIcon /> : "Duplicar"}
       </Button>
       <ProjectPickerModal
         show={open}
@@ -66,7 +66,7 @@ export function DuplicateSongbookButton({
             services,
           );
           setOpen(false);
-          void navigate(songbookPath(copy.projectId, copy.slug));
+          void navigate(songbookEditPath(copy.projectId, copy.slug));
         }}
       />
     </>

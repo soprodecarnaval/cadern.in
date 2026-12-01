@@ -25,8 +25,7 @@ export default meta;
 type Story = StoryObj<typeof PublicProjectPageView>;
 
 export const Owner: Story = {
-  args: { services: { ...projectServices, setSongbookPublished: fn(() => Promise.resolve()) } },
-  play: async ({ args, canvasElement }) => {
+  play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("button", { name: "Novo caderninho" })).toBeVisible();
     await expect(await canvas.findByText("Ensaios 2027")).toBeVisible();
@@ -34,16 +33,11 @@ export const Owner: Story = {
     await expect(canvas.getByRole("link", { name: "Carnaval 2026" })).toHaveAttribute("href", "/bloco-exemplo/carnaval/gerenciar");
     await expect(canvas.getByRole("link", { name: "Editar Ensaios 2027" })).toHaveAttribute("href", "/bloco-exemplo/ensaios/gerenciar?detalhes&editar");
     await expect(canvas.getByRole("link", { name: "Gerenciar Ensaios 2027" })).toHaveAttribute("href", "/bloco-exemplo/ensaios/gerenciar?detalhes");
-    await expect(canvas.queryByRole("button", { name: "Publicar Carnaval 2026" })).toBeNull();
     await expect(canvas.getByRole("button", { name: "Duplicar Carnaval 2026" })).toBeVisible();
     await expect(canvas.getByRole("navigation", { name: "Navegação do projeto" })).toHaveTextContent("Meus projetos");
-    await userEvent.click(canvas.getByRole("button", { name: "Publicar Ensaios 2027" }));
-    await expect(args.services.setSongbookPublished).toHaveBeenCalledWith("draft", true);
-    await waitFor(() => expect(canvas.queryByRole("button", { name: "Publicar Ensaios 2027" })).toBeNull());
-    // Published caderninhos get "Despublicar" in the same place.
-    await userEvent.click(canvas.getByRole("button", { name: "Despublicar Carnaval 2026" }));
-    await expect(args.services.setSongbookPublished).toHaveBeenCalledWith(songbook.id, false);
-    await expect(await canvas.findByRole("button", { name: "Publicar Carnaval 2026" })).toBeVisible();
+    // Publishing is on the songbook's own page; here only the tag tells them apart.
+    await expect(canvas.getAllByText("não publicado")).toHaveLength(1);
+    await expect(canvas.queryByRole("button", { name: /ublicar/ })).toBeNull();
   },
 };
 export const Public: Story = {

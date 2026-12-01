@@ -8,6 +8,7 @@ import { CardPointerSensor } from "../../../../lib/cardPointerSensor";
 import { useDraggable, useDroppable } from "@dnd-kit/react";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Form, Spinner, Table } from "react-bootstrap";
+import { BsChevronDown, BsChevronRight } from "react-icons/bs";
 import { Badge } from "../../../atoms/Badge";
 import {
   Link,
@@ -17,7 +18,7 @@ import {
 } from "react-router-dom";
 
 import type { WithId } from "../../../../lib/db";
-import { projectPath, publicSongbookPath, scorePath, songbookEditPath, songbookScorePath } from "../../../../lib/routes";
+import { projectPath, publicSongbookPath, scorePath, songbookScorePath } from "../../../../lib/routes";
 import { Link as ButtonLink } from "../../../atoms/Link";
 import { uploadPath } from "../../../../lib/uploadPath";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
@@ -60,6 +61,7 @@ import { substringRange } from "../../../../lib/highlight";
 
 import { SongbookDragProvider } from "../../../components/songbooks/editor/SongbookDragProvider";
 import { ColumnDivider, type CollapsedSide } from "../../../components/songbooks/editor/ColumnDivider";
+import "./SongbookContents.css";
 import "./SongbookEditColumns.css";
 import { SearchField } from "../../builder/search/SearchField";
 import { createCollectionSearch } from "../../../../lib/collectionSearch";
@@ -86,8 +88,8 @@ import {
   type DuplicateSongbookButtonServices,
 } from "../../../components/songbooks/DuplicateSongbookButton";
 
-// The songbook's table and member tools (Gerenciar) live under ?detalhes, its
-// print settings in the editor (037); the reader is the landing view.
+// The songbook's table, print settings (037) and member tools (Gerenciar) live
+// under ?detalhes; the reader is the landing view.
 const DETAILS_PARAM = "detalhes";
 const EDIT_PARAM = "editar";
 
@@ -160,7 +162,7 @@ export function SongbookManagePageView({
   browserUpload?: boolean;
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
-    SongbookPrintSettingsDialog: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsDialog").SongbookPrintSettingsDialog;
+    SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
     SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 }) {
@@ -174,9 +176,9 @@ export function SongbookManagePageView({
   const [loaded, setLoaded] = useState<Loaded | null | "loading">("loading");
   const [reloads, setReloads] = useState(0);
   const [forks, setForks] = useState<Map<string, string>>(new Map());
-  // "Configurações de impressão" (037); each opening remounts the dialog.
-  const [printSettingsOpens, setPrintSettingsOpens] = useState(0);
-  const [printSettingsOpen, setPrintSettingsOpen] = useState(false);
+  // Sections open in the list of songs, by key: all start folded. Kept here
+  // since a re-pin reloads the list.
+  const [openSections, setOpenSections] = useState<ReadonlySet<string>>(new Set());
 
   // Membership of the songbook's owning project, not just a role check in
   // the UI: a non-member never triggers the loads below (008).
@@ -254,8 +256,8 @@ export function SongbookManagePageView({
     else {next.delete(EDIT_PARAM);}
     setSearchParams(next, { replace: !on });
   };
-  // A cover saved while editing makes a version of its own: reload without
-  // the spinner, which would unmount the editor and drop unsaved changes.
+  // Saved print settings make a version of their own: reload without the
+  // spinner, which would unmount the section and drop its unsaved changes.
   const refreshQuietly = () => {
     void load(projectId, songbook.slug, revisionParam, services).then(setLoaded);
   };
@@ -292,7 +294,7 @@ export function SongbookManagePageView({
 
   const handleTogglePublished = async () => {
     await services.setSongbookPublished(songbook.id, !songbook.isPublished);
-    setReloads((n) => n + 1);
+    refreshQuietly();
   };
 
   // Keeps ?versao= when switching between the reader and the details page.
@@ -324,22 +326,11 @@ export function SongbookManagePageView({
         badges={badges}
         items={items}
         actions={
-          <div className="d-flex flex-column gap-2">
-            <ProjectBreadcrumb
-              signedIn={!!currentUser}
-              project={{ id: songbook.projectId }}
-              songbook={{ slug: songbook.slug, title: songbook.title, member: true }}
-            />
-            <Link to={withDetails(true)}>Gerenciar</Link>
-          </div>
-        }
-        headActions={
-          // Only for those who may edit the songbook, and on its current version.
-          isCurrent && canEditSongbook(role) && (
-            <ButtonLink to={songbookEditPath(songbook.projectId, songbook.slug)} size="sm" variant="secondary">
-              Editar
-            </ButtonLink>
-          )
+          <ProjectBreadcrumb
+            member={isMember}
+            project={{ id: songbook.projectId }}
+            songbook={{ slug: songbook.slug, title: songbook.title, member: true }}
+          />
         }
         onDownloadPdf={(instrument) =>
           services.generateSongbookPdfs({
@@ -359,63 +350,39 @@ export function SongbookManagePageView({
   return (
     <Page className="mt-4">
       <ProjectBreadcrumb
-        signedIn={!!currentUser}
+        member={isMember}
         project={{ id: songbook.projectId }}
         songbook={{ slug: songbook.slug, title: songbook.title, member: true }}
       />
-      <div className="d-flex align-items-baseline gap-2 mb-1">
+      <div className="d-flex flex-wrap align-items-baseline column-gap-2 mb-3">
         <h2 className="mb-0">{songbook.title}</h2>
-        <span className="text-muted">versão #{revision.revisionNumber}</span>
+        {/* And what changed in it; not while editing. */}
+        <span className="text-muted">
+          versão #{revision.revisionNumber}
+          {!editing && revision.note && <> · {revision.note}</>}
+        </span>
         {badges}
+        {/* At the right edge; not while editing: the breadcrumb leads back. */}
+        {!editing && (
+          <span className="text-muted ms-md-auto">
+            <Link to={withDetails(false)}>abrir no leitor</Link>
+            {" · "}
+            <Link to={projectPath(projectId)}>caderninhos do projeto</Link>
+          </span>
+        )}
       </div>
-      {editing ? (
-        // In Editar the print settings take the links' place (037); the
-        // breadcrumb still leads back.
-        <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setPrintSettingsOpens((n) => n + 1);
-              setPrintSettingsOpen(true);
-            }}
-          >
-            Configurações de impressão
-          </Button>
-          {revision.note && <span className="text-muted">{revision.note}</span>}
-        </div>
-      ) : (
-        <p className="text-muted">
-          <Link to={withDetails(false)}>abrir caderninho</Link>
-          {" · "}
-          <Link to={projectPath(projectId)}>caderninhos do projeto</Link>
-          {revision.note && <> · {revision.note}</>}
-        </p>
-      )}
 
       {editing ? (
-        <>
-          <SongbookEditor
-            services={services}
-            currentUser={currentUser}
-            components={components}
-            projectId={projectId}
-            songbook={songbook}
-            initialItems={items}
-            browserUpload={browserUpload}
-            onDone={handleEditDone}
-          />
-          {/* Print settings (037): only in Editar, so only for those who can edit. */}
-          <components.SongbookPrintSettingsDialog
-            key={printSettingsOpens}
-            show={printSettingsOpen}
-            songbook={songbook}
-            revision={revision}
-            items={items}
-            onSaved={refreshQuietly}
-            onHide={() => setPrintSettingsOpen(false)}
-          />
-        </>
+        <SongbookEditor
+          services={services}
+          currentUser={currentUser}
+          components={components}
+          projectId={projectId}
+          songbook={songbook}
+          initialItems={items}
+          browserUpload={browserUpload}
+          onDone={handleEditDone}
+        />
       ) : (
         <>
           {isCurrent && (
@@ -457,6 +424,14 @@ export function SongbookManagePageView({
             projectId={songbook.projectId}
             songbookSlug={songbook.slug}
             items={items}
+            openSections={openSections}
+            onToggleSection={(key) =>
+              setOpenSections((open) => {
+                const next = new Set(open);
+                if (!next.delete(key)) {next.add(key);}
+                return next;
+              })
+            }
             showNewerVersions={isReviewer(role)}
             onRepin={canRepin ? (id) => void handleRepin([id]) : undefined}
             forks={forks}
@@ -466,6 +441,16 @@ export function SongbookManagePageView({
                 : undefined
             }
           />
+          {/* Print settings (037): only for those who can edit. */}
+          {isCurrent && canEditSongbook(role) && (
+            <components.SongbookPrintSettingsSection
+              key={songbook.id}
+              songbook={songbook}
+              revision={revision}
+              items={items}
+              onSaved={refreshQuietly}
+            />
+          )}
           {isReviewer(role) && (
             <SongbookHistory
               services={services}
@@ -554,6 +539,8 @@ function SongbookContents({
   projectId,
   songbookSlug,
   items,
+  openSections,
+  onToggleSection,
   showNewerVersions,
   onRepin,
   forks,
@@ -562,6 +549,9 @@ function SongbookContents({
   projectId: string;
   songbookSlug: string;
   items: NumberedSongbookItemViewModel[];
+  // By key; songs before the first section are always shown.
+  openSections: ReadonlySet<string>;
+  onToggleSection: (key: string) => void;
   // Members see which scores have a newer version than the one pinned; the
   // public sees the songbook as published.
   showNewerVersions: boolean;
@@ -573,16 +563,53 @@ function SongbookContents({
   onSwap?: (scoreId: string, forkId: string) => void;
 }) {
   const anyDeleted = items.some((i) => !isSongbookSection(i) && i.deleted);
+  // Each item's section, and how many songs each section has.
+  const sectionOf: (number | null)[] = [];
+  const counts = new Map<number, number>();
+  let current: number | null = null;
+  items.forEach((item, i) => {
+    if (isSongbookSection(item)) {current = i;}
+    else if (current !== null) {counts.set(current, (counts.get(current) ?? 0) + 1);}
+    sectionOf.push(current);
+  });
+  // Two sections may share a title: the position tells them apart.
+  const sectionKey = (i: number) => {
+    const section = items[i];
+    return isSongbookSection(section) ? `${i}:${section.title}` : "";
+  };
   return (
     <>
       <Table size="sm" className={anyDeleted ? "mb-1" : "mb-4"}>
         <tbody>
-          {items.map((item, i) =>
-            isSongbookSection(item) ? (
-              <tr key={`s-${i}`}>
-                <th colSpan={4}>{item.title}</th>
-              </tr>
-            ) : (
+          {items.map((item, i) => {
+            const section = sectionOf[i];
+            const open = section === null || openSections.has(sectionKey(section));
+            if (isSongbookSection(item)) {
+              const count = counts.get(i) ?? 0;
+              return (
+                <tr key={`s-${i}`}>
+                  <th colSpan={4}>
+                    {count === 0 ? item.title : (
+                      <button
+                        type="button"
+                        className="songbook-contents-section"
+                        aria-expanded={open}
+                        onClick={() => onToggleSection(sectionKey(i))}
+                      >
+                        {open ? <BsChevronDown aria-hidden="true" /> : <BsChevronRight aria-hidden="true" />}
+                        {item.title}
+                        {!open && (
+                          <span className="songbook-contents-count">
+                            {" "}· {count} música{count === 1 ? "" : "s"}
+                          </span>
+                        )}
+                      </button>
+                    )}
+                  </th>
+                </tr>
+              );
+            }
+            return open && (
               <tr
                 key={item.score.id}
                 className={item.deleted ? "text-muted" : ""}
@@ -654,8 +681,8 @@ function SongbookContents({
                   )}
                 </td>
               </tr>
-            ),
-          )}
+            );
+          })}
         </tbody>
       </Table>
       {anyDeleted && (
@@ -680,7 +707,7 @@ function SongbookEditor({
   currentUser: import("firebase/auth").User | null;
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
-    SongbookPrintSettingsDialog: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsDialog").SongbookPrintSettingsDialog;
+    SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
     SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 
@@ -710,7 +737,6 @@ function SongbookEditor({
   const sendAction = browserUpload && (
     <ButtonLink
       to={sendPath}
-      size="sm"
       variant="secondary"
       onClick={(e) => {
         if (editor.history.canUndo) {
@@ -791,7 +817,6 @@ function SongbookEditor({
               projectId={projectId}
               selected={items}
               query={query}
-              action={sendAction}
               onAdd={(score) => editor.add(score)}
             />
           </div>
@@ -806,10 +831,13 @@ function SongbookEditor({
               editor={editor}
               Card={components.ScoreCard}
               countAction={
-                // Leaves editing without saving.
-                <Button variant="secondary" onClick={() => onDone(false)}>
-                  Cancelar
-                </Button>
+                <>
+                  {sendAction}
+                  {/* Leaves editing without saving; at the right edge. */}
+                  <Button className="ms-auto" variant="secondary" onClick={() => onDone(false)}>
+                    Cancelar
+                  </Button>
+                </>
               }
             />
           </div>
@@ -892,14 +920,13 @@ function ScorePicker({
   projectId,
   selected,
   query,
-  action,
   onAdd,
 }: {
   services: SongbookManagePageServices;
   currentUser: import("firebase/auth").User | null;
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
-    SongbookPrintSettingsDialog: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsDialog").SongbookPrintSettingsDialog;
+    SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
     SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 
@@ -907,8 +934,6 @@ function ScorePicker({
   selected: SongbookItemViewModel[];
   /** What the search box above holds. */
   query: string;
-  /** Beside the title, e.g. "Enviar partitura". */
-  action?: React.ReactNode;
   onAdd: (score: ScoreViewModel) => void;
 }) {
   const uid = currentUser?.uid;
@@ -1052,10 +1077,7 @@ function ScorePicker({
   return (
     <>
       {/* As Montar's "Resultados". */}
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <h3 className="results songbook-editor-title">Partituras</h3>
-        {action}
-      </div>
+      <h3 className="results songbook-editor-title">Partituras</h3>
       <div ref={dropRef} className="score-card-list">
         {shown.slice((page - 1) * PICKER_PAGE_SIZE, page * PICKER_PAGE_SIZE).map((versions) => (
           <ScorePickerVersions
@@ -1108,7 +1130,7 @@ function ScorePickerVersions({
   services: SongbookManagePageServices;
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
-    SongbookPrintSettingsDialog: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsDialog").SongbookPrintSettingsDialog;
+    SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
     SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 

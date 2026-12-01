@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within, waitFor } from "@storybook/test";
 import { createSongbookCoverPreview } from "../../../../lib/pdfPreview";
 import type { NumberedSongbookScoreViewModel } from "../../../../../types/viewModels";
 import type { Instrument } from "../../../../../types/instrument";
-import { SongbookPrintSettingsDialogView, type SongbookPrintSettingsServices } from "./SongbookPrintSettingsDialogView";
+import { SongbookPrintSettingsSectionView, type SongbookPrintSettingsServices } from "./SongbookPrintSettingsSectionView";
 import { bookRevision, songbook, user, numberedItems } from "../../../../../.storybook/fixtures/screens";
 import { coverPreviewFixture } from "../../../../../.storybook/fixtures/components";
 
@@ -27,7 +27,7 @@ const items = [
   song("b", 2, ["flauta", "trompete", "trombone"]),
 ];
 const saveCovers = fn<typeof import("../../../../lib/songbookCovers").saveSongbookCovers>((input) => {
-  const result = { ...input.current.covers };
+  const result: Awaited<ReturnType<typeof import("../../../../lib/songbookCovers").saveSongbookCovers>> = { ...covers };
   for (const instrument of input.removed) { delete result[instrument]; }
   for (const instrument of input.added.keys()) { result[instrument] = { path: "new-cover.png", url: imageUrl + "#saved" }; }
   return Promise.resolve(result);
@@ -40,27 +40,24 @@ const services = (overrides: Partial<SongbookPrintSettingsServices> = {}): Songb
   ...overrides,
 });
 const meta = {
-  title: "Components/SongbookPrintSettingsDialog",
-  component: SongbookPrintSettingsDialogView,
+  title: "Components/SongbookPrintSettingsSection",
+  component: SongbookPrintSettingsSectionView,
   args: {
-    show: true,
     currentUser: user,
     services: services(),
     songbook,
     revision: { ...bookRevision, covers },
     items,
     onSaved: fn(),
-    onHide: fn(),
   },
-} satisfies Meta<typeof SongbookPrintSettingsDialogView>;
+} satisfies Meta<typeof SongbookPrintSettingsSectionView>;
 export default meta;
-type Story = StoryObj<typeof SongbookPrintSettingsDialogView>;
+type Story = StoryObj<typeof SongbookPrintSettingsSectionView>;
 
 const body = () => within(document.body);
 async function settings() {
-  const dialog = await body().findByRole("dialog", { name: "Configurações de impressão" });
-  await waitFor(() => expect(dialog).toBeVisible());
-  return within(dialog);
+  // Reachable again once a dialog over it has closed.
+  return within(await body().findByRole("region", { name: "Configurações de PDF e impressão" }));
 }
 async function open(_canvasElement: HTMLElement, instrument = "flauta") {
   await userEvent.click((await settings()).getByRole("button", { name: `Capa de ${instrument}` }));
@@ -72,10 +69,10 @@ async function selectImage(dialog: Awaited<ReturnType<typeof open>>, type = "ima
   const bytes = Uint8Array.from(atob(imageUrl.split(",")[1]), (char) => char.charCodeAt(0));
   const file = new File([bytes], type === "image/png" ? "nova-capa.png" : "nova-capa.jpg", { type });
   await userEvent.upload(dialog.getByLabelText("Selecionar imagem"), file);
-  await waitFor(() => expect(dialog.getByRole("button", { name: "Salvar" })).toBeEnabled());
+  await waitFor(() => expect(dialog.getByRole("button", { name: "Confirmar" })).toBeEnabled());
   return file;
 }
-// The cover's dialog has closed and the settings are back.
+// The cover's dialog has closed.
 async function closed() {
   await waitFor(() => expect(body().queryByRole("dialog", { name: /^Capa ·/ })).toBeNull());
   return settings();
@@ -83,71 +80,72 @@ async function closed() {
 
 export const Ready: Story = {
   play: async () => {
-    const dialog = await settings();
+    const section = await settings();
     // Only a test print from here, and nothing to save until something changes.
-    await expect(dialog.queryByRole("button", { name: /Gerar/ })).toBeNull();
-    await expect(dialog.getByRole("button", { name: "Imprimir teste" })).toBeEnabled();
-    await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
-    await expect(dialog.getByRole("checkbox", { name: "Usar trombone nas músicas sem tuba (+1)" })).not.toBeChecked();
+    await expect(section.queryByRole("button", { name: /Gerar/ })).toBeNull();
+    await expect(section.getByRole("button", { name: "Imprimir teste" })).toBeEnabled();
+    await expect(section.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    await expect(section.getByRole("checkbox", { name: "Usar trombone nas músicas sem tuba (+1)" })).not.toBeChecked();
   },
 };
 export const TestPrint: Story = {
   play: async ({ args }) => {
-    let dialog = await settings();
+    let section = await settings();
     // The test print uses the settings as they are here, not yet saved.
     // Bombardino has no parts of its own: only the fallback offers it.
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Usar trombone nas músicas sem bombardino (+1)" }));
-    await userEvent.click(dialog.getByRole("button", { name: "Imprimir teste" }));
+    await userEvent.click(section.getByRole("checkbox", { name: "Usar trombone nas músicas sem bombardino (+1)" }));
+    await userEvent.click(section.getByRole("button", { name: "Imprimir teste" }));
     const print = await body().findByRole("dialog", { name: `Imprimir ${songbook.title}` });
     await waitFor(() => expect(print).toBeVisible());
     const fallback = await within(print).findByRole("checkbox", { name: /bombardino \(com trombone\)/i });
     await waitFor(() => expect(fallback).toBeVisible());
-    // Hidden meanwhile, once it has faded out.
-    await waitFor(() => expect(body().queryByRole("dialog", { name: "Configurações de impressão" })).toBeNull());
-    // Closing it comes back to the settings, with the draft kept.
+    // Closing it keeps the draft.
     // The footer's, after the header's close button of the same name.
     await userEvent.click(within(print).getAllByRole("button", { name: "Fechar" }).at(-1)!);
-    dialog = await settings();
-    await expect(dialog.getByRole("checkbox", { name: "Usar trombone nas músicas sem bombardino (+1)" })).toBeChecked();
+    section = await settings();
+    await expect(section.getByRole("checkbox", { name: "Usar trombone nas músicas sem bombardino (+1)" })).toBeChecked();
     await expect(args.services.saveSongbookPrintSettings).not.toHaveBeenCalled();
   },
 };
 export const SaveSettings: Story = {
   play: async ({ args }) => {
-    const dialog = await settings();
+    const section = await settings();
     // Tuba eb and bombardino get the same offer; only tuba is turned on.
-    await expect(dialog.getByRole("checkbox", { name: "Usar trombone nas músicas sem bombardino (+1)" })).toBeVisible();
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Usar trombone nas músicas sem tuba (+1)" }));
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Cartilha anti-assédio" }));
-    await userEvent.click(dialog.getByRole("button", { name: "Salvar" }));
+    await expect(section.getByRole("checkbox", { name: "Usar trombone nas músicas sem bombardino (+1)" })).toBeVisible();
+    await userEvent.click(section.getByRole("checkbox", { name: "Usar trombone nas músicas sem tuba (+1)" }));
+    await userEvent.click(section.getByRole("checkbox", { name: "Cartilha anti-assédio" }));
+    await userEvent.click(section.getByRole("button", { name: "Salvar" }));
     await expect(args.services.saveSongbookPrintSettings).toHaveBeenCalledWith(
       songbook,
       { fallbacks: ["tuba"], backSheetPageNumber: false, antiAssedioPages: true },
       user.uid,
     );
     await waitFor(() => expect(args.onSaved).toHaveBeenCalled());
-    await expect(args.onHide).toHaveBeenCalled();
+    // What was saved stays, with nothing left to save.
+    await expect(section.getByRole("checkbox", { name: "Cartilha anti-assédio" })).toBeChecked();
+    await expect(section.getByRole("button", { name: "Salvar" })).toBeDisabled();
   },
 };
 export const SavedSettings: Story = {
   args: { revision: { ...bookRevision, covers, print: { fallbacks: ["tuba"], backSheetPageNumber: true, antiAssedioPages: false } } },
   play: async () => {
-    const dialog = await settings();
-    await expect(dialog.getByRole("checkbox", { name: "Usar trombone nas músicas sem tuba (+1)" })).toBeChecked();
-    await expect(dialog.getByRole("checkbox", { name: "Página de número no verso" })).toBeChecked();
+    const section = await settings();
+    await expect(section.getByRole("checkbox", { name: "Usar trombone nas músicas sem tuba (+1)" })).toBeChecked();
+    await expect(section.getByRole("checkbox", { name: "Página de número no verso" })).toBeChecked();
     // Turning a setting back on and off again leaves nothing to save.
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Página de número no verso" }));
-    await expect(dialog.getByRole("button", { name: "Salvar" })).toBeEnabled();
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Página de número no verso" }));
-    await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    await userEvent.click(section.getByRole("checkbox", { name: "Página de número no verso" }));
+    await expect(section.getByRole("button", { name: "Salvar" })).toBeEnabled();
+    await userEvent.click(section.getByRole("checkbox", { name: "Página de número no verso" }));
+    await expect(section.getByRole("button", { name: "Salvar" })).toBeDisabled();
   },
 };
 export const CancelDiscards: Story = {
   play: async ({ args }) => {
-    const dialog = await settings();
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Página de número no verso" }));
-    await userEvent.click(dialog.getByRole("button", { name: "Cancelar" }));
-    await expect(args.onHide).toHaveBeenCalled();
+    const section = await settings();
+    await userEvent.click(section.getByRole("checkbox", { name: "Página de número no verso" }));
+    await userEvent.click(section.getByRole("button", { name: "Cancelar" }));
+    await expect(section.getByRole("checkbox", { name: "Página de número no verso" })).not.toBeChecked();
+    await expect(section.getByRole("button", { name: "Cancelar" })).toBeDisabled();
     await expect(args.services.saveSongbookPrintSettings).not.toHaveBeenCalled();
   },
 };
@@ -158,12 +156,12 @@ export const SaveFailure: Story = {
     }),
   },
   play: async ({ args }) => {
-    const dialog = await settings();
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Cartilha anti-assédio" }));
-    await userEvent.click(dialog.getByRole("button", { name: "Salvar" }));
-    await expect(await dialog.findByRole("alert")).toHaveTextContent("Não foi possível ler a versão atual.");
-    await expect(dialog.getByRole("checkbox", { name: "Cartilha anti-assédio" })).toBeChecked();
-    await expect(args.onHide).not.toHaveBeenCalled();
+    const section = await settings();
+    await userEvent.click(section.getByRole("checkbox", { name: "Cartilha anti-assédio" }));
+    await userEvent.click(section.getByRole("button", { name: "Salvar" }));
+    await expect(await section.findByRole("alert")).toHaveTextContent("Não foi possível ler a versão atual.");
+    await expect(section.getByRole("checkbox", { name: "Cartilha anti-assédio" })).toBeChecked();
+    await expect(args.onSaved).not.toHaveBeenCalled();
   },
 };
 export const SavingSettings: Story = {
@@ -171,11 +169,11 @@ export const SavingSettings: Story = {
     services: services({ saveSongbookPrintSettings: () => new Promise<string>(() => undefined) }),
   },
   play: async () => {
-    const dialog = await settings();
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Cartilha anti-assédio" }));
-    await userEvent.click(dialog.getByRole("button", { name: "Salvar" }));
-    await expect(await dialog.findByRole("button", { name: /Salvando/ })).toBeDisabled();
-    await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    const section = await settings();
+    await userEvent.click(section.getByRole("checkbox", { name: "Cartilha anti-assédio" }));
+    await userEvent.click(section.getByRole("button", { name: "Salvar" }));
+    await expect(await section.findByRole("button", { name: /Salvando/ })).toBeDisabled();
+    await expect(section.getByRole("button", { name: "Cancelar" })).toBeDisabled();
   },
 };
 export const KeepsDraftAcrossCover: Story = {
@@ -193,7 +191,7 @@ export const ExistingCover: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await open(canvasElement);
     await expect(await dialog.findByTitle("Prévia da capa no PDF")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Confirmar" })).toBeDisabled();
   },
 };
 export const NoCover: Story = {
@@ -237,36 +235,65 @@ export const CloseDiscardsDraft: Story = {
     await expect(args.services.saveSongbookCovers).not.toHaveBeenCalled();
   },
 };
+// A cover waits for Salvar, and is saved with whatever else changed, once.
 export const SaveImage: Story = {
   play: async ({ canvasElement, args }) => {
     const dialog = await open(canvasElement);
     const file = await selectImage(dialog);
-    await userEvent.click(dialog.getByRole("button", { name: "Salvar" }));
-    await closed();
+    await userEvent.click(dialog.getByRole("button", { name: "Confirmar" }));
+    const section = await closed();
+    await expect(args.services.saveSongbookCovers).not.toHaveBeenCalled();
+    await userEvent.click(section.getByRole("checkbox", { name: "Página de número no verso" }));
+    await userEvent.click(section.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(args.onSaved).toHaveBeenCalledTimes(1));
     await expect(args.services.saveSongbookCovers).toHaveBeenCalledTimes(1);
-    await expect(args.services.saveSongbookCovers).toHaveBeenCalledWith(expect.objectContaining({ added: new Map([["flauta", file]]), removed: [], current: { ...bookRevision, covers } }));
-    await expect(args.onSaved).toHaveBeenCalledTimes(1);
+    await expect(args.services.saveSongbookCovers).toHaveBeenCalledWith(expect.objectContaining({
+      added: new Map([["flauta", file]]),
+      removed: [],
+      print: { fallbacks: [], backSheetPageNumber: true, antiAssedioPages: false },
+    }));
+    await expect(args.services.saveSongbookPrintSettings).not.toHaveBeenCalled();
+    await expect(section.getByRole("button", { name: "Salvar" })).toBeDisabled();
   },
 };
 export const SaveJpeg: Story = {
   play: async ({ canvasElement, args }) => {
     const dialog = await open(canvasElement, "trompete");
     const file = await selectImage(dialog, "image/jpeg");
-    await userEvent.click(dialog.getByRole("button", { name: "Salvar" }));
-    await closed();
-    await expect(args.services.saveSongbookCovers).toHaveBeenCalledWith(expect.objectContaining({ added: new Map([["trompete", file]]), removed: [] }));
+    await userEvent.click(dialog.getByRole("button", { name: "Confirmar" }));
+    await userEvent.click((await closed()).getByRole("button", { name: "Salvar" }));
+    await expect(args.services.saveSongbookCovers).toHaveBeenCalledWith({
+      songbook, added: new Map([["trompete", file]]), removed: [], user,
+    });
   },
 };
 export const SaveRemoval: Story = {
   play: async ({ canvasElement, args }) => {
     const dialog = await open(canvasElement);
     await userEvent.click(dialog.getByRole("button", { name: "Remover capa" }));
-    await waitFor(() => expect(dialog.getByRole("button", { name: "Salvar" })).toBeEnabled());
-    await userEvent.click(dialog.getByRole("button", { name: "Salvar" }));
-    await closed();
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Confirmar" })).toBeEnabled());
+    await userEvent.click(dialog.getByRole("button", { name: "Confirmar" }));
+    const section = await closed();
+    // Already without a cover here, but not saved.
+    await expect(section.getByRole("button", { name: "Capa de flauta" })).toHaveTextContent(/^Capa$/);
+    await expect(args.services.saveSongbookCovers).not.toHaveBeenCalled();
+    await userEvent.click(section.getByRole("button", { name: "Salvar" }));
     await expect(args.services.saveSongbookCovers).toHaveBeenCalledWith(expect.objectContaining({ added: new Map(), removed: ["flauta"] }));
-    // Back in the settings, flauta has no cover any more.
-    await expect((await settings()).getByRole("button", { name: "Capa de flauta" })).toHaveTextContent(/^Capa$/);
+    await waitFor(() => expect(section.getByRole("button", { name: "Salvar" })).toBeDisabled());
+    await expect(section.getByRole("button", { name: "Capa de flauta" })).toHaveTextContent(/^Capa$/);
+  },
+};
+export const CancelDiscardsCover: Story = {
+  play: async ({ canvasElement, args }) => {
+    const dialog = await open(canvasElement);
+    await userEvent.click(dialog.getByRole("button", { name: "Remover capa" }));
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Confirmar" })).toBeEnabled());
+    await userEvent.click(dialog.getByRole("button", { name: "Confirmar" }));
+    const section = await closed();
+    await userEvent.click(section.getByRole("button", { name: "Cancelar" }));
+    await expect(section.getByRole("button", { name: "Capa de flauta" })).toHaveTextContent("✓ Trocar capa");
+    await expect(section.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    await expect(args.services.saveSongbookCovers).not.toHaveBeenCalled();
   },
 };
 export const InvalidFile: Story = {
@@ -275,7 +302,7 @@ export const InvalidFile: Story = {
     const uploader = userEvent.setup({ applyAccept: false });
     await uploader.upload(dialog.getByLabelText("Selecionar imagem"), new File(["bad"], "cover.gif", { type: "image/gif" }));
     await expect(await dialog.findByText(/Selecione uma imagem PNG ou JPEG/)).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Confirmar" })).toBeDisabled();
     await expect(args.services.saveSongbookCovers).not.toHaveBeenCalled();
   },
 };
@@ -303,11 +330,16 @@ export const SaveFailureRetry: Story = {
   play: async ({ canvasElement, args }) => {
     const dialog = await open(canvasElement);
     const file = await selectImage(dialog);
-    await userEvent.click(dialog.getByRole("button", { name: "Salvar" }));
-    await expect(await dialog.findByText("Falha ao salvar. Tente novamente.")).toBeVisible();
-    await expect(dialog.getByText(file.name)).toBeVisible();
-    await userEvent.click(dialog.getByRole("button", { name: "Salvar" }));
-    await closed();
+    await userEvent.click(dialog.getByRole("button", { name: "Confirmar" }));
+    const section = await closed();
+    await userEvent.click(section.getByRole("button", { name: "Salvar" }));
+    await expect(await section.findByText("Falha ao salvar. Tente novamente.")).toBeVisible();
+    // The chosen image is kept.
+    const reopened = await open(canvasElement);
+    await expect(reopened.getByText(file.name)).toBeVisible();
+    await userEvent.click(reopened.getByRole("button", { name: "Cancelar" }));
+    await userEvent.click((await closed()).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(args.onSaved).toHaveBeenCalledTimes(1));
     await expect(args.services.saveSongbookCovers).toHaveBeenCalledTimes(2);
   },
 };
@@ -316,21 +348,21 @@ export const Saving: Story = {
   play: async ({ canvasElement, args }) => {
     const dialog = await open(canvasElement);
     await selectImage(dialog);
-    await userEvent.dblClick(dialog.getByRole("button", { name: "Salvar" }));
-    await expect(await dialog.findByRole("button", { name: /Salvando/ })).toBeDisabled();
-    await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeDisabled();
-    await expect(dialog.queryByRole("button", { name: "Close" })).toBeNull();
-    await userEvent.keyboard("{Escape}");
-    await expect(body().getByRole("dialog", { name: /^Capa ·/ })).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Confirmar" }));
+    const section = await closed();
+    await userEvent.dblClick(section.getByRole("button", { name: "Salvar" }));
+    await expect(await section.findByRole("button", { name: /Salvando/ })).toBeDisabled();
+    await expect(section.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    await expect(section.getByRole("button", { name: "Capa de flauta" })).toBeDisabled();
     await expect(args.services.saveSongbookCovers).toHaveBeenCalledTimes(1);
   },
 };
 export const LoggedOut: Story = {
   args: { currentUser: null },
   play: async () => {
-    const dialog = await settings();
-    await expect(dialog.queryByRole("button", { name: /Capa de/ })).toBeNull();
-    await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    const section = await settings();
+    await expect(section.queryByRole("button", { name: /Capa de/ })).toBeNull();
+    await expect(section.getByRole("button", { name: "Salvar" })).toBeDisabled();
   },
 };
 
@@ -339,6 +371,6 @@ export const InferredCover: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await open(canvasElement);
     await expect(await dialog.findByTitle("Prévia da capa no PDF")).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Confirmar" })).toBeDisabled();
   },
 };

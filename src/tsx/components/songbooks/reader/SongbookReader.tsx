@@ -23,7 +23,7 @@ import {
   BsSearch,
   BsX,
 } from "react-icons/bs";
-import { zInstrument, type Instrument } from "../../../../../types/instrument";
+import { partsFor, printInstruments, type Instrument } from "../../../../../types/instrument";
 import type {
   NumberedSongbookItemViewModel,
   PartViewModel,
@@ -146,26 +146,23 @@ export function SongbookReader({
   badges,
   items,
   actions,
-  headActions,
   onDownloadPdf,
 }: {
   title: string;
   projectId?: string;
   badges?: ReactNode;
   items: NumberedSongbookItemViewModel[];
-  // Shown under the index header, e.g. a link to the songbook's details.
+  // Shown under the index header, e.g. the breadcrumb.
   actions?: ReactNode;
-  // Right after the title (e.g. Editar), so the buttons after it don't move
-  // when it's hidden.
-  headActions?: ReactNode;
   // Builds and downloads the songbook's PDF for one instrument.
   onDownloadPdf?: (instrument: Instrument) => Promise<void>;
 }) {
   const { groups, songs } = useMemo(() => buildBook(items, projectId), [items, projectId]);
   const instruments = useMemo(
     () =>
-      zInstrument.options.filter((i) =>
-        songs.some((s) => s.parts.some((p) => p.instrument === i)),
+      // Piratas are read as their instrument, as they print.
+      printInstruments.filter((i) =>
+        songs.some((s) => partsFor(s.parts, i).length > 0),
       ),
     [songs],
   );
@@ -573,7 +570,6 @@ export function SongbookReader({
       onOpen={(song) => openSong(song)}
       onClose={onClose}
       actions={onClose ? undefined : actions}
-      headActions={onClose ? undefined : headActions}
       pdf={onClose ? undefined : pdfButton}
       pdfError={onClose ? undefined : pdfError}
       inputRef={inputRef}
@@ -588,7 +584,7 @@ export function SongbookReader({
 
   const sheet = (song: Song) => {
     const part = instrument
-      ? song.parts.find((p) => p.instrument === instrument)
+      ? partsFor(song.parts, instrument)[0]
       : undefined;
     if (!part) {
       return (
@@ -806,7 +802,6 @@ function SongIndex({
   onOpen,
   onClose,
   actions,
-  headActions,
   pdf,
   pdfError,
   inputRef,
@@ -826,7 +821,6 @@ function SongIndex({
   onOpen: (song: Song) => void;
   onClose?: () => void;
   actions?: ReactNode;
-  headActions?: ReactNode;
   // Download button, shown after the instrument menu.
   pdf?: ReactNode;
   pdfError?: string;
@@ -917,11 +911,10 @@ function SongIndex({
     <>
       <div className="reader-index-head">
         <div className="d-flex align-items-center gap-2 mb-2">
-          {/* The title and what sits right after it (Editar) take the free
-              space together, so the controls after them stay at the right. */}
-          <div className={headActions ? "reader-index-title-group has-actions" : "reader-index-title-group"}>
+          {/* The title takes the free space, so the controls after it stay at
+              the right. */}
+          <div className="reader-index-title-group">
             <h1 className="reader-index-title">{title}</h1>
-            {headActions}
           </div>
           {badges}
           {instruments.length > 0 && instrument && (

@@ -3,7 +3,7 @@ import { useAuth } from "../../../../auth";
 import { saveSongbookPrintSettings } from "../../../../lib/db";
 import { createSongbookCoverPreview } from "../../../../lib/pdfPreview";
 import { saveSongbookCovers } from "../../../../lib/songbookCovers";
-import { SongbookPrintSettingsDialogView } from "./SongbookPrintSettingsDialogView";
+import { SongbookPrintSettingsSectionView } from "./SongbookPrintSettingsSectionView";
 
 const services = {
   saveSongbookPrintSettings,
@@ -11,9 +11,9 @@ const services = {
   createCoverPreview: createSongbookCoverPreview,
 };
 
-export function SongbookPrintSettingsDialog(
-  props: Omit<ComponentProps<typeof SongbookPrintSettingsDialogView>, "currentUser" | "services">,
+export function SongbookPrintSettingsSection(
+  props: Omit<ComponentProps<typeof SongbookPrintSettingsSectionView>, "currentUser" | "services">,
 ) {
   const { currentUser } = useAuth();
-  return <SongbookPrintSettingsDialogView {...props} currentUser={currentUser} services={services} />;
+  return <SongbookPrintSettingsSectionView {...props} currentUser={currentUser} services={services} />;
 }

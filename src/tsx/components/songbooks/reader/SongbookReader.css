@@ -11,9 +11,11 @@
   background: var(--ds-paper);
 }
 
-/* In the page, the same side margins as the header (its --landing-gutter). */
+/* In the page, the same side margins as the header (its --landing-gutter), and
+   the pages' space above the footer. */
 .reader:not(.immersive) {
   padding-inline: clamp(16px, 3.23vw, 46.5px);
+  padding-bottom: var(--ds-space-8);
 }
 
 /* The title, menus and search reach the same edges as the section bars. */
@@ -52,12 +54,6 @@
 }
 
 .reader-index-head .reader-index-title-group { flex-wrap: nowrap; }
-
-/* With Editar beside it, the title keeps room for a word or two: on phones
-   the instrument menu and PDF button go to the next line instead. */
-.reader-index-title-group.has-actions {
-  min-width: min(100%, 13rem);
-}
 
 .reader-index-title {
   flex: 0 1 auto;

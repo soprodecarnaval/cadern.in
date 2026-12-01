@@ -888,7 +888,7 @@ export function EnviarPageView(props: EnviarPageViewProps) {
   return (
     <Page className="enviar-page">
       <ProjectBreadcrumb
-        signedIn={signedIn}
+        member={signedIn}
         project={{ id: props.context.projectId, title: state.checks?.resolved.projectTitle }}
         current={reformat ? "Reformatar" : "Enviar partitura"}
       />

@@ -1,0 +1,25 @@
+/* A section's row in Gerenciar's list of songs: the whole row folds it. */
+.songbook-contents-section {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* As wide as the songs' numbers, so the section's name lines up with theirs. */
+.songbook-contents-section > svg {
+  flex: none;
+  width: 1em;
+  margin-right: calc(40px - 1em);
+}
+
+.songbook-contents-count {
+  color: var(--ds-text-secondary);
+  font-weight: var(--ds-weight-body);
+  white-space: pre;
+}

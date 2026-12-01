@@ -6,7 +6,7 @@ const meta = {
   title: "Components/ProjectBreadcrumb",
   component: ProjectBreadcrumb,
   args: {
-    signedIn: true,
+    member: true,
     project: { id: "bloco-exemplo", title: "Bloco Exemplo" },
   },
 } satisfies Meta<typeof ProjectBreadcrumb>;
@@ -24,19 +24,25 @@ export const SongbookScore: Story = {
     await expect(canvas.getByRole("link", { name: "Meus projetos" })).toBeVisible();
     await expect(canvas.getByRole("link", { name: "Carnaval 2026" })).toHaveAttribute(
       "href",
-      "/bloco-exemplo/carnaval/gerenciar",
+      "/bloco-exemplo/carnaval/gerenciar?detalhes",
     );
     await expect(canvas.getByText("Cidade Maravilhosa")).toHaveAttribute("aria-current", "page");
   },
 };
 export const CurrentStep: Story = { args: { current: "Enviar partitura" } };
-export const SignedOut: Story = {
+export const NotMember: Story = {
   args: {
-    signedIn: false,
+    member: false,
     songbook: { slug: "carnaval", title: "Carnaval 2026" },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByText("Meus projetos")).toBeNull();
+  },
+};
+export const OnlyCurrentPage: Story = {
+  args: { member: false },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("navigation")).toBeNull();
   },
 };

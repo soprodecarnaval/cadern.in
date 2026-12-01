@@ -8,10 +8,10 @@
 }
 
 /* "Usar … como alternativa": centered in its strip, 12px above and below
-   inside the line over it. A flex box, so no line of text leaves room under
-   the checkbox. */
+   inside the line over it, and under the instrument's name. A flex box,
+   so no line of text leaves room under the checkbox. */
 .score-card-details.print-settings-fallback {
   display: flex;
   align-items: center;
-  padding-block: 0.75rem;
+  padding: 0.75rem;
 }

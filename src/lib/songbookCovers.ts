@@ -2,9 +2,10 @@ import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import type { User } from "firebase/auth";
 import { storage } from "../firebase";
 import { zInstrument, type Instrument } from "../../types/instrument";
-import type { SongbookDoc, SongbookRevisionDoc } from "../../types/docs";
+import type { SongbookDoc, SongbookPrintSettings, SongbookRevisionDoc } from "../../types/docs";
 import {
   createSongbookRevision,
+  getSongbook,
   getSongbookRevision,
   newSongbookRevisionId,
   type WithId,
@@ -65,14 +66,15 @@ export async function withCovers<T extends WithId<SongbookDoc>>(
 
 /**
  * Uploads the new covers under the next revision's path, then creates that
- * revision with the same entries and pins and the updated covers. The note
- * lists what changed.
+ * revision with the current one's entries and pins, the updated covers and,
+ * when given, the print settings changed along with them. The note lists what
+ * changed.
  */
 export async function saveSongbookCovers(input: {
   songbook: WithId<SongbookDoc>;
-  current: SongbookRevisionDoc;
   added: Map<Instrument, File>;
   removed: Instrument[];
+  print?: SongbookPrintSettings;
   user: User;
 }): Promise<SongbookRevisionDoc["covers"]> {
   for (const file of input.added.values()) {
@@ -80,11 +82,17 @@ export async function saveSongbookCovers(input: {
       throw new Error("Selecione uma imagem PNG ou JPEG.");
     }
   }
+  // The current revision, read fresh: another save may have moved it.
+  const latest = await getSongbook(input.songbook.projectId, input.songbook.slug);
+  const current = latest && await getSongbookRevision(input.songbook.id, latest.currentRevisionId);
+  if (!current) {
+    throw new Error("Não foi possível ler a versão atual. Tente novamente.");
+  }
   const revisionId = newSongbookRevisionId(input.songbook.title);
   const base = songbookRevisionStoragePath(
     input.songbook.projectId, input.songbook.id, revisionId,
   );
-  const covers = { ...input.current.covers };
+  const covers = { ...current.covers };
   for (const instrument of input.removed) {
     delete covers[instrument];
   }
@@ -102,10 +110,15 @@ export async function saveSongbookCovers(input: {
   ];
   await createSongbookRevision(
     input.songbook.id,
-    { entries: input.current.entries, pins: input.current.pins, covers },
+    {
+      entries: current.entries,
+      pins: current.pins,
+      covers,
+      ...(input.print ? { print: input.print } : {}),
+    },
     {
       createdBy: input.user.uid,
-      note: `capas: ${changes.join(", ")}`,
+      note: `${input.print ? "Configurações de impressão; " : ""}capas: ${changes.join(", ")}`,
       revisionId,
     },
   );
