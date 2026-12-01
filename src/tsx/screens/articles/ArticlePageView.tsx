@@ -131,6 +131,14 @@ function Block({ block }: { block: ArticleBlock }) {
           <span>{inline(block.text)}</span>
         </h2>
       );
+    case "list":
+      return (
+        <ul className="article-list">
+          {block.items.map((item, i) => (
+            <li key={i}>{inline(item)}</li>
+          ))}
+        </ul>
+      );
     case "quote":
       return (
         <blockquote className="article-quote">

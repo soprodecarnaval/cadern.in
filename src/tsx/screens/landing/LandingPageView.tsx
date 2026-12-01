@@ -566,7 +566,7 @@ export function LandingFooter({
           </ul>
         </nav>
         <div className="landing-footer-row">
-          <a href={STATIC.instagram} className="landing-footer-social">
+          <a href={STATIC.instagram} target="_blank" rel="noopener noreferrer" className="landing-footer-social">
             <img src={instagram} alt="" />
             /soprodecarnaval
           </a>

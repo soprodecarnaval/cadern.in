@@ -17,7 +17,7 @@ import "./AboutPage.css";
 // with the message addressed here.
 const CONTACT_EMAIL = "soprodecarnaval@gmail.com";
 
-/** Who makes cadern.in, with a contact form. The copy is a placeholder. */
+/** Who makes cadern.in, with a contact form. */
 export function AboutPageView({
   currentUser,
   collabEnabled,
@@ -56,20 +56,33 @@ export function AboutPageView({
         <div className="about">
           <div className="about-text">
             <h1 className="about-headline">
-              Uma frase de título maior para apresentar o projeto
+              Uma história que nasceu na rua (e no improviso!)
             </h1>
             <p>
-              Texto do corpo da página. Colocamos um texto de exemplo para
-              mostrar como a página fica preenchida:
+              A história do caderninho está diretamente ligada à ocupação
+              política das ruas que transformou o Carnaval de Belo Horizonte.
+              Entre o fim de 2010 e o início de 2011, em meio aos
+              protestos pelo direito à cidade, como a Praia da Estação e os atos
+              do Fora Lacerda, os blocos e fanfarras surgiram como forma de
+              resistência. Nesse cenário, os músicos precisaram inventar um
+              jeito prático de levar dezenas de músicas para tocar sem ensaio,
+              improvisando ganchos de cabide encaixados na espiral de bloquinhos
+              de papel.
             </p>
             <p>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do
-              eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut
-              enim ad minim veniam, quis nostrud exercitation ullamco laboris
-              nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in
-              reprehenderit in voluptate velit esse cillum dolore eu fugiat
-              nulla pariatur. Excepteur sint occaecat cupidatat non proident,
-              sunt in culpa qui officia deserunt mollit anim id est laborum.
+              Durante anos, o caderninho foi construído “a várias mãos”, em
+              grupos de internet e vaquinhas entre amigos para imprimir poucas
+              cópias na véspera dos cortejos. E foi dessa necessidade coletiva
+              de formar novos músicos que nasceram marcas registradas, como o
+              famoso “Pirata”, anotações de posição e digitação junto às
+              notas que, desde que surgiram rabiscadas à mão num caderninho de
+              trombone em 2017, permitiram que tanta gente começasse a tocar
+              rápido e ocupasse a rua.
+            </p>
+            <p>
+              O cadern.in carrega exatamente esse espírito: transformar o
+              esforço de anos de fanfarras, blocos e arranjadores em uma
+              ferramenta aberta para fanfarras de qualquer lugar.
             </p>
           </div>
 

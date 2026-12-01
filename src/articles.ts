@@ -7,6 +7,7 @@ import { articlePath as articleRoute, articlesPath } from "./lib/routes";
 export type ArticleBlock =
   | { type: "paragraph"; text: string }
   | { type: "heading"; text: string }
+  | { type: "list"; items: string[] }
   /** A line pulled from the text and shown large beside it. */
   | { type: "quote"; text: string; cite?: string }
   | {
@@ -38,6 +39,78 @@ export type Article = {
 const IMAGES = "/assets/articles/cadernin-wanda";
 
 export const articles: Article[] = [
+  {
+    slug: "novo-site",
+    kicker: "Notícias",
+    title: "O novo site do Cadern.in está no ar para ajudar todo mundo a soprar na rua!",
+    deck: "A plataforma gratuita e colaborativa para fanfarras e blocos ganhou interface responsiva, formatação de partituras direto no site e um leitor de caderninhos para acessar de qualquer dispositivo",
+    author: "Equipe cadern.in",
+    date: "2026-12-01",
+    body: [
+      {
+        type: "figure",
+        src: "/assets/articles/novo-site/sopro-no-cortejo.jpg",
+        alt: "Músicos de sopro tocando num cortejo, com o caderninho aberto na página 48, “Máscara Negra”, preso aos instrumentos.",
+        size: "text",
+      },
+      {
+        type: "paragraph",
+        text: "É com muita emoção e calor no coração que anunciamos a publicação do novo site do [Cadern.in](https://cadern.in)! Esse é um trabalho que se concretiza através de muitas e muitas mãos, ao longo de muitos e muitos anos. Tudo foi pensado para tornar a vida de quem toca e organiza fanfarras e blocos de rua muito mais fácil.",
+      },
+      { type: "heading", text: "Afinal, o que é o “caderninho” e o que é o Cadern.in?" },
+      {
+        type: "paragraph",
+        text: "Para quem ainda não conhece esse universo: nas fanfarras e blocos carnavalescos, o caderninho é o pequeno livro de partituras em espiral que os músicos prendem diretamente no instrumento (por meio de um suporte ou gancho) para conseguir tocar no cortejo, sem deixar as folhas voando pela rua.",
+      },
+      {
+        type: "paragraph",
+        text: "O Cadern.in é uma plataforma online gratuita e colaborativa voltada justamente para a criação desses caderninhos para fanfarras: lá você encontra partituras, organiza o repertório da sua fanfarra (ou bloco), formata tudo de seu jeito e gera o material pronto para ir para a rua.",
+      },
+      { type: "heading", text: "Uma história que nasceu na rua (e no improviso!)" },
+      {
+        type: "paragraph",
+        text: "A história do caderninho está diretamente ligada à ocupação política das ruas que transformou o Carnaval de Belo Horizonte. Entre o fim de 2010 e o início de 2011, em meio aos protestos pelo direito à cidade, como a Praia da Estação e os atos do Fora Lacerda, os blocos e fanfarras surgiram como forma de resistência. Nesse cenário, os músicos precisaram inventar um jeito prático de levar dezenas de músicas para tocar sem ensaio, improvisando ganchos de cabide encaixados na espiral de bloquinhos de papel.",
+      },
+      {
+        type: "paragraph",
+        text: "Durante anos, o caderninho foi construído “a várias mãos”, em grupos de internet e vaquinhas entre amigos para imprimir poucas cópias na véspera dos cortejos. E foi dessa necessidade coletiva de formar novos músicos que nasceram marcas registradas, como o famoso “Pirata”, anotações de posição e digitação junto às notas que, desde que surgiram rabiscadas à mão num caderninho de trombone em 2017, permitiram que tanta gente começasse a tocar rápido e ocupasse a rua.",
+      },
+      {
+        type: "paragraph",
+        text: "O novo Cadern.in carrega exatamente esse espírito: transformar o esforço de anos de fanfarras, blocos e arranjadores em uma ferramenta aberta para fanfarras de qualquer lugar.",
+      },
+      { type: "heading", text: "O que há de novo no site?" },
+      {
+        type: "list",
+        items: [
+          "**Interface totalmente renovada:** uma nova UI pensada do zero com a experiência do usuário desenhada para deixar a navegação mais fluida e intuitiva.",
+          "**Leitor de caderninhos:** você pode abrir qualquer caderninho da biblioteca no celular, no tablet ou no computador. É só escolher o instrumento, clicar ou buscar uma música e tocar — e, se quiser levar no papel, baixar o PDF ali mesmo.",
+          "**Formatação completa direto no site:** agora dá para cuidar de toda a preparação das partituras sem sair da plataforma — desde ajustes e correções de layout até incluir os “piratas” para ajudar quem está começando.",
+          "**Pedido de revisão de partituras:** ficou na dúvida sobre um arranjo ou escrita? Agora você pode pedir diretamente pelo site para outra pessoa revisar uma partitura.",
+          "**Colaboração muito mais fácil:** contribuir com novas músicas, melhorias e edições ficou bem mais simples.",
+          "**Novo exportador multiplataforma:** gere seus caderninhos com muito mais praticidade usando o novo exportador, agora disponível para Windows, Mac e Linux.",
+          "**Artigos dentro do site:** um espaço novo para compartilhar histórias da cena, novidades do projeto, tutoriais e bastidores das fanfarras.",
+        ],
+      },
+      { type: "heading", text: "Quem está por trás dessa nova fase?" },
+      {
+        type: "paragraph",
+        text: "Esse lançamento só aconteceu graças ao trabalho voluntário e apaixonado de uma equipe que colocou a mão na massa:",
+      },
+      {
+        type: "list",
+        items: [
+          "**Olívia:** fez todo o design thinking e o desenho da experiência de uso (UX).",
+          "**Deep e Gabriel:** fizeram todo o trabalho pesado de implementação, que vai desde a nova UI, a formatação no site (piratas e correção de layout), criação do exportador para Windows, Mac e Linux. — Vocês arrasaram demais!!!",
+          "**Emanuel, Xuxa e Alice:** seguraram a bronca nos testes para garantir que tudo chegasse redondo.",
+        ],
+      },
+      {
+        type: "paragraph",
+        text: "Acesse agora em [cadern.in](https://cadern.in), monte o caderninho da sua fanfarra (ou bloco) e conte pra gente o que achou!",
+      },
+    ],
+  },
   {
     slug: "do-xerox-ao-codigo-aberto",
     kicker: "Na imprensa",
