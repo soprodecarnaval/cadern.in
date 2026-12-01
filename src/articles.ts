@@ -14,6 +14,7 @@ export type ArticleBlock =
       type: "figure";
       src: string;
       alt: string;
+      /** May use links and bold, as the text. */
       caption?: string;
       /** "wide" breaks out of the text column, like the lead image;
           "narrow" keeps portrait photos from filling the screen. */
@@ -51,6 +52,8 @@ export const articles: Article[] = [
         type: "figure",
         src: "/assets/articles/novo-site/sopro-no-cortejo.jpg",
         alt: "Músicos de sopro tocando num cortejo, com o caderninho aberto na página 48, “Máscara Negra”, preso aos instrumentos.",
+        caption:
+          "Foto do Mamá na Vaca 2023 por [@riclobato](https://www.instagram.com/riclobato)",
         size: "text",
       },
       {

@@ -171,7 +171,7 @@ function Figure({
         .join(" ")}
     >
       <img src={src} alt={alt} loading={className ? undefined : "lazy"} />
-      {caption && <figcaption>{caption}</figcaption>}
+      {caption && <figcaption>{inline(caption)}</figcaption>}
     </figure>
   );
 }
@@ -189,7 +189,8 @@ function inline(text: string): ReactNode[] {
       bold !== undefined ? (
         <strong key={at}>{bold}</strong>
       ) : (
-        <a key={at} href={href} rel="noopener">
+        // Other sites open in a new tab; the site's own address doesn't.
+        <a key={at} href={href} rel="noopener" target={new URL(href).hostname === "cadern.in" ? undefined : "_blank"}>
           {label}
         </a>
       ),
