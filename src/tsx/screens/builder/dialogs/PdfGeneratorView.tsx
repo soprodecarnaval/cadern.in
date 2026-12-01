@@ -293,7 +293,7 @@ const PDFGeneratorView = ({
                       <span
                         className="me-3"
                         style={{
-                          width: "1.5rem", // the 24px checkbox
+                          width: "1.5rem", // around the 22px checkbox
                           display: "inline-flex",
                           justifyContent: "center",
                         }}

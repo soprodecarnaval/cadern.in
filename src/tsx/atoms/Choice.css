@@ -1,6 +1,6 @@
 @import "../../styles/tokens.css";
 
-/* Checkboxes and radios: a 24px box with the fields' 3px black border,
+/* Checkboxes and radios: a 22px box with the fields' 3px black border,
    filled yellow when chosen, beside a light 18px label. Keyboard focus lifts
    the box with the hard black shadow, like a focused field. */
 
@@ -27,19 +27,19 @@
 .ds-check-input {
   appearance: none;
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   margin: 0;
   border: var(--ds-border) solid var(--ds-ink);
-  border-radius: 6px;
-  background: var(--ds-paper) center / 14px no-repeat;
+  border-radius: 5.5px;
+  background: var(--ds-paper) center / 12px no-repeat;
   cursor: pointer;
   transition: transform 0.15s;
 }
 
 /* Beside a label, centered on its first line (18px × 1.4). */
 .ds-check > .ds-check-input {
-  margin-top: calc((var(--ds-text) * 1.4 - 24px) / 2);
+  margin-top: calc((var(--ds-text) * 1.4 - 22px) / 2);
 }
 
 .ds-check-input[type="radio"] {
@@ -63,9 +63,9 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7h8' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
-/* A 10px black dot in the yellow circle. */
+/* A 9px black dot in the yellow circle. */
 .ds-check-input[type="radio"]:checked {
-  background-image: radial-gradient(circle, var(--ds-ink) 0 5px, transparent 5.5px);
+  background-image: radial-gradient(circle, var(--ds-ink) 0 4.5px, transparent 5px);
   background-size: auto;
 }
 
