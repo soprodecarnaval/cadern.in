@@ -171,7 +171,7 @@ function Figure({
         .join(" ")}
     >
       <img src={src} alt={alt} loading={className ? undefined : "lazy"} />
-      {caption && <figcaption>{inline(caption)}</figcaption>}
+      {caption && <figcaption>{caption}</figcaption>}
     </figure>
   );
 }
