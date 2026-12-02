@@ -14,7 +14,6 @@ const meta = {
     onHide: noop,
     login: fn(() => Promise.resolve()),
     register: fn(() => Promise.resolve()),
-    resetPassword: fn(() => Promise.resolve()),
     pendingUser: null,
     resendVerificationEmail: fn(() => Promise.resolve()),
     refreshVerificationStatus: fn(() => Promise.resolve()),
@@ -67,44 +66,15 @@ export const RejectedLogin: Story = {
     );
   },
 };
-export const ResetPending: Story = {
-  args: { resetPassword: fn(() => new Promise<void>(() => undefined)) },
+export const ForgotPassword: Story = {
   play: async () => {
     const dialog = await enterEmail();
-    await userEvent.click(
-      dialog.getByRole("button", { name: "Esqueci a senha" }),
-    );
-  },
-};
-export const ResetSuccess: Story = {
-  play: async () => {
-    const dialog = await enterEmail();
-    await userEvent.click(
-      dialog.getByRole("button", { name: "Esqueci a senha" }),
-    );
-    await expect(await dialog.findByRole("alert")).toHaveTextContent(
-      "Email de recuperação enviado!",
-    );
+    const link = dialog.getByRole("link", { name: "Esqueci a senha" });
+    await expect(link).toHaveAttribute("href", "/recuperar-senha");
   },
 };
 export const PendingVerification: Story = {
   args: {
     pendingUser: { email: "designer@example.test" } as User,
-  },
-};
-export const ResetError: Story = {
-  args: {
-    resetPassword: fn(() =>
-      Promise.reject(new FirebaseError("auth/network-request-failed", "offline")),
-    ),
-  },
-  play: async () => {
-    const dialog = await enterEmail();
-    await userEvent.click(
-      dialog.getByRole("button", { name: "Esqueci a senha" }),
-    );
-    await expect(await dialog.findByRole("alert")).toHaveTextContent(
-      "Sem conexão. Verifique sua internet e tente de novo.",
-    );
   },
 };

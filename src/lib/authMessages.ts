@@ -11,6 +11,8 @@ const MESSAGES: Record<string, string> = {
   "auth/user-not-found": "E-mail ou senha incorretos",
   "auth/weak-password": "Escolha uma senha mais forte e tente novamente.",
   "auth/email-already-in-use": "Não foi possível criar a conta. Tente entrar ou recuperar sua senha.",
+  "auth/expired-action-code": "Este link expirou. Peça um novo.",
+  "auth/invalid-action-code": "Este link não vale mais. Peça um novo.",
   "auth/requires-recent-login": "Entre novamente para continuar.",
   "auth/popup-closed-by-user": "Login cancelado.",
   "auth/popup-blocked": "Permita janelas pop-up e tente novamente.",
