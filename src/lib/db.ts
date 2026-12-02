@@ -765,6 +765,20 @@ export async function setSongbookPublished(
   });
 }
 
+/**
+ * Owner-only. Changes the title only: the slug, and so the id and URLs, stay.
+ */
+export async function renameSongbook(id: string, title: string): Promise<void> {
+  const trimmed = title.trim();
+  if (!trimmed) {
+    throw new Error("O nome não pode ficar vazio.");
+  }
+  await updateDoc(songbookRef(id), {
+    title: trimmed,
+    updatedAt: serverTimestamp(),
+  });
+}
+
 /** Owner-only. The songbook's scores are untouched (collab-flow §6). */
 export async function softDeleteSongbook(id: string): Promise<void> {
   await updateDoc(songbookRef(id), {

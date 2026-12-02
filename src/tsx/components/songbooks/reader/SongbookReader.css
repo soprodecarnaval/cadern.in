@@ -11,10 +11,14 @@
   background: var(--ds-paper);
 }
 
-/* In the page, the same side margins as the header (its --landing-gutter), and
-   the pages' space above the footer. */
+/* In the page, the same side margins as the header (its --landing-gutter). */
 .reader:not(.immersive) {
   padding-inline: clamp(16px, 3.23vw, 46.5px);
+}
+
+/* The pages' space above the footer, inside the song list: it ends the list
+   rather than leaving the page empty under it. */
+.reader:not(.immersive) .reader-index {
   padding-bottom: var(--ds-space-8);
 }
 
@@ -37,6 +41,13 @@
   overflow: auto;
 }
 
+/* Phones and tablets: the index scrolls with the page, not in its own box, so
+   its head sticks to the viewport. */
+.reader.narrow:not(.immersive),
+.reader.narrow:not(.immersive) .reader-index {
+  overflow: visible;
+}
+
 .reader-index-head {
   position: sticky;
   top: 0;
@@ -53,7 +64,14 @@
   gap: 0.5rem;
 }
 
-.reader-index-head .reader-index-title-group { flex-wrap: nowrap; }
+/* The title keeps its whole width and doesn't shrink: when the controls don't
+   fit beside it, they wrap to the next line instead of breaking the title
+   mid-word. */
+.reader-index-head .reader-index-title-group {
+  flex: 1 0 auto;
+  max-width: 100%;
+  flex-wrap: nowrap;
+}
 
 .reader-index-title {
   flex: 0 1 auto;

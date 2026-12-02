@@ -33,6 +33,8 @@ export const canEditSongbook = isAdmin;
 export const canDuplicateSongbook = isAdmin;
 export const canRepinSongbook = isEditor;
 export const canPublishSongbook = isOwner;
+// The title only: the slug, and so the songbook's URLs, never change.
+export const canRenameSongbook = isOwner;
 export const canDeleteSongbook = isOwner;
 
 export const INVITABLE_ROLES: InvitableRole[] = ["reviewer", "editor"];
