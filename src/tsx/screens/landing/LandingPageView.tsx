@@ -336,9 +336,11 @@ function AccountMenu({
         <Dropdown.Item as={Link} to={projectsPath()}>
           Meus Projetos
         </Dropdown.Item>
+        {/* Hidden until the favorites page exists:
         <Dropdown.Item as={Link} to={PLANNED.favoritos}>
           Meus Favoritos
         </Dropdown.Item>
+        */}
         <Dropdown.Item as="button" onClick={onSignOut}>
           Sair
         </Dropdown.Item>
