@@ -332,6 +332,9 @@
   scrollbar-width: none;
   margin-right: calc(-1 * var(--landing-gutter));
   padding-right: var(--landing-gutter);
+  /* Room for a hovered notebook's shadow, which the scroll box would clip. */
+  padding-bottom: 4px;
+  margin-bottom: -4px;
 }
 
 .landing-carousel-track::-webkit-scrollbar {
@@ -358,20 +361,31 @@
 }
 
 .landing-caderno-cover {
+  position: relative;
   aspect-ratio: 535 / 385;
-  border: 1px solid var(--landing-muted);
   border-radius: var(--landing-radius);
   background: var(--landing-muted);
   display: flex;
   align-items: flex-start;
   padding: 58px 28px 88px;
-  transition: transform 0.15s;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+/* The stroke, drawn over the cover's edge and multiplied with it: grey on
+   white covers, a darker shade of the cover's own colour elsewhere. */
+.landing-caderno-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--landing-muted);
+  border-radius: inherit;
+  mix-blend-mode: multiply;
+  pointer-events: none;
 }
 
 /* A cover image fills the shape; the spiral still sits on top of it. Light
    grey shows through covers with a transparent background. */
 .landing-caderno-cover.has-image {
-  position: relative;
   padding: 0;
   overflow: hidden;
   background: #f2f2f2;
@@ -411,8 +425,26 @@
   transform: none;
 }
 
-.landing-caderno:hover .landing-caderno-cover {
-  transform: translateY(-3px);
+/* Hover and keyboard focus lift the notebook with the hard black shadow,
+   like a focused action card. */
+.landing-caderno:hover .landing-caderno-cover,
+.landing-caderno:focus-visible .landing-caderno-cover {
+  transform: translateY(var(--ds-lift));
+  box-shadow: var(--ds-shadow-raised);
+}
+
+/* In place of the browser's focus ring. The doubled class wins over the
+   landing pages' outline. */
+.landing-caderno.landing-caderno:focus-visible {
+  outline: none;
+}
+
+/* Forced colors drop the shadow: keep a visible ring there. */
+@media (forced-colors: active) {
+  .landing-caderno:focus-visible .landing-caderno-cover {
+    outline: 3px solid CanvasText;
+    outline-offset: 2px;
+  }
 }
 
 .landing-caderno.is-loading .landing-caderno-cover {
