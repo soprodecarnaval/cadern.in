@@ -20,6 +20,7 @@
     "export-app:dist:win": "npm run export-app:build && node scripts/packaging/prepareExportAppPackage.mjs && electron-builder --win nsis --x64 --publish never",
     "export-app:dist:linux": "npm run export-app:build && node scripts/packaging/prepareExportAppPackage.mjs && electron-builder --linux AppImage --x64 --publish never",
     "verify:assets": "tsx --env-file=.env.local scripts/maintenance/verifyAssets.ts",
+    "covers:add": "tsx --env-file=.env.local scripts/maintenance/addSongbookCovers.ts",
     "migrate": "tsx --env-file=.env.local scripts/migrations/migrate.ts",
     "migrate:up": "npm run migrate -- --execute",
     "migrate:down": "npm run migrate -- --to",
