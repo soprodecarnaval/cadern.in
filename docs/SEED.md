@@ -12,10 +12,11 @@ Script para popular o banco de dados e o storage do cadern.in a partir de uma pa
   Alternativamente, defina `GOOGLE_APPLICATION_CREDENTIALS` apontando para um arquivo de chave de conta de serviço (em `secrets/`). Os scripts abortam se a chave ou o bucket forem de outro projeto que não `SCRIPTS_FIREBASE_PROJECT_ID`.
 - Arquivo `.env.local` na raiz do projeto com as seguintes variáveis:
   ```
-  SCRIPTS_CADERNIN_UID=<uid do usuário no Firebase>
   SCRIPTS_FIREBASE_PROJECT_ID=<id do projeto no Firebase>
   SCRIPTS_FIREBASE_STORAGE_BUCKET=<nome do bucket no Cloud Storage>
   ```
+- As operações que precisam do UID cadern.in leem `_meta/site.caderninUid`.
+  Para configurar o documento, siga o [runbook de identidade](milestones/collab-flow/DEPLOY.md#site-identity).
 
 ## Estrutura de pastas esperada
 

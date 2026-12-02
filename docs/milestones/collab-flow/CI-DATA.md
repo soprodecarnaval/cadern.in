@@ -14,8 +14,10 @@ the existing Firebase deployment permissions, plus `roles/datastore.user`,
 `roles/storage.objectAdmin` on their bucket, and `roles/firebaseauth.viewer` for
 migrations (member-name backfills read Auth).
 
-Existing environment variables `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`
-and `CADERNIN_UID` also configure migrations.
+Existing environment variables `FIREBASE_PROJECT_ID` and
+`FIREBASE_STORAGE_BUCKET` configure the migration target. The site's cadern.in
+UID comes from `_meta/site.caderninUid`, not from GitHub variables. Configure it
+before deploying the client and rules; see [DEPLOY.md](DEPLOY.md#site-identity).
 
 Restrict the GitHub environments' allowed branches to trusted branches. Anyone
 able to execute modified workflow code in these environments can use their keys.
@@ -106,10 +108,12 @@ otherwise triggers can modify copied data or recreate documents. Resume function
 after migration and rebuild published
 markers as described in DEPLOY.md. The script does not disable functions itself.
 
-The clone recursively copies all Firestore collections, including descendants
-of missing parent documents, and all Storage objects. It preserves timestamps,
-object paths and download tokens; rewrites Firebase/GCS bucket URLs and document
-references to the destination; maps CADERNIN's UID in document paths, fields and role maps.
+The clone recursively copies Firestore data, including descendants of missing
+parent documents, and all Storage objects. It preserves timestamps, object paths
+and download tokens; rewrites Firebase/GCS bucket URLs and document references
+to the destination; maps CADERNIN's UID in document paths, fields and role maps.
+It reads the UID from each database's `_meta/site` document and neither copies the
+source document nor deletes or overwrites the destination's.
 Other UIDs remain historical identifiers; their users are not copied into Auth.
 Storage file contents are copied byte-for-byte. External links or embedded URLs
 inside files are not rewritten.
@@ -126,7 +130,8 @@ Keep clone credentials locally. The production reader needs
 `roles/datastore.viewer`, `roles/storage.objectViewer` on the production bucket,
 and `roles/firebaseauth.viewer`. The staging writer needs `roles/datastore.user`,
 `roles/storage.objectAdmin` on its bucket, and `roles/firebaseauth.viewer`.
-Both mapped CADERNIN accounts must already exist in Auth.
+Both mapped CADERNIN accounts must already exist in Auth and be configured in
+their corresponding Firestore databases.
 
 The script independently reads `.env.<source>` and `.env.<destination>` from the
 repository root. Existing settings are used; no clone-specific env file is needed:
@@ -136,11 +141,10 @@ repository root. Existing settings are used; no clone-specific env file is neede
 | `GOOGLE_APPLICATION_CREDENTIALS` | Required service-account key path |
 | `SCRIPTS_FIREBASE_PROJECT_ID` | `VITE_FIREBASE_PROJECT_ID` |
 | `SCRIPTS_FIREBASE_STORAGE_BUCKET` | `VITE_FIREBASE_STORAGE_BUCKET` |
-| `SCRIPTS_CADERNIN_UID` | `VITE_CADERNIN_UID` |
 | `SCRIPTS_FIRESTORE_DATABASE_ID` | `VITE_FIRESTORE_DATABASE_ID`, then `(default)` |
 
 Relative key paths resolve from the repository root. Conflicting script/web
-project, bucket or UID values fail. Keys must belong to their configured projects.
+project or bucket values fail. Keys must belong to their configured projects.
 Shell env settings do not override either file. `.env.production` is also read to
 identify protected production resources. `local` uses its configured cloud
 resources; this command does not target emulators.

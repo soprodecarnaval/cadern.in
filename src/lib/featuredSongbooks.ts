@@ -10,9 +10,6 @@ const settingsSchema = z.object({
   songbookIds: z.array(z.string().min(1)).max(MAX_FEATURED_SONGBOOKS),
 });
 
-export const canCurateHome = (uid: string | undefined) =>
-  !!uid && uid === import.meta.env.VITE_CADERNIN_UID;
-
 /** Null means no choice has been saved; [] is an intentional empty carousel. */
 async function getFeaturedIds(): Promise<string[] | null> {
   const snap = await getDoc(doc(db, SETTINGS_PATH));

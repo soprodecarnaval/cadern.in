@@ -1,10 +1,16 @@
 import { DocumentReference, type Firestore } from "firebase-admin/firestore";
+import { SITE_IDENTITY_PATH } from "../../lib/siteIdentity";
 
 export interface CloneMapping {
   sourceBucket: string;
   targetBucket: string;
   sourceUid: string;
   targetUid: string;
+}
+
+/** These documents describe the destination, not the catalog being cloned. */
+export function isCloneableDocument(path: string): boolean {
+  return path !== SITE_IDENTITY_PATH && path !== "_meta/stagingClone";
 }
 
 export function clonePath(path: string, mapping: CloneMapping): string {

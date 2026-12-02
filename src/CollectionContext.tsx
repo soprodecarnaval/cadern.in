@@ -8,6 +8,7 @@ import {
 import { legacyIsOwner } from "./lib/roles";
 import { buildPublishedCollection, type LoadedCollection } from "./lib/publishedCollection";
 import { createCollectionSearch } from "./lib/collectionSearch";
+import { getCaderninUid } from "./lib/siteIdentity";
 import { toScoreViewModel } from "./lib/viewModels";
 import type { ScoreViewModel } from "../types/viewModels";
 import { FEATURE_FLAG_COLLAB_FLOW } from "./featureFlags";
@@ -15,8 +16,6 @@ import {
   CollectionContext,
   type CollectionStatus,
 } from "./useCollectionContext";
-
-const CADERNIN_UID = import.meta.env.VITE_CADERNIN_UID;
 
 async function loadPublishedCollection(): Promise<LoadedCollection> {
   const [projects, lineage] = await Promise.all([getAllProjects(), getAllScores()]);
@@ -27,14 +26,15 @@ async function loadCollection(): Promise<LoadedCollection> {
   if (FEATURE_FLAG_COLLAB_FLOW) {
     return loadPublishedCollection();
   }
-  const [projectDocs, songDocs, revisionDocs] = await Promise.all([
+  const [projectDocs, songDocs, revisionDocs, caderninUid] = await Promise.all([
     getAllProjects(),
     getAllScores(),
     getLatestScoreRevisions(),
+    getCaderninUid().catch(() => null), // Legacy display titles only.
   ]);
 
   const filteredProjectDocs = projectDocs.filter(
-    (p) => CADERNIN_UID && legacyIsOwner(p, CADERNIN_UID),
+    (p) => caderninUid && legacyIsOwner(p, caderninUid),
   );
 
   const projectTitles = new Map(

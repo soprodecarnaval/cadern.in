@@ -17,6 +17,7 @@ import type { Instrument } from "../../types/instrument";
 import { revisionSlug } from "../../src/lib/revisionId";
 import { slugify } from "../../src/lib/slugify";
 import { scoreRevisionStoragePath } from "../../src/lib/storagePaths";
+import { SITE_IDENTITY_PATH } from "../lib/siteIdentity";
 
 const PROJECT_ID = "demo-cadernin";
 const BUCKET = `${PROJECT_ID}.appspot.com`;
@@ -163,11 +164,13 @@ async function main(): Promise<void> {
   ][]) {
     const user = await getAuth().createUser({
       email: `${key}@dev.cadern.in`,
+      emailVerified: key === "owner",
       password: PASSWORD,
       displayName,
     });
     uids[key] = user.uid;
   }
+  await db.doc(SITE_IDENTITY_PATH).set({ caderninUid: uids.owner });
 
   let firstScoreIds: string[] = [];
   for (const project of PROJECTS) {

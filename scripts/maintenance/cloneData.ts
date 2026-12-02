@@ -4,8 +4,9 @@ import { cert, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, type CollectionReference, type DocumentData } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import { clonePath, cloneValue, type CloneMapping } from "./lib/cloneData";
+import { clonePath, cloneValue, isCloneableDocument, type CloneMapping } from "./lib/cloneData";
 import { loadCloneConfig, type CloneEnvironment } from "./lib/cloneConfig";
+import { requireCaderninUid } from "../lib/siteIdentity";
 
 function app(config: CloneEnvironment) {
   const credentials = JSON.parse(readFileSync(config.credentialsPath, "utf8"));
@@ -34,6 +35,7 @@ async function inventory(collections: CollectionReference[]): Promise<Map<string
       // listDocuments includes missing parents that still have subcollections.
       const refs = await collection.listDocuments();
       await parallel(refs, async (ref) => {
+        if (!isCloneableDocument(ref.path)) return;
         const snapshot = await ref.get();
         if (snapshot.exists) documents.set(ref.path, snapshot.data()!);
         next.push(...await ref.listCollections());
@@ -56,9 +58,12 @@ async function main() {
   const targetDb = getFirestore(target, config.target.databaseId);
   const sourceBucket = getStorage(source).bucket();
   const targetBucket = getStorage(target).bucket();
+  const [sourceUid, targetUid] = await Promise.all([
+    requireCaderninUid(sourceDb), requireCaderninUid(targetDb),
+  ]);
   const mapping: CloneMapping = {
     sourceBucket: sourceBucket.name, targetBucket: targetBucket.name,
-    sourceUid: config.source.uid, targetUid: config.target.uid,
+    sourceUid, targetUid,
   };
   await Promise.all([
     getAuth(source).getUser(mapping.sourceUid), getAuth(target).getUser(mapping.targetUid),
@@ -70,8 +75,8 @@ async function main() {
   ]);
   const mappedDocs = new Map<string, DocumentData>();
   for (const [path, value] of sourceDocs) {
-    if (path === "_meta/stagingClone") continue;
     const mappedPath = clonePath(path, mapping);
+    if (!isCloneableDocument(mappedPath)) throw new Error(`UID mapping collides with destination config at ${mappedPath}`);
     if (mappedDocs.has(mappedPath)) throw new Error(`UID mapping collides at ${mappedPath}`);
     mappedDocs.set(mappedPath, cloneValue(value, mapping, targetDb) as DocumentData);
   }
@@ -100,7 +105,6 @@ async function main() {
   const writer = targetDb.bulkWriter();
   const operations: Promise<unknown>[] = [];
   for (const path of targetDocs.keys()) {
-    if (path === "_meta/stagingClone") continue;
     if (!mappedDocs.has(path)) operations.push(writer.delete(targetDb.doc(path)));
   }
   for (const [path, value] of mappedDocs) operations.push(writer.set(targetDb.doc(path), value));

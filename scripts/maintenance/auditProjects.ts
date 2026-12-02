@@ -11,9 +11,10 @@
  */
 
 import { getFirestore } from "firebase-admin/firestore";
-import { CADERNIN_UID, FIRESTORE_DATABASE_ID } from "../lib/env";
+import { FIRESTORE_DATABASE_ID } from "../lib/env";
 import { initAdminApp } from "../lib/firebaseAdmin";
 import { authDisplayNames } from "../lib/authDisplayNames";
+import { requireCaderninUid } from "../lib/siteIdentity";
 
 interface ProjectRow {
   id: string;
@@ -28,6 +29,7 @@ interface ProjectRow {
 async function main(): Promise<void> {
   initAdminApp();
   const db = getFirestore(FIRESTORE_DATABASE_ID);
+  const caderninUid = await requireCaderninUid(db);
 
   const [schema, projects, scores, invitations] = await Promise.all([
     db.collection("_meta").doc("schema").get(),
@@ -37,7 +39,7 @@ async function main(): Promise<void> {
   ]);
 
   console.log(`schema version: ${schema.get("version") ?? "(none)"}`);
-  console.log(`CADERNIN uid:   ${CADERNIN_UID}\n`);
+  console.log(`CADERNIN uid:   ${caderninUid}\n`);
 
   const rows = new Map<string, ProjectRow>();
   for (const p of projects.docs) {
@@ -72,7 +74,7 @@ async function main(): Promise<void> {
     [...rows.values()].flatMap((r) => r.owners),
   );
   const ownerLabel = (uid: string) =>
-    uid === CADERNIN_UID ? "CADERNIN" : `${names.get(uid)} (${uid})`;
+    uid === caderninUid ? "CADERNIN" : `${names.get(uid)} (${uid})`;
 
   console.table(
     [...rows.values()].map((r) => ({
@@ -87,7 +89,7 @@ async function main(): Promise<void> {
   );
 
   const notCadernin = [...rows.values()].filter(
-    (r) => !(r.owners.length === 1 && r.owners[0] === CADERNIN_UID),
+    (r) => !(r.owners.length === 1 && r.owners[0] === caderninUid),
   );
   console.log(`\n${projects.size} projects, ${scores.size} scores`);
   console.log(`legacy top-level invitations: ${invitations.data().count}`);

@@ -57,6 +57,27 @@ gcloud storage rsync --recursive gs://cadernin-6c0d1-backups/storage/pre-collab-
 
 An import overwrites documents with the same path and leaves newer ones in place.
 
+## Site identity
+
+The site's cadern.in account is configured in `_meta/site.caderninUid`
+in each Firestore database. It is an existing, verified Firebase Auth user.
+Before deploying this change or running M6/M7, bootstrap the document using
+admin credentials for the intended project and database. The script is
+read-only by default; verify its target before adding `--execute`.
+
+```sh
+npx tsx --env-file=.env.prod-scripts.local scripts/maintenance/configureSiteIdentity.ts --uid='<legacy-owner-uid>'
+```
+
+Use the **existing owner** of the legacy catalog in production until M6/M7
+finish. Rerunning with the same UID is a no-op. To rotate, use `--uid='<new-uid>'`
+and `--replace='<expected-current-uid>'`: rehearse without `--execute`, then
+add it only in the approved window. This updates the site identity, not
+Firebase Auth or project roles. For launch sequencing and ownership transfer,
+see [023](../../tasks/023-production-deployment-plan/TASK.md). Confirm the
+new account can save carousel selections and the old one cannot, without
+rebuilding or redeploying.
+
 ## 1. Migration environment
 
 Migrations run with `npm run migrate` (dry run) and `npm run migrate:up`
@@ -69,7 +90,6 @@ cp .env.local .env.prod-scripts.local   # gitignored by *.local
 # edit .env.prod-scripts.local:
 #   SCRIPTS_FIREBASE_PROJECT_ID=cadernin-6c0d1
 #   SCRIPTS_FIREBASE_STORAGE_BUCKET=cadernin-6c0d1.firebasestorage.app
-#   SCRIPTS_CADERNIN_UID=<prod CADERNIN uid, from .env.production>
 #   GOOGLE_APPLICATION_CREDENTIALS=./secrets/service-account.cadernin-prod.json
 npx tsx --env-file=.env.prod-scripts.local scripts/migrations/migrate.ts             # dry run
 npx tsx --env-file=.env.prod-scripts.local scripts/migrations/migrate.ts --execute   # schema only; pending datasets block

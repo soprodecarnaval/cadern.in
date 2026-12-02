@@ -71,6 +71,12 @@ service cloud.firestore {
       allow list, write: if false; // Writes go through saveFeaturedSongbooks.
     }
 
+    // Dedicated public identity, not the rest of the operational metadata.
+    match /_meta/site {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
     match /projects/{projectId} {
       allow read: if true;
       // The creator's owner member doc is written in the same batch (see

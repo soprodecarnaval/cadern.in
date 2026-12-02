@@ -1,13 +1,14 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
 import { saveFeaturedSongbooksHandler } from "../src/saveFeaturedSongbooks";
+import { SITE_IDENTITY_PATH } from "../src/siteIdentity";
 import { resetFirestore, useEmulators } from "./emulator";
 
 const owner = { uid: "site-owner", emailVerified: true };
 const read = async () => (await getFirestore()
   .doc("siteSettings/featuredSongbooks").get()).data();
 const save = (ids: unknown) =>
-  saveFeaturedSongbooksHandler(owner, owner.uid, { songbookIds: ids });
+  saveFeaturedSongbooksHandler(owner, { songbookIds: ids });
 
 useEmulators();
 
@@ -15,6 +16,7 @@ beforeEach(async () => {
   await resetFirestore();
   const db = getFirestore();
   const batch = db.batch();
+  batch.set(db.doc(SITE_IDENTITY_PATH), { caderninUid: owner.uid });
   batch.set(db.doc("projects/live"), { deletedAt: null });
   batch.set(db.doc("projects/live/members/admin"), { role: "admin" });
   batch.set(db.doc("projects/archived"), { deletedAt: new Date() });
@@ -39,19 +41,38 @@ describe("saveFeaturedSongbooks", () => {
 
   it("denies wrong or unverified identity and missing config", async () => {
     const data = { songbookIds: ["a"] };
-    await expect(saveFeaturedSongbooksHandler(undefined, owner.uid, data))
+    await expect(saveFeaturedSongbooksHandler(undefined, data))
       .rejects.toMatchObject({ code: "unauthenticated" });
     for (const uid of ["admin", "visitor"]) {
       const caller = { uid, emailVerified: true };
-      await expect(saveFeaturedSongbooksHandler(caller, owner.uid, data))
+      await expect(saveFeaturedSongbooksHandler(caller, data))
         .rejects.toMatchObject({ code: "permission-denied" });
     }
     await expect(saveFeaturedSongbooksHandler(
-      { ...owner, emailVerified: false }, owner.uid, data,
+      { ...owner, emailVerified: false }, data,
     )).rejects.toMatchObject({ code: "permission-denied" });
-    await expect(saveFeaturedSongbooksHandler(owner, "", data))
+    const ref = getFirestore().doc(SITE_IDENTITY_PATH);
+    await ref.set({ caderninUid: "invalid/uid" });
+    await expect(saveFeaturedSongbooksHandler(owner, data))
+      .rejects.toMatchObject({ code: "permission-denied" });
+    await ref.delete();
+    await expect(saveFeaturedSongbooksHandler(owner, data))
       .rejects.toMatchObject({ code: "permission-denied" });
     expect(await read()).toBeUndefined();
+  });
+
+  it("follows the database rotation without changing memberships", async () => {
+    const newOwner = { ...owner, uid: "next-owner" };
+    await save(["a"]);
+    await getFirestore().doc(SITE_IDENTITY_PATH).update({
+      caderninUid: newOwner.uid,
+    });
+    await expect(save(["b"])).rejects.toMatchObject({
+      code: "permission-denied",
+    });
+    expect(await read()).toEqual({ songbookIds: ["a"] });
+    await saveFeaturedSongbooksHandler(newOwner, { songbookIds: ["b"] });
+    expect(await read()).toEqual({ songbookIds: ["b"] });
   });
 
   it("rejects malformed, duplicate, and over-limit lists", async () => {

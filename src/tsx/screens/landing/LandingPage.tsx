@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../../auth";
 import { FEATURE_FLAG_COLLAB_FLOW as collabEnabled } from "../../../featureFlags";
-import { canCurateHome, getHomeSongbooks } from "../../../lib/featuredSongbooks";
+import { getHomeSongbooks } from "../../../lib/featuredSongbooks";
+import { useCaderninUid } from "../../../lib/siteIdentity";
 import { withCovers } from "../../../lib/songbookCovers";
 import { useCollectionContext } from "../../../useCollectionContext";
 // Only articles with pages: the placeholders would lead to "not found".
@@ -14,6 +15,7 @@ export function LandingPage(props: {
   onOpenUserModal: (tab?: ProfileTab) => void;
 }) {
   const { currentUser, logout } = useAuth();
+  const caderninUid = useCaderninUid(collabEnabled && !!currentUser);
   const collection = useCollectionContext();
   const [songbooks, setSongbooks] = useState<LandingSongbooks>({
     status: "loading",
@@ -47,7 +49,7 @@ export function LandingPage(props: {
       {...props}
       currentUser={currentUser}
       collabEnabled={collabEnabled}
-      canEditFeatured={collabEnabled && canCurateHome(currentUser?.uid)}
+      canEditFeatured={!!caderninUid && currentUser?.uid === caderninUid}
       collection={collection}
       songbooks={songbooks}
       articles={articles}

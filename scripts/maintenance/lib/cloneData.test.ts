@@ -1,7 +1,7 @@
 import { initializeApp, deleteApp } from "firebase-admin/app";
 import { getFirestore, Timestamp, GeoPoint } from "firebase-admin/firestore";
 import { afterAll, describe, expect, it } from "vitest";
-import { clonePath, cloneValue } from "./cloneData";
+import { clonePath, cloneValue, isCloneableDocument } from "./cloneData";
 
 const app = initializeApp({ projectId: "demo-clone" }, "clone-tests");
 const db = getFirestore(app);
@@ -9,6 +9,11 @@ const mapping = { sourceBucket: "prod.bucket", targetBucket: "staging.bucket", s
 afterAll(() => deleteApp(app));
 
 describe("clone mapping", () => {
+  it("excludes destination-local documents from both inventories", () => {
+    expect(["_meta/site", "_meta/stagingClone", "_meta/schema", "projects/band"]
+      .filter(isCloneableDocument)).toEqual(["_meta/schema", "projects/band"]);
+  });
+
   it("maps member paths, role map keys and attribution without changing score IDs or prose", () => {
     expect(clonePath("projects/band/members/prod-user", mapping)).toBe("projects/band/members/staging-user");
     expect(clonePath("scores/prod-user-song", mapping)).toBe("scores/prod-user-song");

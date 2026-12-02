@@ -16,8 +16,9 @@
 import { getAuth, type UserRecord } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import { CADERNIN_UID, FIREBASE_PROJECT_ID, FIRESTORE_DATABASE_ID } from "../lib/env";
+import { FIREBASE_PROJECT_ID, FIRESTORE_DATABASE_ID } from "../lib/env";
 import { initAdminApp } from "../lib/firebaseAdmin";
+import { requireCaderninUid } from "../lib/siteIdentity";
 
 const PRODUCTION_PROJECT_ID = "cadernin-6c0d1";
 const EXPECTED_PROJECT_ID = "cadernin-staging";
@@ -48,11 +49,13 @@ async function main(): Promise<void> {
   initAdminApp();
   const db = getFirestore(FIRESTORE_DATABASE_ID);
   const bucket = getStorage().bucket();
+  const caderninUid = await requireCaderninUid(db);
+  await getAuth().getUser(caderninUid);
 
   const projectsSnap = await db.collection("projects").get();
   const deleteProjects = projectsSnap.docs.filter((p) => {
     const memberIds = (p.get("memberIds") as string[] | undefined) ?? [];
-    const isCaderninOnly = memberIds.length === 1 && memberIds[0] === CADERNIN_UID;
+    const isCaderninOnly = memberIds.length === 1 && memberIds[0] === caderninUid;
     return !isCaderninOnly;
   });
 
@@ -69,7 +72,7 @@ async function main(): Promise<void> {
   const deleteSongbooks = songbooksSnap.docs.filter((s) =>
     deleteSlugs.has(s.get("projectId") as string),
   );
-  const deleteUsers = allUsers.filter((u) => u.uid !== CADERNIN_UID);
+  const deleteUsers = allUsers.filter((u) => u.uid !== caderninUid);
 
   console.log(`${execute ? "EXECUTE" : "DRY RUN"} against ${FIREBASE_PROJECT_ID}\n`);
   console.log(`Projects to delete: ${deleteProjects.length}/${projectsSnap.size}`);

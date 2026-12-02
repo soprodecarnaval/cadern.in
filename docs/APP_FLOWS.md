@@ -20,9 +20,9 @@ flowchart TD
 ```
 
 `/curadoria` requires the collaborative flow flag and the verified cadern.in
-account. The save function checks the configured UID independently of the
-route. Visitors see the saved order of still-public songbooks; `/biblioteca`
-is not filtered by the carousel selection.
+account configured in `_meta/site.caderninUid`. The save function checks the
+current UID independently of the route. Visitors see the saved order of
+still-public songbooks; `/biblioteca` is not filtered by the carousel selection.
 
 ## Projects, scores, and review
 

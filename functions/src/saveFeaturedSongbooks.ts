@@ -1,8 +1,7 @@
 import { getFirestore } from "firebase-admin/firestore";
-import { defineString } from "firebase-functions/params";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { parseCaderninUid, SITE_IDENTITY_PATH } from "./siteIdentity";
 
-const caderninUid = defineString("CADERNIN_UID", { default: "" });
 // Mirrored in src/lib/featuredSongbookSelection.ts.
 const MAX_FEATURED_SONGBOOKS = 12;
 const SETTINGS_PATH = "siteSettings/featuredSongbooks";
@@ -15,31 +14,36 @@ const isDocumentId = (id: unknown): id is string =>
 /**
  * Validate and save the public carousel configuration.
  * @param {Caller | undefined} caller Caller identity.
- * @param {string} ownerUid Configured site owner UID.
  * @param {unknown} data Proposed ordered songbook IDs.
  * @return {Promise<void>}
  */
 export async function saveFeaturedSongbooksHandler(
   caller: Caller | undefined,
-  ownerUid: string,
   data: unknown,
 ): Promise<void> {
   if (!caller) {
     throw new HttpsError("unauthenticated", "Sign in to edit the carousel.");
   }
-  if (!ownerUid || caller.uid !== ownerUid || !caller.emailVerified) {
+  if (!caller.emailVerified) {
     throw new HttpsError("permission-denied", "Only the verified site owner.");
   }
-  const ids = (data as { songbookIds?: unknown } | null)?.songbookIds;
-  if (!Array.isArray(ids) || ids.length > MAX_FEATURED_SONGBOOKS ||
-      !ids.every(isDocumentId) ||
-      new Set(ids).size !== ids.length) {
-    throw new HttpsError("invalid-argument",
-      `Expected up to ${MAX_FEATURED_SONGBOOKS} distinct songbook IDs.`);
-  }
-
   const db = getFirestore();
   await db.runTransaction(async (transaction) => {
+    // Check the UID in the write transaction, including on retry after
+    // a concurrent identity change.
+    const identity = await transaction.get(db.doc(SITE_IDENTITY_PATH));
+    const ownerUid = parseCaderninUid(identity.get("caderninUid"));
+    if (caller.uid !== ownerUid) {
+      throw new HttpsError("permission-denied", "Only the site owner.");
+    }
+    const ids = (data as { songbookIds?: unknown } | null)?.songbookIds;
+    if (!Array.isArray(ids) || ids.length > MAX_FEATURED_SONGBOOKS ||
+        !ids.every(isDocumentId) ||
+        new Set(ids).size !== ids.length) {
+      throw new HttpsError("invalid-argument",
+        `Expected up to ${MAX_FEATURED_SONGBOOKS} distinct songbook IDs.`);
+    }
+
     const songbooks = ids.length ? await transaction.getAll(
       ...ids.map((id) => db.collection("songbooks").doc(id)),
     ) : [];
@@ -72,7 +76,6 @@ export const saveFeaturedSongbooks = onCall((request) =>
       uid: request.auth.uid,
       emailVerified: request.auth.token.email_verified === true,
     },
-    caderninUid.value(),
     request.data,
   ),
 );

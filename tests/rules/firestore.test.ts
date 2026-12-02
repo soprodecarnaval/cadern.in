@@ -44,6 +44,23 @@ async function seed(fn: (db: Firestore) => Promise<void>) {
 }
 
 describe("homepage curation", () => {
+  it("exposes only the site identity document and prevents all client edits", async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, "_meta", "site"), { caderninUid: OWNER });
+      await setDoc(doc(db, "_meta", "schema"), { version: "demo" });
+    });
+    const snap = await assertSucceeds(getDoc(doc(as(null), "_meta", "site")));
+    expect(snap.data()).toEqual({ caderninUid: OWNER });
+    await assertFails(getDocs(collection(as(null), "_meta")));
+    await assertFails(getDoc(doc(as(null), "_meta", "schema")));
+    await assertFails(getDoc(doc(as(OWNER), "_meta", "schema")));
+    for (const uid of [null, OWNER, ADMIN]) {
+      const ref = doc(as(uid), "_meta", "site");
+      await assertFails(setDoc(ref, { caderninUid: ADMIN }));
+      await assertFails(deleteDoc(ref));
+    }
+  });
+
   it("allows anonymous configuration reads but no direct writes or listing", async () => {
     await seed((db) => setDoc(doc(db, "siteSettings", "featuredSongbooks"), {
       songbookIds: ["public"],

@@ -28,8 +28,8 @@ documentos. `/biblioteca` usa a mesma consulta sem limite.
   publicados de qualquer projeto. A ordem salva é a exibida; sem duplicatas.
 - Restringir a tela e a escrita no backend à conta cadern.in. Usar o UID
   configurado para o ambiente como referência de identidade, com verificação
-  no servidor ou nas regras. `VITE_CADERNIN_UID` pode orientar a interface,
-  mas não autoriza uma escrita. Ser administrador de um projeto não dá acesso.
+  no servidor. A configuração lida pelo cliente orienta a interface, mas
+  não autoriza uma escrita. Ser administrador de um projeto não dá acesso.
 - O público continua podendo ler o carrossel. Se um item selecionado for
   despublicado ou excluído, ele some da página inicial sem expor dados privados
   e sem substituição automática. A tela de curadoria deve permitir removê-lo.
@@ -107,10 +107,9 @@ e alvos de 44 px. A lixeira é a mesma do editor de caderninhos.
 
 ## Implantação
 
-- Os workflows usam a variável `CADERNIN_UID` do ambiente GitHub tanto no
-  site (`VITE_CADERNIN_UID`) quanto nos parâmetros do Functions (`CADERNIN_UID`).
-  Para deploy manual, configurar também `CADERNIN_UID` em
-  `functions/.env.<project-id>`. Sem o parâmetro no servidor, não há escritas.
+- A [024](../024-database-cadernin-uid/TASK.md) centraliza a configuração em
+  `_meta/site.caderninUid`. Preencher o documento em cada ambiente antes do
+  deploy. Sem um UID válido no banco, não há escritas.
 - Implantar regras, função e site juntos. Não há migração: a ausência de
   `siteSettings/featuredSongbooks` mantém a seleção automática.
 - No ensaio da 023, verificar que não existe projeto com o slug reservado

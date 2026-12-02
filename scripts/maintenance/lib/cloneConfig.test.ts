@@ -9,7 +9,6 @@ function env(name: string, project: string, extra = "") {
   writeFileSync(join(root, `.env.${name}`), [
     `VITE_FIREBASE_PROJECT_ID=${project}`,
     `SCRIPTS_FIREBASE_STORAGE_BUCKET=${project}.firebasestorage.app`,
-    `VITE_CADERNIN_UID=${name}-uid`,
     `GOOGLE_APPLICATION_CREDENTIALS=./secrets/${name}.json`,
     extra,
   ].join("\n"));
@@ -28,11 +27,11 @@ describe("clone environment selection", () => {
     vi.stubEnv("SCRIPTS_FIREBASE_PROJECT_ID", "unrelated-shell-project");
     const config = loadCloneConfig(["--from=production", "--to=staging"], root);
     expect(config.execute).toBe(false);
-    expect(config.source).toMatchObject({ projectId: "prod-project", uid: "production-uid", databaseId: "(default)" });
-    expect(config.target).toMatchObject({ projectId: "stage-project", uid: "staging-uid", credentialsPath: join(root, "secrets/staging.json") });
+    expect(config.source).toMatchObject({ projectId: "prod-project", databaseId: "(default)" });
+    expect(config.target).toMatchObject({ projectId: "stage-project", credentialsPath: join(root, "secrets/staging.json") });
   });
   it("accepts local destinations, script settings and explicit execute", () => {
-    env("local", "local-project", "SCRIPTS_FIREBASE_PROJECT_ID=local-project\nSCRIPTS_CADERNIN_UID=local-uid\nSCRIPTS_FIRESTORE_DATABASE_ID=rehearsal");
+    env("local", "local-project", "SCRIPTS_FIREBASE_PROJECT_ID=local-project\nSCRIPTS_FIRESTORE_DATABASE_ID=rehearsal");
     expect(loadCloneConfig(["--to=local", "--execute", "--from=staging"], root)).toMatchObject({ execute: true, target: { databaseId: "rehearsal" } });
   });
   it.each([
