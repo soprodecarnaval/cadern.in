@@ -370,11 +370,8 @@ export function SongbookManagePageView({
           canRename={!editing && canRenameSongbook(role)}
           onRename={handleRename}
         />
-        {/* And what changed in it; not while editing. */}
-        <span className="text-muted">
-          versão #{revision.revisionNumber}
-          {!editing && revision.note && <> · {revision.note}</>}
-        </span>
+        {/* What changed in it shows in Histórico, not here. */}
+        <span className="text-muted">versão #{revision.revisionNumber}</span>
         {badges}
         {/* At the right edge; not while editing: the breadcrumb leads back. */}
         {!editing && (
