@@ -69,7 +69,7 @@ export const Unpublished: Story = {
 const labelScores = pinnedVersionItems.flatMap((item) =>
   item.type === "score" ? [item] : [],
 );
-export const PinnedVersionLabels: Story = {
+export const NoVersionLabels: Story = {
   args: {
     services: {
       ...services,
@@ -108,12 +108,8 @@ export const PinnedVersionLabels: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText("v3 · Ary Barroso")).toBeVisible();
-    await expect(
-      canvas.getByText("bloco-vizinho/v2 · Chiquinha Gonzaga"),
-    ).toBeVisible();
-    await expect(
-      canvas.queryByText("bloco-exemplo/v3 · Ary Barroso"),
-    ).toBeNull();
+    await expect(await canvas.findByText("Ary Barroso")).toBeVisible();
+    await expect(canvas.getByText("Chiquinha Gonzaga")).toBeVisible();
+    await expect(canvas.queryByText(/(^|\/)v\d+/)).toBeNull();
   },
 };

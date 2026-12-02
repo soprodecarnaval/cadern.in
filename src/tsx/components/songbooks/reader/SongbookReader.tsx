@@ -32,7 +32,6 @@ import {
   REMOVED_SCORES_NOTE,
   getScoreRevision,
   isSongbookSection,
-  songbookScoreVersionLabel,
 } from "../../../../lib/songbook";
 import "./SongbookReader.css";
 import searchIcon from "../../../../assets/brand/search.svg";
@@ -49,14 +48,13 @@ interface Song {
   number: number;
   title: string;
   composer: string;
-  versionLabel: string;
   section: number;
   parts: PartViewModel[];
 }
 
 type Entry =
   | { kind: "song"; song: Song }
-  | { kind: "deleted"; number: number; title: string; composer: string; versionLabel: string };
+  | { kind: "deleted"; number: number; title: string; composer: string };
 
 interface Group {
   // Scores listed before the first section have no title.
@@ -64,7 +62,7 @@ interface Group {
   entries: Entry[];
 }
 
-function buildBook(items: NumberedSongbookItemViewModel[], projectId?: string) {
+function buildBook(items: NumberedSongbookItemViewModel[]) {
   const groups: Group[] = [];
   const songs: Song[] = [];
   const current = () => {
@@ -84,7 +82,6 @@ function buildBook(items: NumberedSongbookItemViewModel[], projectId?: string) {
         number: item.index,
         title: item.score.title,
         composer: item.score.composer,
-        versionLabel: songbookScoreVersionLabel(item, projectId),
       });
       continue;
     }
@@ -94,7 +91,6 @@ function buildBook(items: NumberedSongbookItemViewModel[], projectId?: string) {
       number: item.index,
       title: item.score.title,
       composer: item.score.composer,
-      versionLabel: songbookScoreVersionLabel(item, projectId),
       section: groups.length - 1,
       parts: getScoreRevision(item).parts,
     };
@@ -142,14 +138,12 @@ const normalize = (s: string) =>
  */
 export function SongbookReader({
   title,
-  projectId,
   badges,
   items,
   actions,
   onDownloadPdf,
 }: {
   title: string;
-  projectId?: string;
   badges?: ReactNode;
   items: NumberedSongbookItemViewModel[];
   // Shown under the index header, e.g. the breadcrumb.
@@ -157,7 +151,7 @@ export function SongbookReader({
   // Builds and downloads the songbook's PDF for one instrument.
   onDownloadPdf?: (instrument: Instrument) => Promise<void>;
 }) {
-  const { groups, songs } = useMemo(() => buildBook(items, projectId), [items, projectId]);
+  const { groups, songs } = useMemo(() => buildBook(items), [items]);
   const instruments = useMemo(
     () =>
       // Piratas are read as their instrument, as they print.
@@ -858,7 +852,7 @@ function SongIndex({
       <span className="reader-row-n">{song.number}</span>
       <span className="reader-row-details">
         <span className="reader-row-t">{song.title}</span>
-        <span className="reader-row-meta">{song.versionLabel}{song.composer && ` · ${song.composer}`}</span>
+        {song.composer && <span className="reader-row-meta">{song.composer}</span>}
       </span>
       {showSection && groups[song.section].title && (
         <span className="reader-row-s">{groups[song.section].title}</span>
@@ -894,7 +888,7 @@ function SongIndex({
                 <span className="reader-row-n">{entry.number}</span>
                 <span className="reader-row-details">
                   <s className="reader-row-t">{entry.title}</s>
-                  <span className="reader-row-meta">{entry.versionLabel}{entry.composer && ` · ${entry.composer}`}</span>
+                  {entry.composer && <span className="reader-row-meta">{entry.composer}</span>}
                 </span>
               </div>
             ),

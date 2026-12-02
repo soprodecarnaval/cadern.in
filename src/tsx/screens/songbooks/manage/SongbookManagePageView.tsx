@@ -323,7 +323,6 @@ export function SongbookManagePageView({
     return (
       <components.SongbookReader
         title={songbook.title}
-        projectId={songbook.projectId}
         badges={badges}
         items={items}
         actions={
