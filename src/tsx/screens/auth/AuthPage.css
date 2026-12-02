@@ -1,0 +1,147 @@
+@import "../../../styles/tokens.css";
+
+/* Password recovery pages: one card centred on the page, drawn like the
+   branded modal (border, title over a divider). */
+
+.ds-auth-page {
+  display: flex;
+  justify-content: center;
+  padding: var(--ds-space-8) var(--ds-space-4) 64px;
+}
+
+.ds-auth-card {
+  width: 100%;
+  max-width: 480px;
+  background: var(--ds-paper);
+  border: var(--ds-border) solid var(--ds-ink);
+  border-radius: var(--ds-radius-modal);
+}
+
+.ds-auth-card-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 28px 14px;
+  border-bottom: 2px solid var(--ds-ink);
+}
+
+.ds-auth-card-header h1 {
+  margin: 0;
+  font-size: var(--ds-heading);
+  line-height: 30px;
+  font-weight: var(--ds-weight-heading);
+}
+
+.ds-auth-card-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--ds-yellow);
+}
+
+.ds-auth-card-icon.is-neutral {
+  background: var(--ds-surface-disabled);
+}
+
+.ds-auth-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 28px 28px;
+}
+
+.ds-auth-card-body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ds-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ds-auth-field label {
+  font-weight: var(--ds-weight-action);
+}
+
+.ds-auth-hint {
+  font-size: var(--ds-caption);
+  color: var(--ds-text-secondary);
+}
+
+.ds-auth-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--ds-caption);
+  color: var(--ds-invalid);
+}
+
+.ds-auth-error svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.ds-auth-password {
+  position: relative;
+}
+
+.ds-auth-password .ds-field {
+  padding-right: 56px;
+}
+
+/* The eye toggle sits inside the field and rises with it on focus. */
+.ds-auth-password .ds-auth-toggle {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  color: var(--ds-ink);
+  transition: transform 0.15s;
+}
+
+.ds-auth-password:has(.ds-field:focus) .ds-auth-toggle {
+  transform: translateY(calc(-50% + var(--ds-lift)));
+}
+
+.ds-auth-note {
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border-radius: var(--ds-radius-surface);
+  background: var(--ds-surface-disabled);
+  font-size: var(--ds-caption);
+}
+
+.ds-auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-3) 20px;
+}
+
+.ds-auth-actions .btn-link {
+  padding: 0;
+}
+
+.ds-auth-page .alert {
+  margin: 0;
+}
+
+@media (max-width: 575.98px) {
+  .ds-auth-page { padding-top: var(--ds-space-6); }
+  .ds-auth-card-header { padding-inline: 20px; }
+  .ds-auth-card-body { padding: 20px 20px 24px; }
+  .ds-auth-actions { flex-direction: column; align-items: stretch; gap: 14px; }
+  .ds-auth-actions .btn-primary { width: 100%; }
+  .ds-auth-actions .btn-link { align-self: center; padding: var(--ds-space-2); }
+}

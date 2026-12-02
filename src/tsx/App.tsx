@@ -15,6 +15,8 @@ import { ROUTE_PATTERNS, isReservedProjectSlug, isYearOnlySlug } from "../lib/ro
 import { CreateProjectPage } from "./screens/projects/create/CreateProjectPage";
 import { MeusProjetosPage } from "./screens/projects/list/MeusProjetosPage";
 import { NotFoundPage } from "./screens/not-found/NotFoundPage";
+import { NewPasswordPage } from "./screens/auth/NewPasswordPage";
+import { RecoverPasswordPage } from "./screens/auth/RecoverPasswordPage";
 import { ProjectSettingsPage } from "./screens/projects/settings/ProjectSettingsPage";
 import { PublicProjectPage } from "./screens/projects/detail/PublicProjectPage";
 import { ScorePage } from "./screens/scores/ScorePage";
@@ -178,6 +180,14 @@ function App() {
           element={
             <ContributePage inboxCount={inboxCount} onOpenUserModal={openUserModal} />
           }
+        />
+        <Route
+          path={ROUTE_PATTERNS.recoverPassword}
+          element={<RecoverPasswordPage onRequestLogin={() => openUserModal()} />}
+        />
+        <Route
+          path={ROUTE_PATTERNS.passwordAction}
+          element={<NewPasswordPage onRequestLogin={() => openUserModal()} />}
         />
         <Route path={ROUTE_PATTERNS.exporterDownload} element={<ExporterPage />} />
         <Route path={ROUTE_PATTERNS.score} element={<ScorePage />} />
