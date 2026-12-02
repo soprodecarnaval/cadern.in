@@ -7,6 +7,9 @@ import {
 } from "react";
 import { FirebaseError } from "firebase/app";
 import {
+  applyActionCode,
+  checkActionCode,
+  confirmPasswordReset,
   createUserWithEmailAndPassword,
   EmailAuthProvider,
   GoogleAuthProvider,
@@ -20,6 +23,7 @@ import {
   signOut,
   updatePassword as firebaseUpdatePassword,
   updateProfile,
+  verifyPasswordResetCode,
   type User,
 } from "firebase/auth";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
@@ -32,6 +36,11 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  /** Checks a reset link's code and returns the account's email. */
+  verifyResetCode: (code: string) => Promise<string>;
+  confirmNewPassword: (code: string, password: string) => Promise<void>;
+  /** Applies an email confirmation link's code and returns the email. */
+  confirmEmail: (code: string) => Promise<string>;
   register: (
     email: string,
     password: string,
@@ -77,6 +86,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const resetPassword = async (email: string) => {
     await sendPasswordResetEmail(auth, email);
+  };
+
+  const verifyResetCode = (code: string) =>
+    verifyPasswordResetCode(auth, code);
+
+  const confirmNewPassword = async (code: string, password: string) => {
+    await confirmPasswordReset(auth, code, password);
+  };
+
+  const confirmEmail = async (code: string) => {
+    const info = await checkActionCode(auth, code);
+    await applyActionCode(auth, code);
+    // Signed in as that account in this browser: let it in right away.
+    if (auth.currentUser && auth.currentUser.email === info.data.email) {
+      await refreshVerificationStatus();
+    }
+    return info.data.email ?? "";
   };
 
   const register = async (
@@ -167,6 +193,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         logout,
         resetPassword,
+        verifyResetCode,
+        confirmNewPassword,
+        confirmEmail,
         register,
         resendVerificationEmail,
         refreshVerificationStatus,

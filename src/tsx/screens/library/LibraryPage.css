@@ -46,11 +46,3 @@
   text-decoration-thickness: 4px;
   text-underline-offset: 3px;
 }
-
-.library-caderno:focus-visible {
-  outline: none;
-}
-
-.library-caderno:focus-visible .landing-caderno-cover {
-  box-shadow: 0 0 0 4px var(--landing-yellow);
-}

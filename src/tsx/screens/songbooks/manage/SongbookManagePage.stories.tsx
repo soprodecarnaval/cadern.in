@@ -1,7 +1,7 @@
 import { pinnedVersionItems } from "../../../../../.storybook/fixtures/components";
 import { availableScoreDoc, score } from "../../../../../.storybook/fixtures/screens";
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fn, screen, userEvent, within, waitFor } from "@storybook/test";
+import { expect, fireEvent, fn, screen, userEvent, within, waitFor } from "@storybook/test";
 import { SongbookManagePageView } from "./SongbookManagePageView";
 import { SongbookReader } from "../../../components/songbooks/reader/SongbookReader";
 import {
@@ -38,6 +38,50 @@ export const OwnerDetails: Story = {
     await expect([...actions.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Duplicar", "Editar", "Despublicar"]);
     await expect(canvas.queryByRole("link", { name: "Enviar partitura" })).toBeNull();
     await expect(canvas.getByRole("link", { name: "abrir no leitor" })).toBeVisible();
+  },
+};
+const renameSongbook = fn(() => Promise.resolve());
+const renameField = (canvasElement: HTMLElement) =>
+  within(canvasElement).findByRole("textbox", { name: "Nome do caderninho" });
+export const OwnerRename: Story = {
+  args: { services: { ...services, generateSongbookPdfs: generate, renameSongbook } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    renameSongbook.mockClear();
+    await userEvent.click(await canvas.findByRole("button", { name: "Renomear caderninho" }));
+    await expect(await renameField(canvasElement)).toHaveValue(songbook.title);
+    // A change event rather than typing: user-event's keystrokes don't
+    // reach this field's onChange in the story.
+    await fireEvent.change(await renameField(canvasElement), { target: { value: "  Carnaval BH 2026 " } });
+    const form = within((await renameField(canvasElement)).closest("form")!);
+    await userEvent.click(form.getByRole("button", { name: "Salvar" }));
+    // The title only, trimmed; the id (and so the slug) stays.
+    await waitFor(() => expect(renameSongbook).toHaveBeenCalledWith(songbook.id, "Carnaval BH 2026"));
+    await waitFor(() => expect(canvas.queryByRole("textbox", { name: "Nome do caderninho" })).toBeNull());
+  },
+};
+export const RenameCancelAndEmpty: Story = {
+  args: { services: { ...services, generateSongbookPdfs: generate, renameSongbook } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    renameSongbook.mockClear();
+    await userEvent.click(await canvas.findByRole("button", { name: "Renomear caderninho" }));
+    await fireEvent.change(await renameField(canvasElement), { target: { value: "   " } });
+    const form = within((await renameField(canvasElement)).closest("form")!);
+    await userEvent.click(form.getByRole("button", { name: "Salvar" }));
+    await expect(form.getByRole("alert")).toHaveTextContent("O nome não pode ficar vazio.");
+    await fireEvent.keyDown(await renameField(canvasElement), { key: "Escape" });
+    await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
+    await expect(canvas.queryByRole("textbox", { name: "Nome do caderninho" })).toBeNull();
+    await expect(renameSongbook).not.toHaveBeenCalled();
+  },
+};
+export const AdminNoRename: Story = {
+  args: { role: "admin" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("button", { name: "Editar" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Renomear caderninho" })).toBeNull();
   },
 };
 const openSection = async (canvasElement: HTMLElement) =>
@@ -141,6 +185,7 @@ export const ReviewerDetails: Story = {
     await expect(canvas.queryByRole("button", { name: /Duplicar/ })).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Editar" })).toBeNull();
     await expect(canvas.queryByRole("button", { name: /Publicar|Despublicar/ })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Renomear caderninho" })).toBeNull();
   },
 };
 export const Loading: Story = { args: { role: "loading" } };

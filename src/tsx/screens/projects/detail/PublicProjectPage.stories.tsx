@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fn, userEvent, within, waitFor } from "@storybook/test";
+import { expect, fireEvent, fn, userEvent, within, waitFor } from "@storybook/test";
 import { PublicProjectPageView } from "./PublicProjectPageView";
 import { bookRevision, pending, score, services, user, songbook } from "../../../../../.storybook/fixtures/screens";
 
@@ -185,7 +185,11 @@ export const CreateSuccess: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("button", { name: "Novo caderninho" }));
-    await userEvent.type(canvas.getByLabelText("Título do novo caderninho"), "Novo repertório");
+    await fireEvent.change(canvas.getByLabelText("Título do novo caderninho"), {
+      target: { value: "Novo repertório" },
+    });
+    // The address it will get, from the title.
+    await expect(await canvas.findByText(`${window.location.host}/bloco-exemplo/novo-repertorio`)).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Criar" }));
     // Into the new songbook's editor.
     await expect(await canvas.findByText("/bloco-exemplo/novo-repertorio/gerenciar?detalhes&editar")).toBeVisible();

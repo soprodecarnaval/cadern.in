@@ -832,11 +832,13 @@ describe("songbooks", () => {
     await assertSucceeds(list(as(REVIEWER), false));
   });
 
-  it("lets only the owner publish or delete, and admins rename", async () => {
+  it("lets only the owner publish, rename or delete", async () => {
     await seedSongbook();
     await assertFails(updateDoc(sbRef(as(ADMIN)), { isPublished: true }));
     await assertSucceeds(updateDoc(sbRef(as(OWNER)), { isPublished: true }));
-    await assertSucceeds(updateDoc(sbRef(as(ADMIN)), { title: "Outro" }));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), { title: "Outro" }));
+    await assertSucceeds(updateDoc(sbRef(as(OWNER)), { title: "Outro" }));
+    await assertFails(updateDoc(sbRef(as(OWNER)), { slug: "outro" }));
     await assertFails(updateDoc(sbRef(as(ADMIN)), { slug: "outro" }));
     await assertFails(deleteDoc(sbRef(as(OWNER))));
   });
