@@ -524,7 +524,12 @@ function SongbookTitle({
               setError("");
             }}
           >
-            <TbPencil className="tabler-icon" aria-hidden="true" />
+            {/* Baseline shift: 2px up, to sit with the title's capitals. */}
+            <TbPencil
+              className="tabler-icon"
+              aria-hidden="true"
+              style={{ transform: "translateY(-2px)" }}
+            />
           </Button>
         )}
       </span>
@@ -752,9 +757,6 @@ function SongbookContents({
                       {item.score.title}
                     </Link>
                   )}
-                  <div className="text-muted small text-break">
-                    {songbookScoreVersionLabel(item, projectId)}
-                  </div>
                 </td>
                 <td className="text-muted">{item.score.composer}</td>
                 <td className="text-end">
@@ -799,6 +801,13 @@ function SongbookContents({
                         </Button>
                       )}
                     </>
+                  )}
+                  {/* The pinned version, last on the row's line, so every
+                      row's version lines up on the right edge. */}
+                  {songbookScoreVersionLabel(item, projectId) && (
+                    <span className="text-muted small text-break ms-2">
+                      {songbookScoreVersionLabel(item, projectId)}
+                    </span>
                   )}
                 </td>
               </tr>
