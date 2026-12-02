@@ -10,8 +10,8 @@ Caderninhos em destaque
 Escolha quais caderninhos aparecem na página inicial e em que ordem.
 
 Em destaque (2 de 12)
-1. Carnaval 2026 · Na Tora         [Descer] [Remover]
-2. Festa Junina 2024 · Carnaval BH [Subir]  [Remover]
+1. [Alça] Carnaval 2026 · Na Tora         [Remover]
+2. [Alça] Festa Junina 2024 · Carnaval BH [Remover]
 
 Adicionar caderninhos publicados
 [Buscar por caderninho ou projeto               ]
@@ -20,10 +20,11 @@ Carnaval 2025 · Garota                         [Adicionar]
 [Voltar à página inicial]                    [Salvar destaques]
 ```
 
-Em telas estreitas, as ações ficam abaixo do título, sem reduzir a área
-clicável. **Subir** e **Descer** operam por teclado sem arrastar; o foco
-permanece associado ao item movido. A tela sinaliza quando a lista mudou,
-quando está salvando e se salvou ou falhou. Uma falha mantém o rascunho
+Em telas estreitas, as ações podem quebrar de linha sem reduzir a área
+clicável. A alça permite arrastar com mouse ou toque. No teclado, Espaço
+inicia e confirma, as setas movem o item e Escape cancela. A tela sinaliza
+quando a lista mudou, quando está salvando e se salvou ou falhou.
+Uma falha mantém o rascunho
 para nova tentativa. Um ID salvo que deixou de estar público aparece como
 item indisponível e removível; o público não vê esse item.
 

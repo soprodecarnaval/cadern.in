@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fn, userEvent, within } from "@storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "@storybook/test";
 import { HomeCurationPageView } from "./HomeCurationPageView";
 
 const choices = [
@@ -21,23 +21,40 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const Ready: Story = {};
+
 export const EditAndSave: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     const save = canvas.getByRole("button", { name: "Salvar destaques" });
     await expect(save).toBeDisabled();
-    const down = canvas.getByRole("button", { name: /^Descer: Carnaval 2026/ });
-    down.focus();
-    await userEvent.keyboard("{Enter}");
-    const items = within(canvas.getByRole("region", { name: /^Em destaque/ })).getAllByRole("listitem");
-    await expect(items[0]).toHaveTextContent("Festa Junina 2024");
-    await expect(items[1]).toHaveFocus();
+    const handle = canvas.getByRole("button", { name: /^Mover: Carnaval 2026/ });
+    const region = within(canvas.getByRole("region", { name: /^Em destaque/ }));
+    handle.focus();
+    await userEvent.keyboard(" {ArrowDown}");
+    await waitFor(() => expect(region.getAllByRole("listitem")[0]).toHaveTextContent("Festa Junina 2024"));
+    await userEvent.keyboard(" ");
+    await waitFor(() => expect(handle).toHaveFocus());
     await userEvent.type(canvas.getByRole("searchbox"), "musicas{Enter}");
     await expect(args.onSave).not.toHaveBeenCalled();
     await userEvent.click(canvas.getByRole("button", { name: /^Adicionar: Músicas de ensaio/ }));
     await userEvent.click(save);
     await expect(await canvas.findByText("Destaques salvos.")).toBeVisible();
     await expect(args.onSave).toHaveBeenCalledWith(["junina", "carnaval", "ensaio"]);
+  },
+};
+
+export const CancelReorder: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const region = within(canvas.getByRole("region", { name: /^Em destaque/ }));
+    const handle = region.getByRole("button", { name: /^Mover: Carnaval 2026/ });
+    handle.focus();
+    await userEvent.keyboard(" {ArrowDown}");
+    await waitFor(() => expect(region.getAllByRole("listitem")[0]).toHaveTextContent("Festa Junina 2024"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(region.getAllByRole("listitem")[0]).toHaveTextContent("Carnaval 2026"));
+    await expect(canvas.getByRole("button", { name: "Salvar destaques" })).toBeDisabled();
   },
 };
 

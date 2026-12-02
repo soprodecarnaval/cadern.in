@@ -51,8 +51,9 @@ documentos. `/biblioteca` usa a mesma consulta sem limite.
   projeto não acessam a tela por URL direta nem alteram a seleção pelo backend.
 - Em uma sessão anônima, conferir seleção e ordem após recarregar, remoção de
   itens despublicados/excluídos e catálogo completo na biblioteca.
-- No Storybook, revisar seleção, ordem por teclado, vazio, erro de leitura e
-  falha ao salvar. Testar os estados em telas estreitas e largas.
+- No Storybook e no navegador, revisar seleção, arrastar por mouse, toque e
+  teclado, cancelamento, vazio, erro de leitura e falha ao salvar. Testar
+  os estados em telas estreitas e largas.
 
 ## Execução
 
@@ -88,6 +89,19 @@ de curadoria e integração no carrossel. Validar com emuladores e Storybook.
   visibilidade: `review-request-inbox` e `print-with-fallback`.
 - Sem teste em Firebase real. A implantação e a seleção inicial em produção
   continuam como passos do plano 023.
+
+### Ajuste após revisão
+
+Os botões de ordenação deram lugar a uma alça de arraste do `@dnd-kit`.
+A ordem muda no rascunho; **Salvar destaques** continua gravando a lista.
+Espaço e setas movem pelo teclado, Escape cancela e o foco volta para a alça.
+
+- Chromium: arraste com mouse e com toque simulado a 390 px, alteração do
+  rascunho e gravação via callback de Storybook. As stories também verificam
+  confirmação por teclado, foco e cancelamento.
+- Lint, tipagem do site e Storybook, builds e `git diff --check` passaram.
+  `npm run test:storybook`: 277 de 279 stories passaram, incluindo todas as
+  da curadoria; as duas falhas fora do escopo continuam as mesmas.
 
 ## Implantação
 

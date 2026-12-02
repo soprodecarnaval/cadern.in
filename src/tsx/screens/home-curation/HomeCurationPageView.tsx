@@ -1,4 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { Accessibility } from "@dnd-kit/dom";
+import { isSortable } from "@dnd-kit/dom/sortable";
+import { DragDropProvider, type DragEndEvent } from "@dnd-kit/react";
+import { useSortable } from "@dnd-kit/react/sortable";
+import { useRef, useState } from "react";
 import { MAX_FEATURED_SONGBOOKS } from "../../../lib/featuredSongbookSelection";
 import { ROUTE_PATTERNS } from "../../../lib/routes";
 import { Button } from "../../atoms/Button";
@@ -47,10 +51,8 @@ function CurationForm({ choices, initialIds, configured, onSave }: Draft & {
   const [savedIds, setSavedIds] = useState<string[] | null>(configured ? initialIds : null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const selectedList = useRef<HTMLOListElement>(null);
   const selectedHeading = useRef<HTMLHeadingElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  const focusIndex = useRef<number | null>(null);
   const byId = new Map(choices.map((choice) => [choice.id, choice]));
   const changed = savedIds === null || savedIds.length !== ids.length ||
     savedIds.some((id, index) => id !== ids[index]);
@@ -61,25 +63,18 @@ function CurationForm({ choices, initialIds, configured, onSave }: Draft & {
     !ids.includes(id) && searchKey(`${title} ${projectTitle}`).includes(term),
   );
 
-  // Moving a keyed row can detach the focused DOM node. Restore focus
-  // after the reordered rows have committed, including at the boundaries.
-  useLayoutEffect(() => {
-    if (focusIndex.current !== null) {
-      (selectedList.current?.children.item(focusIndex.current) as HTMLElement | null)?.focus();
-      focusIndex.current = null;
-    }
-  }, [ids]);
-
   function update(next: string[]) {
     setStatus("idle");
     setIds(next);
   }
 
-  function move(index: number, by: -1 | 1) {
-    const nextIndex = index + by;
+  function reorder({ canceled, operation: { source } }: DragEndEvent) {
+    if (canceled || !isSortable(source) || source.index === source.initialIndex) { return; }
+    // The sortable plugin tracks the destination index and previews it in the
+    // DOM. Commit the same order to the draft only after a completed drag.
     const next = [...ids];
-    [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
-    focusIndex.current = nextIndex;
+    const [moved] = next.splice(source.initialIndex, 1);
+    next.splice(source.index, 0, moved);
     update(next);
   }
 
@@ -101,31 +96,47 @@ function CurationForm({ choices, initialIds, configured, onSave }: Draft & {
           Em destaque ({ids.length} de {MAX_FEATURED_SONGBOOKS})
         </h2>
         {ids.length === 0 && <p>Nenhum caderninho selecionado.</p>}
+        {ids.length > 1 && <p>Arraste pela alça para mudar a ordem.</p>}
         {unavailable && <p role="status">Remova os caderninhos indisponíveis antes de salvar.</p>}
-        <ol className="home-curation-list" ref={selectedList}>
-          {ids.map((id, index) => {
-            const book = byId.get(id);
-            const label = book ? `${book.title} · ${book.projectTitle}` : "Caderninho indisponível";
-            return (
-              <li key={id} tabIndex={-1}>
-                <div className="home-curation-row">
-                  <span>{label}</span>
-                  <div className="home-curation-actions">
-                    <Button size="sm" variant="secondary" disabled={saving || index === 0}
-                      aria-label={`Subir: ${label}`} onClick={() => move(index, -1)}>Subir</Button>
-                    <Button size="sm" variant="secondary" disabled={saving || index === ids.length - 1}
-                      aria-label={`Descer: ${label}`} onClick={() => move(index, 1)}>Descer</Button>
-                    <Button size="sm" variant="danger-secondary" disabled={saving}
-                      aria-label={`Remover: ${label}`} onClick={() => {
-                        selectedHeading.current?.focus();
-                        update(ids.filter((selected) => selected !== id));
-                      }}>Remover</Button>
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        <DragDropProvider
+          plugins={(defaults) => [
+            ...defaults.filter((plugin) => plugin !== Accessibility),
+            Accessibility.configure({
+              screenReaderInstructions: {
+                draggable: "Pressione Espaço para mover, use as setas acima e abaixo, pressione Espaço para soltar ou Escape para cancelar.",
+              },
+              announcements: {
+                dragstart: () => "Movendo caderninho.",
+                dragend: ({ canceled, operation: { source } }: DragEndEvent) =>
+                  canceled || !isSortable(source)
+                    ? "Movimento cancelado."
+                    : `Caderninho na posição ${source.index + 1}.`,
+              },
+            }),
+          ]}
+          onDragEnd={reorder}
+        >
+          <ol className="home-curation-list">
+            {ids.map((id, index) => {
+              const book = byId.get(id);
+              const label = book ? `${book.title} · ${book.projectTitle}` : "Caderninho indisponível";
+              return (
+                <FeaturedRow
+                  key={id}
+                  id={id}
+                  index={index}
+                  label={label}
+                  saving={saving}
+                  canDrag={ids.length > 1 && !saving}
+                  onRemove={() => {
+                    selectedHeading.current?.focus();
+                    update(ids.filter((selected) => selected !== id));
+                  }}
+                />
+              );
+            })}
+          </ol>
+        </DragDropProvider>
       </section>
 
       <section aria-labelledby="available-heading">
@@ -162,5 +173,33 @@ function CurationForm({ choices, initialIds, configured, onSave }: Draft & {
         </Button>
       </div>
     </div>
+  );
+}
+
+function FeaturedRow({ id, index, label, saving, canDrag, onRemove }: {
+  id: string;
+  index: number;
+  label: string;
+  saving: boolean;
+  canDrag: boolean;
+  onRemove: () => void;
+}) {
+  const { ref, handleRef } = useSortable({ id, index, disabled: !canDrag });
+  return (
+    <li ref={ref}>
+      <div className="home-curation-row">
+        <div className="home-curation-label">
+          <Button ref={handleRef} className="home-curation-handle" variant="text"
+            disabled={!canDrag} aria-label={`Mover: ${label}`}>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <path d="M4 5h10M4 9h10M4 13h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </Button>
+          <span>{label}</span>
+        </div>
+        <Button size="sm" variant="danger-secondary" disabled={saving}
+          aria-label={`Remover: ${label}`} onClick={onRemove}>Remover</Button>
+      </div>
+    </li>
   );
 }

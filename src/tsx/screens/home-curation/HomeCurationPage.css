@@ -23,6 +23,28 @@
   overflow-wrap: anywhere;
 }
 
+.home-curation-label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--ds-space-2);
+}
+
+.home-curation .home-curation-handle {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.home-curation .home-curation-handle:active {
+  cursor: grabbing;
+}
+
 .home-curation-actions {
   display: flex;
   flex-wrap: wrap;
