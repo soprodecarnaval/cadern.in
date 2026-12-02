@@ -1,5 +1,6 @@
 import "html-midi-player";
 import { useEffect, useRef } from "react";
+import { PAUSE_ICON_PATH, PLAY_ICON_PATH } from "./playerIconPaths";
 import "./MidiPlayer.css";
 
 export type SoundFont = "chrono_trigger" | "sgm_plus";
@@ -34,6 +35,18 @@ export function MidiPlayer({ src, soundFont = "sgm_plus", onPlaybackTime }: Midi
     const el = ref.current;
     return () => { el?.stop?.(); };
   }, []);
+
+  // html-midi-player draws its own play and pause ("stop") icons, inside its
+  // shadow root and with no part to style: redraw them as the design's.
+  useEffect(() => {
+    const root = ref.current?.shadowRoot;
+    for (const [name, path] of [["play", PLAY_ICON_PATH], ["stop", PAUSE_ICON_PATH]]) {
+      const icon = root?.querySelector(`.${name}-icon svg`);
+      // 12px, centered in the 24px box the player lays its icons out in.
+      icon?.setAttribute("viewBox", "-12 -12 48 48");
+      icon?.querySelector("path")?.setAttribute("d", path);
+    }
+  }, [src]);
 
   useEffect(() => {
     const el = ref.current;
@@ -89,7 +102,9 @@ export function MidiPlayer({ src, soundFont = "sgm_plus", onPlaybackTime }: Midi
 
   if (!src) {
     return <div className="midi-player-pending" role="status">
-      <button type="button" aria-label="Reproduzir" disabled>▶</button>
+      <button type="button" aria-label="Reproduzir" disabled>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={PLAY_ICON_PATH} /></svg>
+      </button>
       <span>Carregando áudio…</span>
     </div>;
   }

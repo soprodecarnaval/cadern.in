@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { representativeCoverUrl, saveSongbookCovers } from "./songbookCovers";
-import { createSongbookRevision, type WithId } from "./db";
+import { createSongbookRevision, getSongbookRevision, type WithId } from "./db";
 import { ref, uploadBytes } from "firebase/storage";
 import type { User } from "firebase/auth";
 import type { SongbookDoc, SongbookRevisionDoc } from "../../types/docs";
@@ -13,6 +13,8 @@ vi.mock("firebase/storage", () => ({
 }));
 vi.mock("./db", () => ({
   createSongbookRevision: vi.fn().mockResolvedValue("r2"),
+  getSongbook: vi.fn().mockResolvedValue({ currentRevisionId: "r1" }),
+  getSongbookRevision: vi.fn(),
   newSongbookRevisionId: () => "r2",
 }));
 
@@ -26,9 +28,9 @@ describe("project-scoped cover uploads", () => {
   it("stores new covers in the project namespace and preserves existing legacy covers", async () => {
     const oldCover = { path: "songbooks/acervo~carnaval/r1/covers/trombone.png", url: "https://example.com/legacy-cover" };
     const current = { entries: [], pins: { song: "r1" }, covers: { trombone: oldCover } } as unknown as SongbookRevisionDoc;
+    vi.mocked(getSongbookRevision).mockResolvedValue(current as WithId<SongbookRevisionDoc>);
     const saved = await saveSongbookCovers({
       songbook: { id: "acervo~carnaval", projectId: "acervo", title: "Carnaval" } as WithId<SongbookDoc>,
-      current,
       added: new Map([["trompete", file("trompete.png")]]),
       removed: [],
       user: { uid: "owner" } as User,
@@ -56,9 +58,28 @@ describe("cover save failures and isolation", () => {
   } as unknown as SongbookRevisionDoc;
   const input = {
     songbook: { id: "project~book", projectId: "project", title: "Book" } as WithId<SongbookDoc>,
-    current,
     user: { uid: "owner" } as User,
   };
+  beforeEach(() => {
+    vi.mocked(getSongbookRevision).mockResolvedValue(current as WithId<SongbookRevisionDoc>);
+  });
+
+  it("saves print settings changed along with the covers in the same revision", async () => {
+    const print = { fallbacks: [], backSheetPageNumber: true, antiAssedioPages: false };
+    await saveSongbookCovers({ ...input, added: new Map(), removed: ["flauta"], print });
+    expect(createSongbookRevision).toHaveBeenCalledTimes(1);
+    const [, content, revision] = vi.mocked(createSongbookRevision).mock.calls[0];
+    expect(content.print).toEqual(print);
+    expect(revision.note).toBe("Configurações de impressão; capas: sem flauta");
+  });
+
+  it("uploads nothing when the current revision can't be read", async () => {
+    vi.mocked(getSongbookRevision).mockResolvedValue(null);
+    await expect(saveSongbookCovers({ ...input,
+      added: new Map([["flauta", file("cover.png")]]), removed: [],
+    })).rejects.toThrow("versão atual");
+    expect(uploadBytes).not.toHaveBeenCalled();
+  });
 
   it("removes only the selected instrument and preserves pins and other covers", async () => {
     const saved = await saveSongbookCovers({ ...input, added: new Map(), removed: ["flauta"] });

@@ -1,5 +1,4 @@
 import { useParams } from "react-router-dom";
-import { useAuth } from "../../../../auth";
 import * as db from "../../../../lib/db";
 import { useMemberRole } from "../../../../lib/useMemberRole";
 import { generateSongbookPdfs } from "../../../../lib/generateSongbookPdfs";
@@ -10,13 +9,11 @@ const services = { ...db, loadPinnedScores, generateSongbookPdfs };
 const components = { SongbookReader };
 export function SongbookPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { currentUser } = useAuth();
   const role = useMemberRole(slug);
   return (
     <SongbookPageView
       services={services}
       components={components}
-      currentUser={currentUser}
       role={role}
     />
   );

@@ -53,6 +53,11 @@ describe("printableInstruments", () => {
       .toEqual([{ instrument: "trombone" }, { instrument: "tuba", via: "trombone" }]);
   });
 
+  it("lists pirata parts under their instrument", () => {
+    expect(printableInstruments(section(["trompete pirata"], ["trompete", "trombone pirata"]), { print }))
+      .toEqual([{ instrument: "trompete" }, { instrument: "trombone" }, { instrument: "tuba", via: "trombone" }]);
+  });
+
   it("leaves out a fallback that isn't enabled or has no parts", () => {
     expect(printableInstruments(section(["trompete"]), { print }))
       .toEqual([{ instrument: "trompete" }]);

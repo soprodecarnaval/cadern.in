@@ -5,3 +5,12 @@ h3.songbook-editor-title {
   font-weight: 700;
   line-height: 30px;
 }
+
+/* The title, and the count of sections and songs at the right edge. */
+.songbook-editor-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 0.5rem;
+}

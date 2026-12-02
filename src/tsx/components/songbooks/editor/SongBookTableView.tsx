@@ -36,11 +36,23 @@ export interface SongBookTableProps {
   showSort?: boolean;
   /** Off where adding a section lives in a toolbar instead. */
   showAddSection?: boolean;
+  /** Off where the count is shown beside a title instead. */
+  showCount?: boolean;
   onManualReorder?: () => void;
   onSectionsCollapsedChange?: (state: SectionsCollapsed) => void;
-  /** Beside the count, in place of "Limpar tudo" (e.g. the edit screen's
+  /** Below the list, in place of "Limpar tudo" (e.g. the edit screen's
    *  "Cancelar"). */
   countAction?: import("react").ReactNode;
+}
+
+/** How many sections and songs a songbook has. */
+export function SongbookCount({ rows }: { rows: SongbookItemViewModel[] }) {
+  return (
+    <p className="m-0">
+      {rows.filter(isSongbookSection).length} seções e{" "}
+      {rows.filter((r) => !isSongbookSection(r)).length} músicas
+    </p>
+  );
 }
 
 const SongBookTableView = forwardRef<
@@ -62,6 +74,7 @@ const SongBookTableView = forwardRef<
       showSectionsByStyle = true,
       showSort = true,
       showAddSection = true,
+      showCount = true,
       onManualReorder,
       onSectionsCollapsedChange,
       countAction,
@@ -171,13 +184,10 @@ const SongBookTableView = forwardRef<
           onUpdate={handleUpdateScore}
           onSectionsCollapsedChange={onSectionsCollapsedChange}
         />
-        <div className="d-flex justify-content-between align-items-center gap-2 mt-4">
-          <p className="m-0">
-            {rows.filter(isSongbookSection).length} seções e{" "}
-            {rows.filter((r) => !isSongbookSection(r)).length} músicas
-          </p>
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4">
+          {showCount && <SongbookCount rows={rows} />}
           {countAction ?? (
-            <Button className="songbook-clear" onClick={handleClear}>
+            <Button className="songbook-clear ms-auto" onClick={handleClear}>
               Limpar tudo
             </Button>
           )}

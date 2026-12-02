@@ -1,4 +1,4 @@
-import { zInstrument, type Instrument } from "../../types/instrument";
+import { partsFor, printInstruments, type Instrument } from "../../types/instrument";
 import type {
   ScoreViewModel,
   ScoreRevisionViewModel,
@@ -6,8 +6,6 @@ import type {
   SongbookScoreViewModel,
 } from "../../types/viewModels";
 import { isSongbookSection, getScoreRevision } from "./songbook";
-
-export const allInstruments = zInstrument.options.filter((instrument) => !instrument.endsWith(" pirata"));
 
 // Fallback instrument mapping: when primary instrument is missing, use fallback
 export const instrumentFallbacks: Partial<Record<Instrument, Instrument>> = {
@@ -44,19 +42,16 @@ export function computeInstrumentStats(
   const totalScores = scores.length;
   const stats: InstrumentStat[] = [];
 
-  for (const instrument of allInstruments) {
-    const count = scores.filter((s) =>
-      getScoreRevision(s).parts?.some((p) => p.instrument === instrument),
-    ).length;
+  const countFor = (instrument: Instrument, fallback?: Instrument) =>
+    scores.filter((s) => partsFor(getScoreRevision(s).parts, instrument, fallback).length > 0).length;
+
+  for (const instrument of printInstruments) {
+    const count = countFor(instrument);
 
     const fallback = instrumentFallbacks[instrument];
     let countWithFallback: number | undefined;
     if (fallback) {
-      countWithFallback = scores.filter(
-        (s) =>
-          getScoreRevision(s).parts?.some((p) => p.instrument === instrument) ||
-          getScoreRevision(s).parts?.some((p) => p.instrument === fallback),
-      ).length;
+      countWithFallback = countFor(instrument, fallback);
     }
 
     if (count > 0 || (countWithFallback && countWithFallback > 0)) {

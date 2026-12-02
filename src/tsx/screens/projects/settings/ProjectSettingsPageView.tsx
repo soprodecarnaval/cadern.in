@@ -240,7 +240,7 @@ export function ProjectSettingsPageView({
 
   return (
     <Page className="mt-4" style={{ maxWidth: 680 }}>
-      <ProjectBreadcrumb signedIn project={{ id: project.id, title: project.title }} current="Configurações" />
+      <ProjectBreadcrumb member project={{ id: project.id, title: project.title }} current="Configurações" />
       <h2 className="mb-4">Configurações: {project.title}</h2>
 
       {/* Title */}

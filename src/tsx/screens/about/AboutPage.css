@@ -1,12 +1,11 @@
-/* Sobre: text and a contact form on the left, an image on the right. On
-   narrow screens the image falls between the text and the form. */
+/* Sobre: text and a contact form on the left, an image as tall as the text on
+   the right. On narrow screens the image falls between the text and the form. */
 .about {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
-  grid-template-rows: auto 1fr;
   grid-template-areas:
     "text image"
-    "contact image";
+    "contact .";
   gap: 0 clamp(48px, 10vw, 140px);
   align-items: start;
   max-width: 1280px;
@@ -28,6 +27,11 @@
   margin: 0 0 24px;
 }
 
+/* So the image ends with the last line. */
+.about-text p:last-child {
+  margin-bottom: 0;
+}
+
 /* The article pages' title size. */
 .about-text .about-headline {
   font-size: clamp(2rem, 4.4vw, 3.25rem);
@@ -41,8 +45,9 @@
 .about-image {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 949 / 1265;
+  /* The text alone sets the row's height; the photo is cropped to it. */
+  height: 0;
+  min-height: 100%;
   object-fit: cover;
   border-radius: 8px;
   grid-area: image;
@@ -50,7 +55,7 @@
 
 .about-contact {
   grid-area: contact;
-  margin-top: 56px;
+  margin-top: 80px;
 }
 
 .about-form {
@@ -78,7 +83,6 @@
 @media (max-width: 767px) {
   .about {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
     grid-template-areas:
       "text"
       "image"
@@ -86,8 +90,10 @@
   }
 
   .about-image {
+    height: auto;
+    min-height: 0;
     aspect-ratio: 4 / 3;
-    margin-top: 8px;
+    margin-top: 32px;
   }
 
   .about-contact {

@@ -50,6 +50,14 @@ function ProjectCard({
       .then((scores) => setScoreCount(scores.length));
   }, [project.id, services]);
 
+  // Members also see the unpublished ones.
+  const [songbookCount, setSongbookCount] = useState<number | null>(null);
+  useEffect(() => {
+    void services
+      .getProjectSongbooks(project.id, { publishedOnly: false })
+      .then((songbooks) => setSongbookCount(songbooks.length));
+  }, [project.id, services]);
+
   return (
     <Card className="h-100">
       <Card.Body>
@@ -65,21 +73,16 @@ function ProjectCard({
           <small>/{project.slug}</small>
         </Card.Subtitle>
         <div className="text-muted mb-3">
-          {scoreCount === null ? (
+          {scoreCount === null || songbookCount === null ? (
             <Spinner animation="border" size="sm" />
           ) : (
-            `${scoreCount} partitura${scoreCount !== 1 ? "s" : ""}`
+            `${songbookCount} caderninho${songbookCount !== 1 ? "s" : ""} · ${scoreCount} partitura${scoreCount !== 1 ? "s" : ""}`
           )}
         </div>
         <div className="d-flex flex-wrap gap-2">
           <Link to={projectPath(project.slug)} size="sm" variant="secondary">
               Ver
             </Link>
-          {FEATURE_FLAG_BROWSER_UPLOAD && myRole !== "loading" && isEditor(myRole) && (
-            <Link to={uploadPath({ projectId: project.id })} size="sm" variant="secondary">
-              Enviar partitura
-            </Link>
-          )}
           {myRole !== "loading" && isAdmin(myRole) && (
             <Link to={projectSettingsPath(project.slug)} size="sm" variant="secondary">
                 Configurações
@@ -93,7 +96,7 @@ function ProjectCard({
 
 export type MeusProjetosPageServices = Pick<
   typeof import("../../../../lib/db"),
-  "getUserMemberProjects" | "getProjectScores" | "getMemberRole"
+  "getUserMemberProjects" | "getProjectScores" | "getProjectSongbooks" | "getMemberRole"
 >;
 
 export function MeusProjetosPageView({

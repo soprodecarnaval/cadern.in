@@ -37,9 +37,23 @@ export const OwnerDetails: Story = {
     const actions = canvas.getByRole("button", { name: "Editar" }).parentElement!;
     await expect([...actions.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Duplicar", "Editar", "Despublicar"]);
     await expect(canvas.queryByRole("link", { name: "Enviar partitura" })).toBeNull();
-    // Print settings live in Editar (037); Gerenciar keeps its links.
-    await expect(canvas.queryByRole("button", { name: "Configurações de impressão" })).toBeNull();
-    await expect(canvas.getByRole("link", { name: "abrir caderninho" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "abrir no leitor" })).toBeVisible();
+  },
+};
+const openSection = async (canvasElement: HTMLElement) =>
+  userEvent.click(await within(canvasElement).findByRole("button", { name: /^Sambas/ }));
+export const Sections: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Folded at first, with how many songs it has.
+    const section = await canvas.findByRole("button", { name: "Sambas · 1 música" });
+    await expect(section).toHaveAttribute("aria-expanded", "false");
+    await expect(canvas.queryByRole("link", { name: score.title })).toBeNull();
+    await openSection(canvasElement);
+    await expect(section).toHaveAttribute("aria-expanded", "true");
+    await expect(canvas.getByRole("link", { name: score.title })).toBeVisible();
+    await openSection(canvasElement);
+    await expect(canvas.queryByRole("link", { name: score.title })).toBeNull();
   },
 };
 export const DirectEdit: Story = {
@@ -54,20 +68,14 @@ export const DirectEdit: Story = {
     await expect(dialog.getByRole("button", { name: "Salvar versão" })).toBeEnabled();
   },
 };
-export const EditorPrintSettings: Story = {
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
+export const PrintSettings: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // The button takes the links' place (037).
-    const button = await canvas.findByRole("button", { name: "Configurações de impressão" });
-    await expect(canvas.queryByRole("link", { name: "abrir caderninho" })).toBeNull();
-    await expect(canvas.queryByRole("link", { name: "caderninhos do projeto" })).toBeNull();
-    await userEvent.click(button);
-    const dialog = within(await screen.findByRole("dialog", { name: "Configurações de impressão" }));
-    await expect(dialog.queryByRole("button", { name: /Gerar/ })).toBeNull();
-    await expect(dialog.getByRole("button", { name: "Salvar" })).toBeDisabled();
-    await userEvent.click(dialog.getByRole("button", { name: "Cancelar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // On the page itself, above Histórico (037).
+    const section = await canvas.findByRole("region", { name: "Configurações de PDF e impressão" });
+    const history = await canvas.findByRole("heading", { name: "Histórico" });
+    await expect(section.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(within(section).getByRole("button", { name: "Salvar" })).toBeDisabled();
   },
 };
 export const EditorSendScore: Story = {
@@ -75,8 +83,9 @@ export const EditorSendScore: Story = {
   args: { browserUpload: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Beside Partituras; the send adds the score to this songbook's end.
+    // Beside Cancelar; the send adds the score to this songbook's end.
     const link = await canvas.findByRole("link", { name: "Enviar partitura" });
+    await expect(link.nextElementSibling).toBe(canvas.getByRole("button", { name: "Cancelar" }));
     await expect(link).toHaveAttribute("href", `/bloco-exemplo/enviar?${new URLSearchParams({ caderninho: songbook.id }).toString()}`);
     // With changes not saved, it asks before leaving.
     await userEvent.click(await canvas.findByRole("button", { name: "Adicionar Marchinha do bloco" }));
@@ -93,7 +102,10 @@ export const EditorNoSendWithoutFlag: Story = {
   args: { browserUpload: false },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole("button", { name: "Configurações de impressão" });
+    await canvas.findByRole("button", { name: "Salvar versão" });
+    // Print settings live in Gerenciar; no links while editing.
+    await expect(canvas.queryByRole("region", { name: "Configurações de PDF e impressão" })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: "abrir no leitor" })).toBeNull();
     await expect(canvas.queryByRole("link", { name: "Enviar partitura" })).toBeNull();
   },
 };
@@ -104,28 +116,17 @@ export const EditorRoleNoPrintSettings: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(/versão #/)).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Configurações de impressão" })).toBeNull();
+    await expect(canvas.queryByRole("region", { name: "Configurações de PDF e impressão" })).toBeNull();
   },
 };
-export const ReaderEditButton: Story = {
-  // The reader the caderninho's name opens: Editar next to Gerenciar.
+export const Reader: Story = {
+  // The reader the caderninho's name opens: for reading only.
   args: { components: { ...songbookComponents, SongbookReader } },
   parameters: { route: "/bloco-exemplo/carnaval/gerenciar" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("link", { name: "Editar" })).toHaveAttribute("href", "/bloco-exemplo/carnaval/gerenciar?detalhes&editar");
-    await expect(canvas.getByRole("link", { name: "Gerenciar" })).toBeVisible();
-    // Right after the title.
-    await expect(canvas.getByRole("heading", { name: songbook.title }).nextElementSibling).toBe(canvas.getByRole("link", { name: "Editar" }));
-  },
-};
-export const ReaderReviewerNoEdit: Story = {
-  args: { role: "reviewer", components: { ...songbookComponents, SongbookReader } },
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("link", { name: "Gerenciar" })).toBeVisible();
-    await expect(canvas.queryByRole("link", { name: "Editar" })).toBeNull();
+    await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
+    await expect(canvas.queryByText(/^(Editar|Gerenciar|Duplicar)$/)).toBeNull();
   },
 };
 export const AccessDenied: Story = {
@@ -135,8 +136,9 @@ export const ReviewerDetails: Story = {
   args: { role: "reviewer" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Only Duplicar: reviewers may neither edit nor publish.
-    await expect(await canvas.findByRole("button", { name: /Duplicar/ })).toBeVisible();
+    // Reviewers may neither duplicate, edit nor publish.
+    await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /Duplicar/ })).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Editar" })).toBeNull();
     await expect(canvas.queryByRole("button", { name: /Publicar|Despublicar/ })).toBeNull();
   },
@@ -199,6 +201,7 @@ export const Editor: Story = {
 };
 
 export const NewerScoreRevision: Story = {
+  play: ({ canvasElement }) => openSection(canvasElement),
   args: {
     services: {
       ...services,
@@ -216,6 +219,7 @@ export const NewerScoreRevision: Story = {
   },
 };
 export const DeletedScore: Story = {
+  play: ({ canvasElement }) => openSection(canvasElement),
   args: {
     services: {
       ...services,

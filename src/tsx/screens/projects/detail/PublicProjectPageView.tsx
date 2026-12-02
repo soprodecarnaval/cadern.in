@@ -4,10 +4,9 @@ import { Link } from "../../../atoms/Link";
 import { useEffect, useState } from "react";
 import { Alert, Spinner } from "react-bootstrap";
 import { Badge } from "../../../atoms/Badge";
-import { BsEye, BsEyeSlash, BsGear, BsPencil, BsPrinter } from "react-icons/bs";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import type { WithId } from "../../../../lib/db";
-import { canEditSongbook, canPublishSongbook, isAdmin, isEditor, isReviewer } from "../../../../lib/roles";
+import { canDuplicateSongbook, canEditSongbook, isAdmin, isEditor, isReviewer } from "../../../../lib/roles";
 import {
   projectSettingsPath,
   publicSongbookPath,
@@ -32,6 +31,7 @@ import { resolveScoreMetadata } from "../../../../lib/scoreMetadata";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
 import { DuplicateSongbookButton, type DuplicateSongbookButtonServices } from "../../../components/songbooks/DuplicateSongbookButton";
 import "../../../components/scores/card/ScoreRow.css";
+import { EditIcon, ManageIcon, PrintIcon } from "./projectIcons";
 import "./PublicProjectPage.css";
 
 const ROLE_LABELS: Record<UserProjectRole, string> = {
@@ -48,7 +48,6 @@ export type PublicProjectPageServices = Pick<
   | "getProjectSongbooks"
   | "createSongbook"
   | "getSongbook"
-  | "setSongbookPublished"
 > & SongbookPrintServices & DuplicateSongbookButtonServices;
 
 export function PublicProjectPageView({
@@ -68,8 +67,6 @@ export function PublicProjectPageView({
   const [scores, setScores] = useState<WithId<ScoreDoc>[]>([]);
   const [scoresLoading, setScoresLoading] = useState(true);
   const [songbooks, setSongbooks] = useState<WithId<SongbookDoc>[] | null>(null);
-  const [publishing, setPublishing] = useState<ReadonlySet<string>>(new Set());
-  const [publishError, setPublishError] = useState<string | null>(null);
   const [printBook, setPrintBook] = useState<WithId<SongbookDoc> | null>(null);
   const [creating, setCreating] = useState(false);
   const [projectError, setProjectError] = useState(false);
@@ -177,24 +174,6 @@ export function PublicProjectPageView({
   const canManage = isAdmin(myRole);
   const canUpload = isEditor(myRole);
 
-  const setPublished = async (id: string, isPublished: boolean) => {
-    if (publishing.has(id)) {return;}
-    setPublishing((current) => new Set(current).add(id));
-    setPublishError(null);
-    try {
-      await services.setSongbookPublished(id, isPublished);
-      setSongbooks((current) => current?.map((book) => book.id === id ? { ...book, isPublished } : book) ?? null);
-    } catch {
-      setPublishError(id);
-    } finally {
-      setPublishing((current) => {
-        const next = new Set(current);
-        next.delete(id);
-        return next;
-      });
-    }
-  };
-
   // The upload page, which links to the Exportador while browser upload is
   // in beta; without it, MuseScore is the only way in.
   const uploadActions = canUpload && (
@@ -213,8 +192,8 @@ export function PublicProjectPageView({
 
   return (
     <Page className="mt-4">
-      <ProjectBreadcrumb signedIn={!!currentUser} project={{ id: project.id, title: project.title }} />
-      <div className="d-flex justify-content-between align-items-start mb-1 gap-2">
+      <ProjectBreadcrumb member={isMember} project={{ id: project.id, title: project.title }} />
+      <div className="d-flex justify-content-between align-items-start mb-4 gap-2">
         <div className="d-flex gap-2 align-items-center">
           <h2 className="mb-0">{project.title}</h2>
           {myRole && (
@@ -229,9 +208,6 @@ export function PublicProjectPageView({
           </Link>
         )}
       </div>
-      <p className="text-muted mb-4">
-        <small>/{project.slug}</small>
-      </p>
 
       <div className="d-flex justify-content-between align-items-center mb-3 gap-2">
         <h5 className="mb-0">Caderninhos</h5>
@@ -257,7 +233,7 @@ export function PublicProjectPageView({
       ) : songbooks === null ? (
         <Spinner animation="border" />
       ) : songbooks.length === 0 ? (
-        <Alert variant="info" className="project-empty mb-5">
+        <Alert variant="info" className="mb-5">
           {isMember
             ? "Nenhum caderninho ainda."
             : "Nenhum caderninho publicado."}
@@ -279,43 +255,30 @@ export function PublicProjectPageView({
                 >
                   {sb.title}
                 </RouterLink>
+                {!sb.isPublished && <Badge variant="muted" className="project-songbook-draft">não publicado</Badge>}
                 <div className="project-songbook-actions d-flex flex-wrap align-items-center justify-content-end gap-2">
                   {/* Icon buttons (036): each label is the accessible name and the tooltip. */}
                   <Button size="sm" variant="secondary" className="project-icon-button" onClick={() => setPrintBook(sb)}
                     aria-label={`Imprimir ${sb.title}`} title={`Imprimir ${sb.title}`}>
-                    <BsPrinter aria-hidden />
+                    <PrintIcon />
                   </Button>
                   {canEditSongbook(myRole) && (
                     <Link to={songbookEditPath(project.id, sb.slug)} size="sm" variant="secondary" className="project-icon-button"
                       aria-label={`Editar ${sb.title}`} title={`Editar ${sb.title}`}>
-                      <BsPencil aria-hidden />
+                      <EditIcon />
                     </Link>
                   )}
                   {isMember && (
                     <Link to={songbookDetailsPath(project.id, sb.slug)} size="sm" variant="secondary" className="project-icon-button"
                       aria-label={`Gerenciar ${sb.title}`} title={`Gerenciar ${sb.title}`}>
-                      <BsGear aria-hidden />
+                      <ManageIcon />
                     </Link>
                   )}
-                  <DuplicateSongbookButton songbook={sb} user={currentUser} services={services} iconOnly className="project-icon-button" />
-                  {canPublishSongbook(myRole) && (
-                    // Unpublished: yellow "Publicar" (eye); published: white "Despublicar" (crossed eye).
-                    <Button size="sm" variant={sb.isPublished ? "secondary" : "primary"} className="project-icon-button"
-                      disabled={publishing.has(sb.id)} onClick={() => void setPublished(sb.id, !sb.isPublished)}
-                      aria-label={`${sb.isPublished ? "Despublicar" : "Publicar"} ${sb.title}`}
-                      title={`${sb.isPublished ? "Despublicar" : "Publicar"} ${sb.title}`}>
-                      {publishing.has(sb.id)
-                        ? <Spinner animation="border" size="sm" aria-hidden />
-                        : sb.isPublished ? <BsEyeSlash aria-hidden /> : <BsEye aria-hidden />}
-                    </Button>
+                  {canDuplicateSongbook(myRole) && (
+                    <DuplicateSongbookButton songbook={sb} user={currentUser} services={services} iconOnly className="project-icon-button" />
                   )}
                 </div>
               </div>
-              {publishError === sb.id && (
-                <div role="alert" className="text-danger project-songbook-error">
-                  {sb.isPublished ? "Não foi possível despublicar." : "Não foi possível publicar."}
-                </div>
-              )}
             </div>
           ))}
         </div>
@@ -334,7 +297,7 @@ export function PublicProjectPageView({
       ) : scoresLoading ? (
         <Spinner animation="border" />
       ) : scores.length === 0 ? (
-        <Alert variant="info" className="project-empty d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <Alert variant="info" className="d-flex flex-wrap align-items-center justify-content-between gap-2">
           Nenhuma partitura neste projeto.
           {uploadActions}
         </Alert>

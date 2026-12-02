@@ -4,32 +4,33 @@ import {
   projectsPath,
   publicSongbookPath,
   scorePath,
-  songbookPath,
+  songbookDetailsPath,
 } from "../../../lib/routes";
 import "./ProjectBreadcrumb.css";
 
 /**
  * Where a project page sits: Meus projetos › Projeto › Caderninho › Partitura
  * (ticket 033). Each segment is optional; the last one given is the current
- * page and is not a link. "Meus projetos" shows only to signed-in people.
+ * page and is not a link. "Meus projetos" shows only to the project's members.
  */
 export function ProjectBreadcrumb({
-  signedIn,
+  member,
   project,
   songbook,
   score,
   current,
 }: {
-  signedIn: boolean;
+  /** Whether the viewer is a member of the project. */
+  member: boolean;
   project?: { id: string; title?: string };
-  // `member`: link to the workspace (gerenciar) instead of the public page.
+  // `member`: link to Gerenciar instead of the public page.
   songbook?: { slug: string; title: string; member?: boolean };
   score?: { id: string; title: string };
   // A last, unlinked segment such as "Enviar partitura" or "Configurações".
   current?: string;
 }) {
   const items: { label: string; to?: string }[] = [];
-  if (signedIn) {
+  if (member) {
     items.push({ label: "Meus projetos", to: projectsPath() });
   }
   if (project) {
@@ -39,7 +40,7 @@ export function ProjectBreadcrumb({
     items.push({
       label: songbook.title,
       to: songbook.member
-        ? songbookPath(project.id, songbook.slug)
+        ? songbookDetailsPath(project.id, songbook.slug)
         : publicSongbookPath(project.id, songbook.slug),
     });
   }
@@ -49,7 +50,8 @@ export function ProjectBreadcrumb({
   if (current) {
     items.push({ label: current });
   }
-  if (items.length === 0) {
+  // Alone, the current page would only repeat the title below.
+  if (items.length < 2) {
     return null;
   }
   return (

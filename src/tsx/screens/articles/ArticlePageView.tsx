@@ -131,6 +131,14 @@ function Block({ block }: { block: ArticleBlock }) {
           <span>{inline(block.text)}</span>
         </h2>
       );
+    case "list":
+      return (
+        <ul className="article-list">
+          {block.items.map((item, i) => (
+            <li key={i}>{inline(item)}</li>
+          ))}
+        </ul>
+      );
     case "quote":
       return (
         <blockquote className="article-quote">
@@ -181,7 +189,8 @@ function inline(text: string): ReactNode[] {
       bold !== undefined ? (
         <strong key={at}>{bold}</strong>
       ) : (
-        <a key={at} href={href} rel="noopener">
+        // Other sites open in a new tab; the site's own address doesn't.
+        <a key={at} href={href} rel="noopener" target={new URL(href).hostname === "cadern.in" ? undefined : "_blank"}>
           {label}
         </a>
       ),

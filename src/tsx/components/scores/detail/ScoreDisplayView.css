@@ -1,0 +1,57 @@
+@import "../../../../styles/tokens.css";
+
+/* A part's player, as wide as the score, with its MIDI download at the right
+   end: the player's border (MidiPlayer.css) goes around them both. */
+.part-player.has-action {
+  display: flex;
+  align-items: center;
+  margin: var(--ds-space-2) 0;
+  padding-right: var(--ds-space-2);
+  border: 1px solid var(--ds-muted);
+  border-radius: var(--ds-radius-surface);
+  background: var(--ds-paper);
+}
+
+.part-player.has-action > :is(midi-player, .midi-player-pending) {
+  flex: 1 1 0;
+  /* The panel inside takes this width too. */
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+/* The panel keeps its padding, which is where its focus outlines are drawn. */
+.part-player.has-action > midi-player::part(control-panel),
+.part-player.has-action > .midi-player-pending {
+  border-color: transparent;
+}
+
+/* Looks like the player's play button (MidiPlayer.css): same size and
+   thin black border, but white, and yellow on hover as white buttons are. The class is doubled to win over the
+   buttons' own sizes and focus outline (Button.css). */
+.part-midi-button.part-midi-button.btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin-left: auto;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--ds-ink);
+  border-radius: var(--ds-radius-button);
+  background: var(--ds-paper);
+  color: var(--ds-ink);
+  font-size: var(--ds-caption);
+}
+
+.part-midi-button.part-midi-button.btn:is(:hover, :active) {
+  background: var(--ds-yellow);
+}
+
+.part-midi-button.part-midi-button.btn:focus-visible {
+  outline: 2px solid var(--ds-ink);
+  outline-offset: 2px;
+  box-shadow: none;
+}

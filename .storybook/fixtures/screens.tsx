@@ -28,7 +28,7 @@ import { ScoreLineageView } from "../../src/tsx/components/scores/detail/ScoreLi
 import { ScoreMetadataEditorView } from "../../src/tsx/screens/scores/ScoreMetadataEditorView";
 import { ScoreRevisionListView } from "../../src/tsx/components/scores/detail/ScoreRevisionListView";
 import { coverPreviewFixture } from "./components";
-import { SongbookPrintSettingsDialogView } from "../../src/tsx/components/songbooks/generation/SongbookPrintSettingsDialogView";
+import { SongbookPrintSettingsSectionView } from "../../src/tsx/components/songbooks/generation/SongbookPrintSettingsSectionView";
 import { noop, part } from "./components";
 
 export const date = Timestamp.fromDate(new Date("2026-02-01T12:00:00Z"));
@@ -359,16 +359,16 @@ function SaveModal(
 }
 function PrintSettings(
   props: ComponentProps<
-    typeof import("../../src/tsx/components/songbooks/generation/SongbookPrintSettingsDialog").SongbookPrintSettingsDialog
+    typeof import("../../src/tsx/components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection
   >,
 ) {
   return (
-    <SongbookPrintSettingsDialogView
+    <SongbookPrintSettingsSectionView
       {...props}
       currentUser={user}
       services={{
         saveSongbookPrintSettings: () => Promise.resolve("book-revision-3"),
-        saveSongbookCovers: (input) => Promise.resolve(input.current.covers),
+        saveSongbookCovers: () => Promise.resolve(bookRevision.covers),
         createCoverPreview: coverPreviewFixture,
       }}
     />
@@ -387,7 +387,7 @@ export const homeComponents = {
 };
 export const songbookComponents = {
   ScoreCard: ScreenCard,
-  SongbookPrintSettingsDialog: PrintSettings,
+  SongbookPrintSettingsSection: PrintSettings,
   SongbookReader: (): JSX.Element => {
     return (
       <p className="text-muted">SongbookReader fora do escopo desta galeria.</p>

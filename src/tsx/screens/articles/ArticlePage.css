@@ -157,6 +157,21 @@
   margin: 0.06em 0.1em 0 0;
 }
 
+.article-list {
+  margin: 0 0 1.2em;
+  padding-left: 1.2em;
+  list-style: disc;
+}
+
+.article-list li {
+  margin-bottom: 0.6em;
+  text-wrap: pretty;
+}
+
+.article-list li::marker {
+  color: var(--ds-ink);
+}
+
 /* The home's section titles, with the yellow band repeated on each line. */
 .article-body > .article-heading {
   font-size: 1.5rem;

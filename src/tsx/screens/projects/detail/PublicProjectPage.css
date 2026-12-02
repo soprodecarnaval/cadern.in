@@ -1,13 +1,5 @@
 @import "../../../../styles/tokens.css";
 
-/* "Nenhum caderninho…", "Nenhuma partitura…": the design system's disabled
-   surface grey, not Bootstrap's blue info alert. */
-.alert.project-empty {
-  --bs-alert-bg: var(--ds-surface-disabled);
-  --bs-alert-border-color: var(--ds-surface-disabled);
-  --bs-alert-color: var(--ds-ink);
-}
-
 /* At the page's right edge (as Configurações and "Enviar partitura"), and as
    tall as the white buttons (they have a 3px border, the yellow button 1px). */
 .project-new-songbook.btn {
@@ -15,8 +7,8 @@
   min-height: 38px;
 }
 
-/* A songbook's tag: its row isn't one button, so no pointer over it; the
-   buttons keep it as tall as a song card's. */
+/* A songbook's or score's tag: its row isn't one button, so no pointer over
+   it. */
 .project-songbook-row,
 .project-songbook-row:hover {
   cursor: default;
@@ -24,7 +16,8 @@
 
 .project-songbook-row {
   justify-content: space-between;
-  min-height: calc(44px + 0.5rem);
+  /* The icon buttons' size and the row's padding: scores too. */
+  min-height: calc(var(--ds-text) * 1.5 + 16px + 2px + 0.5rem);
 }
 
 /* The title shrinks (with "…") before the buttons do. */
@@ -32,8 +25,30 @@
   flex: 1 1 auto;
 }
 
-.project-songbook-error {
-  padding: 0 0.75rem 0.5rem;
+/* A score: its composer right after its title, shortened first; on phones,
+   under it. */
+@media (min-width: 576px) {
+  .project-scores .score-card-main {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  .project-scores .score-card-title {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .project-scores .score-card-meta {
+    flex: 1 1000 0;
+    min-width: 0;
+  }
+}
+
+/* "não publicado" keeps its width and one line beside the actions. */
+.project-songbook-draft {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* "Enviar partitura pelo navegador": yellow, and as tall as the white
@@ -45,34 +60,43 @@
 }
 
 /* A songbook row's actions (036): square icon buttons of one size, so rows
-   line up whatever each person may do, and Publicar/Despublicar swap in place.
-   The yellow button's 1px border is made up to the white ones' 3px. */
-.project-icon-button.btn {
-  width: 38px;
-  height: 38px;
-  padding: 0;
+   line up whatever each person may do.
+   They look like the editor toolbar's tools (.songbook-tool): the same size,
+   border, icon and keyboard focus. The class is doubled to win over the
+   buttons' own sizes and focus outline (Button.css). */
+.project-icon-button.project-icon-button.btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
-}
-
-.project-icon-button.btn-primary {
+  width: calc(var(--ds-text) * 1.5 + 16px + 2px);
+  height: calc(var(--ds-text) * 1.5 + 16px + 2px);
+  padding: 0;
   border-width: var(--ds-border);
+  font-size: 1.15rem;
+  transition: transform 0.15s;
 }
 
-/* Phones: five icons leave the title a few letters, so the actions go on a
-   line of their own under it, at the left. */
+.project-icon-button.project-icon-button.btn:focus-visible {
+  outline: none;
+  border-color: var(--ds-ink);
+  transform: translateY(var(--ds-lift));
+  box-shadow: var(--ds-shadow-raised);
+}
+
+/* Phones: the icons leave the title a few letters, so the actions go on a
+   line of their own under it, at the left; "não publicado" stays beside the
+   title. */
 @media (max-width: 575.98px) {
   .project-songbook-row {
     flex-wrap: wrap;
   }
 
   .project-songbook-row > .score-card-main {
-    flex-basis: 100%;
+    flex-basis: 0;
   }
 
   .project-songbook-row > .project-songbook-actions {
+    flex-basis: 100%;
     justify-content: flex-start !important;
   }
 }

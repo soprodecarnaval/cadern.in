@@ -10,9 +10,9 @@ import { commentThreads } from "../../../../lib/comments";
 import { canEditSongbook, isEditor, isReviewer } from "../../../../lib/roles";
 import { useMemberRoleValue } from "../../../../lib/useMemberRoleValue";
 import { resolveScoreMetadata } from "../../../../lib/scoreMetadata";
-import { publicSongbookPath, songbookEditPath, songbookPath } from "../../../../lib/routes";
+import { publicSongbookPath, songbookEditPath, songbookDetailsPath } from "../../../../lib/routes";
 import { buildExportDeepLink } from "../../../../../types/exportDeepLink";
-import { BROWSER_UPLOAD_MODE, FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
+import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
 import { uploadPath } from "../../../../lib/uploadPath";
 import { Link as ButtonLink } from "../../../atoms/Link";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
@@ -227,7 +227,7 @@ export function SongbookScorePageView({
         <Alert variant="warning">
           Esta partitura não está mais neste caderninho.{" "}
           {projectId && songbookSlug && (
-            <Link to={songbookPath(projectId, songbookSlug)}>
+            <Link to={songbookDetailsPath(projectId, songbookSlug)}>
               Voltar ao caderninho
             </Link>
           )}
@@ -254,7 +254,7 @@ export function SongbookScorePageView({
   return (
     <Page className="mt-4">
       <ProjectBreadcrumb
-        signedIn={!!currentUser}
+        member
         project={{ id: loaded.songbookProjectId }}
         songbook={{ slug: songbookSlug, title: loaded.songbookTitle, member: true }}
         current={loaded.title}
@@ -278,7 +278,8 @@ export function SongbookScorePageView({
               </ButtonLink>
             </>
           )}
-          {isEditor(role) && BROWSER_UPLOAD_MODE !== "default" && (
+          {/* Without the upload page (which links to the Exportador), MuseScore is the only way in. */}
+          {isEditor(role) && !FEATURE_FLAG_BROWSER_UPLOAD && (
             <a className="btn btn-outline-secondary ds-button btn-sm" href={buildExportDeepLink(uploadContext)}>
               Enviar nova versão pelo MuseScore
             </a>
@@ -294,7 +295,7 @@ export function SongbookScorePageView({
       </div>
       <p className="text-muted mb-3">
         Fixada em{" "}
-        <Link to={songbookPath(projectId, songbookSlug)}>
+        <Link to={songbookDetailsPath(projectId, songbookSlug)}>
           {loaded.songbookTitle}
         </Link>
         {canEditSongbook(role) && (

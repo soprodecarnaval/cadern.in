@@ -1,11 +1,11 @@
 import { comparePartsByInstrument, partInstrumentLabels } from "../../../../lib/preferredInstrument";
 import { Button } from "../../../atoms/Button";
+import { Link } from "../../../atoms/Link";
 import { useScoreSvg } from "../../../../lib/useSvgUrl";
 import { PartTabs } from "../PartTabs";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Card, Modal, Placeholder } from "react-bootstrap";
 import { Badge } from "../../../atoms/Badge";
-import { SiMidi } from "react-icons/si";
 import type { CommentAnchor } from "../../../../../types/docs";
 import { zScorePlaybackTiming, type PlaybackFrame } from "../../../../../types/scorePlayback";
 import { notesAtTime } from "../../../../lib/browserScore/playbackNotes";
@@ -14,6 +14,8 @@ import { ScoreSvgFrame } from "../ScoreSvgFrame";
 import { cursorAnchors, cursorAt, type CursorSystem, type CursorTarget } from "../../../../lib/browserScore/playbackCursor";
 import { PlaybackBand } from "../PlaybackBand";
 import { measureCursorGeometry, type PageCursorGeometry } from "../cursorGeometry";
+import { DownloadIcon } from "./DownloadIcon";
+import "./ScoreDisplayView.css";
 
 /** Where the playback band is drawn on one page, in the page's pixels. */
 interface PageCursor {
@@ -230,9 +232,13 @@ interface Props {
   pinsProps?: ScorePinsProps;
 }
 
-function PartPages({ part, partLabel = part.name, MidiPlayer, pinsProps, followPages = false }: {
+function PartPages({ part, partLabel = part.name, MidiPlayer, pinsProps, playerAction, playerBelow = false, followPages = false }: {
   part: Pick<ScoreDisplayPart, "name" | "svgUrls" | "midiUrl" | "playback">;
   partLabel?: string;
+  // Shown beside the player.
+  playerAction?: ReactNode;
+  // The player under the pages instead of over them.
+  playerBelow?: boolean;
   followPages?: boolean;
   MidiPlayer: Props["MidiPlayer"];
   pinsProps?: ScorePinsProps;
@@ -285,21 +291,25 @@ function PartPages({ part, partLabel = part.name, MidiPlayer, pinsProps, followP
   }, [timingUrl]);
 
   const playerUrl = frames ? part.playback?.midiUrl : part.midiUrl;
+  const player = frames === null ? <p role="status">Carregando áudio…</p> : playerUrl && (
+    <div className={`part-player ${playerAction ? "has-action" : ""}`}>
+      <MidiPlayer
+        key={playerUrl}
+        src={playerUrl}
+        onPlaybackTime={frames ? (seconds) => {
+          const active = notesAtTime(frames, seconds);
+          setNotes(active);
+          setPlaybackMs(seconds === null ? null : seconds * 1000);
+          if (followPages && seconds !== null) {follow(active);}
+          if (seconds === null) {followedPage.current = null;}
+        } : undefined}
+      />
+      {playerAction}
+    </div>
+  );
   return (
     <>
-      {frames === null ? <p role="status">Carregando áudio…</p> : playerUrl && (
-        <MidiPlayer
-          key={playerUrl}
-          src={playerUrl}
-          onPlaybackTime={frames ? (seconds) => {
-            const active = notesAtTime(frames, seconds);
-            setNotes(active);
-            setPlaybackMs(seconds === null ? null : seconds * 1000);
-            if (followPages && seconds !== null) {follow(active);}
-            if (seconds === null) {followedPage.current = null;}
-          } : undefined}
-        />
-      )}
+      {!playerBelow && player}
       <div className="d-flex flex-column gap-2">
         {part.svgUrls.map((url, i) => (
           <SvgImage key={`${i}:${url}`} url={url} partName={part.name} partLabel={partLabel} page={i + 1}
@@ -308,6 +318,7 @@ function PartPages({ part, partLabel = part.name, MidiPlayer, pinsProps, followP
             onPageReady={timingUrl ? (doc, page) => registerPage(i, doc, page) : undefined} />
         ))}
       </div>
+      {playerBelow && player}
     </>
   );
 }
@@ -423,22 +434,24 @@ export function ScoreDisplayView({
             >
               {part && (
               <div className="mb-3">
-                <div className="d-flex align-items-center gap-2 mb-1">
-                  <strong>{partLabel}</strong>
-                  {!part.midiUrl && <Badge variant="danger">sem MIDI</Badge>}
-                  {part.midiUrl && (
-                    <a href={part.midiUrl} target="_blank" rel="noreferrer" aria-label={`Baixar MIDI de ${partLabel}`}>
-                      <SiMidi />
-                    </a>
-                  )}
-                  {part.warnings?.map((w, i) => (
-                    <Badge variant="accent" key={i}>
-                      {w}
-                    </Badge>
-                  ))}
-                </div>
+                {(!part.midiUrl || !!part.warnings?.length) && (
+                  <div className="d-flex align-items-center gap-2 mb-1">
+                    {!part.midiUrl && <Badge variant="danger">sem MIDI</Badge>}
+                    {part.warnings?.map((w, i) => (
+                      <Badge variant="accent" key={i}>
+                        {w}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
                 <PartPages key={JSON.stringify([part.name, part.midiUrl, part.playback?.timingUrl])}
-                  part={part} partLabel={partLabel} MidiPlayer={MidiPlayer} pinsProps={pinsProps} />
+                  part={part} partLabel={partLabel} MidiPlayer={MidiPlayer} pinsProps={pinsProps} playerBelow
+                  playerAction={part.midiUrl && (
+                    <Link to={part.midiUrl} variant="secondary" className="part-midi-button" target="_blank" rel="noreferrer"
+                      aria-label={`Baixar MIDI de ${partLabel}`} title={`Baixar MIDI de ${partLabel}`}>
+                      <DownloadIcon />
+                    </Link>
+                  )} />
               </div>
               )}
             </PartTabs>

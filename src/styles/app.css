@@ -47,3 +47,16 @@ html:root {
   background: #3498db;
   color: white;
 }
+
+/* Messages: warnings (not signed in, not a member) and successes in yellow,
+   notices (nothing here yet) in light grey; failures keep their red. */
+.alert:is(.alert-success, .alert-warning, .alert-info) {
+  --bs-alert-color: var(--ds-ink);
+  --bs-alert-bg: var(--ds-yellow);
+  --bs-alert-border-color: var(--ds-yellow);
+}
+
+.alert.alert-info {
+  --bs-alert-bg: var(--ds-surface-disabled);
+  --bs-alert-border-color: var(--ds-surface-disabled);
+}

@@ -1,41 +1,42 @@
 import { Modal } from "../../../atoms/Modal";
 import { Input } from "../../../atoms/Input";
 import { Button } from "../../../atoms/Button";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Alert, Form, Spinner } from "react-bootstrap";
-import type { User } from "firebase/auth";
 import type { Instrument } from "../../../../../types/instrument";
-import type { SongbookDoc, SongbookRevisionDoc } from "../../../../../types/docs";
-import type { WithId } from "../../../../lib/db";
 import type { CoverPreviewOptions } from "../../../../lib/pdfPreview";
 
+/** A new cover, or null to remove the saved one. */
+export type CoverChange = File | null;
+
+/**
+ * Chooses an instrument's cover. Nothing is saved here: `onConfirm` hands over
+ * the choice, which Configurações de PDF e impressão saves with its other changes.
+ */
 export function SongbookCoverModal({
-  instrument, songbook, revision, user, options, createPreview, saveCovers,
-  onSaved, onHide,
+  instrument, options, change, createPreview, onConfirm, onHide,
 }: {
   instrument: Instrument;
-  songbook: WithId<SongbookDoc>;
-  revision: SongbookRevisionDoc;
-  user: User;
+  /** With the saved cover's image, if any. */
   options: CoverPreviewOptions;
+  /** What was already chosen and not yet saved. */
+  change?: CoverChange;
   createPreview: (options: CoverPreviewOptions) => Promise<string>;
-  saveCovers: typeof import("../../../../lib/songbookCovers").saveSongbookCovers;
-  onSaved: (covers: SongbookRevisionDoc["covers"]) => void;
+  /** Undefined: back to what's saved. */
+  onConfirm: (change: CoverChange | undefined) => void;
   onHide: () => void;
 }) {
   const heading = useId();
-  const [file, setFile] = useState<File | null>(null);
-  const [removed, setRemoved] = useState(false);
+  const [file, setFile] = useState<File | null>(change ?? null);
+  const [removed, setRemoved] = useState(change === null);
   const [fileUrl, setFileUrl] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
   const [previewError, setPreviewError] = useState("");
   const [validationError, setValidationError] = useState("");
-  const [saveError, setSaveError] = useState("");
   const [previewAttempt, retryPreview] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const saveLock = useRef(false);
   const hasSaved = !!options.coverImageUrl;
-  const dirty = !!file || (removed && hasSaved);
+  const chosen = file ?? (removed && hasSaved ? null : undefined);
+  const dirty = chosen !== change;
 
   useEffect(() => {
     if (!file) {
@@ -77,36 +78,13 @@ export function SongbookCoverModal({
     };
   }, [createPreview, previewOptions, previewAttempt, file, fileUrl]);
 
-  const save = async () => {
-    if (saveLock.current || !dirty || !previewUrl || previewError || validationError) { return; }
-    saveLock.current = true;
-    setSaving(true);
-    setSaveError("");
-    try {
-      const covers = await saveCovers({
-        songbook,
-        current: revision,
-        added: file ? new Map([[instrument, file]]) : new Map<Instrument, File>(),
-        removed: removed ? [instrument] : [],
-        user,
-      });
-      onSaved(covers);
-    } catch (error: unknown) {
-      setSaveError(error instanceof Error ? error.message : "Não foi possível salvar a capa.");
-      saveLock.current = false;
-      setSaving(false);
-    }
-  };
-
-  const dismiss = () => { if (!saveLock.current) { onHide(); } };
-
   return (
-    <Modal show onHide={dismiss} backdrop={saving ? "static" : true} keyboard={!saving} size="lg" centered aria-labelledby={heading}>
-      <Modal.Header closeButton={!saving}>
+    <Modal show onHide={onHide} size="lg" centered aria-labelledby={heading}>
+      <Modal.Header closeButton>
         <Modal.Title id={heading}>Capa · {instrument.charAt(0).toUpperCase() + instrument.slice(1)}</Modal.Title>
       </Modal.Header>
       <Modal.Body>
-        <p className="text-muted small mb-2">{songbook.title} · Prévia da capa</p>
+        <p className="text-muted small mb-2">{options.title} · Prévia da capa</p>
         <div className="bg-light rounded p-2 mb-2" style={{ aspectRatio: "18 / 13" }}>
           {previewUrl ? (
             <img title="Prévia da capa no PDF" alt="Prévia da capa do caderninho" src={previewUrl} className="w-100 h-100 bg-white" style={{ objectFit: "contain" }} />
@@ -122,7 +100,7 @@ export function SongbookCoverModal({
         </p>
         <Form.Group controlId="songbook-cover-image">
           <Form.Label>Selecionar imagem</Form.Label>
-          <Form.Control as={Input} type="file" accept="image/png,image/jpeg" disabled={saving}
+          <Form.Control as={Input} type="file" accept="image/png,image/jpeg"
             onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
               const selected = event.target.files?.[0];
               event.target.value = "";
@@ -132,7 +110,6 @@ export function SongbookCoverModal({
                 return;
               }
               setValidationError("");
-              setSaveError("");
               setRemoved(false);
               setFile(selected);
             }} />
@@ -140,11 +117,10 @@ export function SongbookCoverModal({
         </Form.Group>
         {file && <p className="small text-break mt-2 mb-0">{file.name}</p>}
         {(file || (hasSaved && !removed)) && (
-          <Button variant="danger-secondary" size="sm" className="mt-3" disabled={saving} onClick={() => {
+          <Button variant="danger-secondary" size="sm" className="mt-3" onClick={() => {
             setFile(null);
             setRemoved(true);
             setValidationError("");
-            setSaveError("");
           }}>Remover capa</Button>
         )}
         {validationError && <Alert variant="danger" className="mt-3 mb-0">{validationError}</Alert>}
@@ -152,13 +128,11 @@ export function SongbookCoverModal({
           {previewError}{" "}
           <Button variant="danger-secondary" size="sm" onClick={() => retryPreview((n) => n + 1)}>Tentar novamente</Button>
         </Alert>}
-        {saveError && <Alert variant="danger" className="mt-3 mb-0">{saveError}</Alert>}
-        {saving && <p className="small mt-3 mb-0" role="status">Enviando imagem e salvando nova versão…</p>}
       </Modal.Body>
       <Modal.Footer>
-        <Button variant="secondary" onClick={dismiss} disabled={saving}>Cancelar</Button>
-        <Button onClick={() => void save()} disabled={saving || !dirty || !previewUrl || !!previewError || !!validationError}>
-          {saving ? <><Spinner animation="border" size="sm" /> Salvando…</> : "Salvar"}
+        <Button variant="secondary" onClick={onHide}>Cancelar</Button>
+        <Button onClick={() => onConfirm(chosen)} disabled={!dirty || !previewUrl || !!previewError || !!validationError}>
+          Confirmar
         </Button>
       </Modal.Footer>
     </Modal>

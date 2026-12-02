@@ -33,7 +33,7 @@ function printLabel(instrument: Instrument, via: Instrument | undefined): string
   return via ? `${instrumentLabel(instrument)} (com ${via})` : instrumentLabel(instrument);
 }
 
-/** A version already loaded, as Editar's print settings have it. */
+/** A version already loaded, as Gerenciar's print settings have it. */
 export type SongbookPrintSource = {
   revision: Pick<SongbookRevisionDoc, "covers" | "print">;
   items: NumberedSongbookItemViewModel[];
