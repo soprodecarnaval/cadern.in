@@ -43,6 +43,40 @@ async function seed(fn: (db: Firestore) => Promise<void>) {
   });
 }
 
+describe("homepage curation", () => {
+  it("allows anonymous configuration reads but no direct writes or listing", async () => {
+    await seed((db) => setDoc(doc(db, "siteSettings", "featuredSongbooks"), {
+      songbookIds: ["public"],
+    }));
+    const settings = (uid: string | null) => doc(as(uid), "siteSettings", "featuredSongbooks");
+    const snap = await assertSucceeds(getDoc(settings(null)));
+    expect(snap.data()).toEqual({ songbookIds: ["public"] });
+    await assertFails(getDocs(collection(as(null), "siteSettings")));
+    for (const uid of [null, OWNER, ADMIN, "site-owner"]) {
+      await assertFails(setDoc(settings(uid), { songbookIds: [] }));
+    }
+  });
+
+  it("authorizes each carousel read independently of stale saved IDs", async () => {
+    await seedProject(testEnv());
+    await seed(async (db) => {
+      for (const id of ["public", "draft", "deleted"]) {
+        await setDoc(doc(db, "songbooks", id), {
+          projectId: PROJECT,
+          isPublished: id !== "draft",
+          deletedAt: id === "deleted" ? new Date() : null,
+        });
+      }
+    });
+    const readBook = (uid: string | null, id: string) =>
+      getDoc(doc(as(uid), "songbooks", id));
+    await assertSucceeds(readBook(null, "public"));
+    await assertFails(readBook(null, "draft"));
+    await assertFails(readBook(null, "deleted"));
+    await assertSucceeds(readBook(OWNER, "draft"));
+  });
+});
+
 describe("users", () => {
   it("lets a user read and write their own doc", async () => {
     const ref = doc(as(EDITOR), "users", EDITOR);

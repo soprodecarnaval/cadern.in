@@ -41,6 +41,24 @@ separately from merge status.
 | [014 — Managed article system](014-article-system/TASK.md) | Open. #443 introduced article pages, not managed authoring. |
 | [015 — Browser score upload](015-browser-score-upload/TASK.md) | Merged behind a feature flag; rollout sign-off pending. |
 
+## Novas tarefas
+
+| Tarefa | Prioridade |
+|---|---|
+| [023 — Plano de implantação em produção](023-production-deployment-plan/TASK.md) | P0 |
+| [016 — Curadoria do carrossel da página inicial](016-home-songbook-curation/TASK.md) | P1 |
+| [017 — Release do Exportador e ícones de sistema](017-exporter-release-page/TASK.md) | P1 |
+| [018 — Login por e-mail após Google OAuth](018-email-login-after-oauth/TASK.md) | P1 |
+| [022 — Normalização de tags e capitalização](022-score-metadata-normalization/TASK.md) | P1 |
+| [019 — Varredura de forks idênticos por MSCZ](019-identical-score-fork-sweep/TASK.md) | P2 |
+| [021 — Exportador AppImage no Linux](021-linux-exporter-appimage/TASK.md) | P2 |
+| [020 — PDF de uma partitura](020-single-score-pdf/TASK.md) | P3 |
+
+Para a primeira implantação, começar a 023 em paralelo com a 016 e os
+inventários da 019 e da 022. Fechar a deduplicação antes de finalizar o
+manifesto de metadados. Ensaiar o catálogo e a curadoria juntos antes do
+lançamento. A 021 fica para depois e não bloqueia a implantação.
+
 ## Consolidated completed work
 
 [002 — Search deduplication](002-search-deduplication/TASK.md) remains the single

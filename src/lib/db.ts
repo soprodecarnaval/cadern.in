@@ -603,15 +603,9 @@ export async function getProjectSongbooks(
 }
 
 /**
- * Up to `max` published songbooks from every project. The query can't order
- * by `updatedAt` without a composite index, so Firestore returns matches in
- * document ID order and the limit picks from those: which songbooks show up
- * is arbitrary once more than `max` are published (manual curation of the
- * carousel is planned). The sort below only orders the fetched ones, most
- * recently updated first. The rules let anyone run this query, signed in or
- * not.
+ * Public songbooks, newest first within the fetched subset. The legacy home
+ * fallback limits by document ID before sorting locally by updatedAt.
  */
-/** Newest first. Without `max`, every published songbook. */
 export async function getPublishedSongbooks(
   max?: number,
 ): Promise<WithId<SongbookDoc>[]> {

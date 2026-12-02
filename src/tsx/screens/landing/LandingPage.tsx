@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../../../auth";
 import { FEATURE_FLAG_COLLAB_FLOW as collabEnabled } from "../../../featureFlags";
-import { getPublishedSongbooks } from "../../../lib/db";
+import { canCurateHome, getHomeSongbooks } from "../../../lib/featuredSongbooks";
 import { withCovers } from "../../../lib/songbookCovers";
 import { useCollectionContext } from "../../../useCollectionContext";
 // Only articles with pages: the placeholders would lead to "not found".
 import { publishedArticleCards as articles } from "../../../articles";
 import { LandingPageView, type LandingSongbooks } from "./LandingPageView";
 import type { ProfileTab } from "../account/ProfileModalView";
-
-
-// The carousel shows a few; the biblioteca lists them all.
-const CAROUSEL_SIZE = 12;
 
 export function LandingPage(props: {
   inboxCount: number;
@@ -25,7 +21,7 @@ export function LandingPage(props: {
 
   useEffect(() => {
     let cancelled = false;
-    getPublishedSongbooks(CAROUSEL_SIZE)
+    getHomeSongbooks(collabEnabled)
       .then(async (items) => {
         if (cancelled) {
           return;
@@ -51,6 +47,7 @@ export function LandingPage(props: {
       {...props}
       currentUser={currentUser}
       collabEnabled={collabEnabled}
+      canEditFeatured={collabEnabled && canCurateHome(currentUser?.uid)}
       collection={collection}
       songbooks={songbooks}
       articles={articles}

@@ -58,4 +58,6 @@ jobs:
           SCRIPTS_CADERNIN_UID: ${{ vars.CADERNIN_UID }}
         run: npx tsx scripts/migrations/migrate.ts --execute --forward-only
       - name: Deploy
-        run: npx firebase-tools deploy --project "$VITE_FIREBASE_PROJECT_ID"
+        run: |
+          printf 'CADERNIN_UID=%s\n' "$VITE_CADERNIN_UID" > "functions/.env.$VITE_FIREBASE_PROJECT_ID"
+          npx firebase-tools deploy --project "$VITE_FIREBASE_PROJECT_ID"
