@@ -136,8 +136,9 @@ export const ReviewerDetails: Story = {
   args: { role: "reviewer" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Only Duplicar: reviewers may neither edit nor publish.
-    await expect(await canvas.findByRole("button", { name: /Duplicar/ })).toBeVisible();
+    // Reviewers may neither duplicate, edit nor publish.
+    await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /Duplicar/ })).toBeNull();
     await expect(canvas.queryByRole("button", { name: "Editar" })).toBeNull();
     await expect(canvas.queryByRole("button", { name: /Publicar|Despublicar/ })).toBeNull();
   },

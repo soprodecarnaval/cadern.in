@@ -29,6 +29,8 @@ export const canEditScoreMetadata = isAdmin;
 export const canDeleteProject = isOwner;
 export const canDeleteScore = isOwner;
 export const canEditSongbook = isAdmin;
+// The copy goes to a project of theirs; only the songbook project's admins see it.
+export const canDuplicateSongbook = isAdmin;
 export const canRepinSongbook = isEditor;
 export const canPublishSongbook = isOwner;
 export const canDeleteSongbook = isOwner;

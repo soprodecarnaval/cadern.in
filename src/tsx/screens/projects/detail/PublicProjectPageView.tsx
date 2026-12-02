@@ -6,7 +6,7 @@ import { Alert, Spinner } from "react-bootstrap";
 import { Badge } from "../../../atoms/Badge";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import type { WithId } from "../../../../lib/db";
-import { canEditSongbook, isAdmin, isEditor, isReviewer } from "../../../../lib/roles";
+import { canDuplicateSongbook, canEditSongbook, isAdmin, isEditor, isReviewer } from "../../../../lib/roles";
 import {
   projectSettingsPath,
   publicSongbookPath,
@@ -274,7 +274,9 @@ export function PublicProjectPageView({
                       <ManageIcon />
                     </Link>
                   )}
-                  <DuplicateSongbookButton songbook={sb} user={currentUser} services={services} iconOnly className="project-icon-button" />
+                  {canDuplicateSongbook(myRole) && (
+                    <DuplicateSongbookButton songbook={sb} user={currentUser} services={services} iconOnly className="project-icon-button" />
+                  )}
                 </div>
               </div>
             </div>

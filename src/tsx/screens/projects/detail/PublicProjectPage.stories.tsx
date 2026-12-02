@@ -40,6 +40,15 @@ export const Owner: Story = {
     await expect(canvas.queryByRole("button", { name: /ublicar/ })).toBeNull();
   },
 };
+export const EditorNoDuplicate: Story = {
+  // Duplicating is for the project's admins and owner.
+  args: { role: "editor" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("button", { name: "Imprimir Carnaval 2026" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Duplicar Carnaval 2026" })).toBeNull();
+  },
+};
 export const Public: Story = {
   args: { role: undefined, currentUser: null },
   play: async ({ canvasElement }) => {

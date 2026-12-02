@@ -24,6 +24,7 @@ import { uploadPath } from "../../../../lib/uploadPath";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
 import {
   canDeleteSongbook,
+  canDuplicateSongbook,
   canEditSongbook,
   canPublishSongbook,
   canRepinSongbook,
@@ -388,7 +389,9 @@ export function SongbookManagePageView({
           {isCurrent && (
             // Duplicar, Editar, Publicar: each only for those allowed to.
             <div className="d-flex flex-wrap gap-2 mb-3">
-              <DuplicateSongbookButton songbook={songbook} user={currentUser} services={services} />
+              {canDuplicateSongbook(role) && (
+                <DuplicateSongbookButton songbook={songbook} user={currentUser} services={services} />
+              )}
               {canEditSongbook(role) && (
                 <Button
                   size="sm"
