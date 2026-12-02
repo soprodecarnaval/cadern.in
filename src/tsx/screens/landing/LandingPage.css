@@ -359,6 +359,7 @@
 
 .landing-caderno-cover {
   aspect-ratio: 535 / 385;
+  border: 1px solid var(--landing-muted);
   border-radius: var(--landing-radius);
   background: var(--landing-muted);
   display: flex;
