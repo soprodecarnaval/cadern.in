@@ -107,7 +107,6 @@ export function SongbookPageView({
   return (
     <components.SongbookReader
       title={songbook.title}
-      projectId={songbook.projectId}
       items={items}
       actions={actions}
       onDownloadPdf={(instrument) =>
