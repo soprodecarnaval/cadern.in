@@ -9,6 +9,7 @@ import { useDraggable, useDroppable } from "@dnd-kit/react";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Form, Spinner, Table } from "react-bootstrap";
 import { BsChevronDown, BsChevronRight } from "react-icons/bs";
+import { TbPencil } from "react-icons/tb";
 import { Badge } from "../../../atoms/Badge";
 import {
   Link,
@@ -27,6 +28,7 @@ import {
   canDuplicateSongbook,
   canEditSongbook,
   canPublishSongbook,
+  canRenameSongbook,
   canRepinSongbook,
   isReviewer,
 } from "../../../../lib/roles";
@@ -142,6 +144,7 @@ export type SongbookManagePageServices = {
   | "getSongbook"
   | "getSongbookRevision"
   | "getSongbookRevisions"
+  | "renameSongbook"
   | "setSongbookPublished"
   | "softDeleteSongbook"
   | "swapSongbookEntryToFork"
@@ -293,6 +296,12 @@ export function SongbookManagePageView({
     setReloads((n) => n + 1);
   };
 
+  // Waits for the reload, so the header shows the new title as it closes.
+  const handleRename = async (title: string) => {
+    await services.renameSongbook(songbook.id, title);
+    setLoaded(await load(projectId, songbook.slug, revisionParam, services));
+  };
+
   const handleTogglePublished = async () => {
     await services.setSongbookPublished(songbook.id, !songbook.isPublished);
     refreshQuietly();
@@ -356,7 +365,11 @@ export function SongbookManagePageView({
         songbook={{ slug: songbook.slug, title: songbook.title, member: true }}
       />
       <div className="d-flex flex-wrap align-items-baseline column-gap-2 mb-3">
-        <h2 className="mb-0">{songbook.title}</h2>
+        <SongbookTitle
+          title={songbook.title}
+          canRename={!editing && canRenameSongbook(role)}
+          onRename={handleRename}
+        />
         {/* And what changed in it; not while editing. */}
         <span className="text-muted">
           versão #{revision.revisionNumber}
@@ -472,6 +485,111 @@ export function SongbookManagePageView({
         </>
       )}
     </Page>
+  );
+}
+
+/**
+ * The songbook's title, with a pencil for the owner to rename it in place.
+ * Only the title changes: the slug, and so its URLs, stay.
+ */
+function SongbookTitle({
+  title,
+  canRename,
+  onRename,
+}: {
+  title: string;
+  canRename: boolean;
+  onRename: (title: string) => Promise<void>;
+}) {
+  // The name being typed; null when not renaming.
+  const [draft, setDraft] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+
+  if (draft === null) {
+    return (
+      <span className="d-inline-flex align-items-center gap-1">
+        <h2 className="mb-0">{title}</h2>
+        {canRename && (
+          // The same pencil as Montar's section and song rows.
+          <Button
+            variant="text"
+            className="p-0 lh-1"
+            // The title's size (.ds-page h2), so the 1em pencil matches it.
+            style={{ fontSize: "var(--ds-heading)" }}
+            aria-label="Renomear caderninho"
+            title="Renomear caderninho"
+            onClick={() => {
+              setDraft(title);
+              setError("");
+            }}
+          >
+            <TbPencil className="tabler-icon" aria-hidden="true" />
+          </Button>
+        )}
+      </span>
+    );
+  }
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const next = draft.trim();
+    if (!next) {
+      setError("O nome não pode ficar vazio.");
+      return;
+    }
+    if (next === title) {
+      setDraft(null);
+      return;
+    }
+    setPending(true);
+    setError("");
+    try {
+      await onRename(next);
+      setDraft(null);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Erro ao salvar");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <Form
+      onSubmit={(e) => void handleSave(e)}
+      className="d-flex flex-wrap align-items-center gap-2"
+    >
+      <Form.Control
+        as={Input}
+        aria-label="Nome do caderninho"
+        value={draft}
+        autoFocus
+        disabled={pending}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            setDraft(null);
+          }
+        }}
+        style={{ width: 320, maxWidth: "100%" }}
+      />
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? <Spinner animation="border" size="sm" /> : "Salvar"}
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={pending}
+        onClick={() => setDraft(null)}
+      >
+        Cancelar
+      </Button>
+      {error && (
+        <div className="text-danger w-100" role="alert">
+          {error}
+        </div>
+      )}
+    </Form>
   );
 }
 

@@ -268,6 +268,7 @@ export const services = {
   softDeleteProject: resolve,
   softDeleteScore: resolve,
   setSongbookPublished: resolve,
+  renameSongbook: resolve,
   softDeleteSongbook: resolve,
   swapSongbookEntryToFork: resolve,
   createSongbook: () => Promise.resolve(songbook.id),

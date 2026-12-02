@@ -4,6 +4,7 @@ import {
   canDeleteSongbook,
   canEditSongbook,
   canPublishSongbook,
+  canRenameSongbook,
   canRepinSongbook,
   canDeleteScore,
   canGrantRole,
@@ -86,7 +87,7 @@ describe("deletion", () => {
 });
 
 describe("songbooks", () => {
-  it("lets admins edit, editors re-pin, owners publish and delete", () => {
+  it("lets admins edit, editors re-pin, owners publish, rename and delete", () => {
     expect(canEditSongbook("admin")).toBe(true);
     expect(canEditSongbook("editor")).toBe(false);
     expect(canRepinSongbook("editor")).toBe(true);
@@ -95,6 +96,8 @@ describe("songbooks", () => {
     expect(canPublishSongbook("admin")).toBe(false);
     expect(canDeleteSongbook("owner")).toBe(true);
     expect(canDeleteSongbook("admin")).toBe(false);
+    expect(canRenameSongbook("owner")).toBe(true);
+    expect(canRenameSongbook("admin")).toBe(false);
   });
 });
 
