@@ -95,6 +95,8 @@ de curadoria e integração no carrossel. Validar com emuladores e Storybook.
 Os botões de ordenação deram lugar a uma alça de arraste do `@dnd-kit`.
 A ordem muda no rascunho; **Salvar destaques** continua gravando a lista.
 Espaço e setas movem pelo teclado, Escape cancela e o foco volta para a alça.
+Adicionar e remover usam ícones de mais e de lixeira, com nomes acessíveis
+e alvos de 44 px. A lixeira é a mesma do editor de caderninhos.
 
 - Chromium: arraste com mouse e com toque simulado a 390 px, alteração do
   rascunho e gravação via callback de Storybook. As stories também verificam

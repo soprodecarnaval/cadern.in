@@ -3,6 +3,7 @@ import { isSortable } from "@dnd-kit/dom/sortable";
 import { DragDropProvider, type DragEndEvent } from "@dnd-kit/react";
 import { useSortable } from "@dnd-kit/react/sortable";
 import { useRef, useState } from "react";
+import { TbPlus, TbTrash } from "react-icons/tb";
 import { MAX_FEATURED_SONGBOOKS } from "../../../lib/featuredSongbookSelection";
 import { ROUTE_PATTERNS } from "../../../lib/routes";
 import { Button } from "../../atoms/Button";
@@ -151,12 +152,14 @@ function CurationForm({ choices, initialIds, configured, onSave }: Draft & {
           {results.map(({ id, title, projectTitle }) => (
             <li key={id} className="home-curation-row">
               <span>{title} · {projectTitle}</span>
-              <Button size="sm" variant="secondary"
+              <Button className="home-curation-icon-button" variant="text" title="Adicionar"
                 disabled={saving || ids.length >= MAX_FEATURED_SONGBOOKS}
                 aria-label={`Adicionar: ${title} · ${projectTitle}`} onClick={() => {
                   searchInput.current?.focus();
                   update([...ids, id]);
-                }}>Adicionar</Button>
+                }}>
+                <TbPlus aria-hidden="true" />
+              </Button>
             </li>
           ))}
         </ul>
@@ -189,7 +192,7 @@ function FeaturedRow({ id, index, label, saving, canDrag, onRemove }: {
     <li ref={ref}>
       <div className="home-curation-row">
         <div className="home-curation-label">
-          <Button ref={handleRef} className="home-curation-handle" variant="text"
+          <Button ref={handleRef} className="home-curation-icon-button home-curation-handle" variant="text"
             disabled={!canDrag} aria-label={`Mover: ${label}`}>
             <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
               <path d="M4 5h10M4 9h10M4 13h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -197,8 +200,10 @@ function FeaturedRow({ id, index, label, saving, canDrag, onRemove }: {
           </Button>
           <span>{label}</span>
         </div>
-        <Button size="sm" variant="danger-secondary" disabled={saving}
-          aria-label={`Remover: ${label}`} onClick={onRemove}>Remover</Button>
+        <Button className="home-curation-icon-button" variant="text" title="Remover"
+          disabled={saving} aria-label={`Remover: ${label}`} onClick={onRemove}>
+          <TbTrash aria-hidden="true" />
+        </Button>
       </div>
     </li>
   );

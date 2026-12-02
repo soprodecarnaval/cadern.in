@@ -30,18 +30,22 @@
   gap: var(--ds-space-2);
 }
 
-.home-curation .home-curation-handle {
+.home-curation .home-curation-icon-button {
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
   width: 44px;
   height: 44px;
   padding: 0;
+  font-size: var(--ds-heading);
+}
+
+.home-curation-handle {
   cursor: grab;
   touch-action: none;
 }
 
-.home-curation .home-curation-handle:active {
+.home-curation-handle:active {
   cursor: grabbing;
 }
 

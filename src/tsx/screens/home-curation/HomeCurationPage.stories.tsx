@@ -37,7 +37,10 @@ export const EditAndSave: Story = {
     await waitFor(() => expect(handle).toHaveFocus());
     await userEvent.type(canvas.getByRole("searchbox"), "musicas{Enter}");
     await expect(args.onSave).not.toHaveBeenCalled();
-    await userEvent.click(canvas.getByRole("button", { name: /^Adicionar: Músicas de ensaio/ }));
+    const add = canvas.getByRole("button", { name: /^Adicionar: Músicas de ensaio/ });
+    await expect(add.textContent).toBe("");
+    add.focus();
+    await userEvent.keyboard("{Enter}");
     await userEvent.click(save);
     await expect(await canvas.findByText("Destaques salvos.")).toBeVisible();
     await expect(args.onSave).toHaveBeenCalledWith(["junina", "carnaval", "ensaio"]);
@@ -67,7 +70,9 @@ export const UnavailableEntryAndSaveError: Story = {
     const canvas = within(canvasElement);
     const save = canvas.getByRole("button", { name: "Salvar destaques" });
     await expect(save).toBeDisabled();
-    await userEvent.click(canvas.getByRole("button", { name: "Remover: Caderninho indisponível" }));
+    const remove = canvas.getByRole("button", { name: "Remover: Caderninho indisponível" });
+    await expect(remove.textContent).toBe("");
+    await userEvent.click(remove);
     await userEvent.click(save);
     await expect(await canvas.findByRole("alert")).toHaveTextContent("Não foi possível salvar");
     await expect(canvas.getByText("Nenhum caderninho selecionado.")).toBeVisible();
