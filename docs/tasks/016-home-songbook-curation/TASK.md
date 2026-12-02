@@ -1,6 +1,6 @@
 ---
 title: Curadoria dos caderninhos em destaque na página inicial
-status: open
+status: in-progress
 type: feature
 milestone: collab-flow
 priority: P1
@@ -37,8 +37,8 @@ documentos. `/biblioteca` usa a mesma consulta sem limite.
 
 ## Plano proposto
 
-1. Propor uma tela com busca, prévia da lista ordenada e controles de ordem
-   acessíveis por teclado. Confirmar onde a conta cadern.in encontra a tela.
+1. Revisar a [tela e a proposta técnica](DESIGN.md) com busca, lista ordenada
+   e controles de ordem acessíveis por teclado. Confirmar o ponto de entrada.
 2. Usar uma configuração de destaque com uma lista ordenada de IDs, separada
    dos documentos de publicação. Definir a autorização, a validação e a
    diferença entre configuração ainda inexistente e lista salva vazia.
@@ -54,7 +54,49 @@ documentos. `/biblioteca` usa a mesma consulta sem limite.
 - No Storybook, revisar seleção, ordem por teclado, vazio, erro de leitura e
   falha ao salvar. Testar os estados em telas estreitas e largas.
 
-## A confirmar
+## Execução
 
-Proposta: manter o limite de 12 e a seleção atual até a primeira gravação.
-Uma lista salva vazia não deve voltar a mostrar a seleção automática.
+Escopo aprovado em conversa: [design da tela](DESIGN.md), com limite de 12
+e seleção atual até a primeira gravação. Uma lista salva vazia não usa
+a seleção automática.
+
+Base: `461ac647`, branch `feat/016-home-songbook-curation`. Primeiro passo:
+validação da escrita no servidor, leitura de caderninhos públicos, tela
+de curadoria e integração no carrossel. Validar com emuladores e Storybook.
+
+### Entrega para revisão
+
+- `/curadoria` permite buscar, adicionar, remover e reordenar até 12
+  caderninhos. O link **Editar destaques** aparece na página inicial só para
+  a conta cadern.in. `saveFeaturedSongbooks` valida a identidade e a
+  disponibilidade em uma transação; as regras negam escritas diretas.
+- O carrossel omite itens despublicados, excluídos ou de projetos arquivados,
+  sem substituir por outros. A página inicial preserva o fallback anterior
+  antes da primeira gravação, mas não depois de salvar uma lista vazia.
+  `/biblioteca` não usa a seleção.
+- Passaram: lint do site e do Functions, `npx tsc --noEmit`,
+  `npm run typecheck:storybook`, build do site com configuração demo,
+  `npm run build-storybook`, 707 testes unitários, 121 testes de regras
+  e 27 testes do Functions.
+- Chromium com Auth, Firestore e Functions em `demo-cadernin`: visitante e
+  admin de projeto não abriram a tela; a conta configurada salvou a ordem.
+  A página anônima refletiu a ordem, a despublicação e a lista vazia;
+  a biblioteca manteve os caderninhos fora da seleção. Layouts conferidos
+  em 390 e 1280 px.
+- `npm run test:storybook`: 275 de 277 stories passaram, incluindo toda a
+  curadoria. Duas stories fora da tarefa falharam em asserções de
+  visibilidade: `review-request-inbox` e `print-with-fallback`.
+- Sem teste em Firebase real. A implantação e a seleção inicial em produção
+  continuam como passos do plano 023.
+
+## Implantação
+
+- Os workflows usam a variável `CADERNIN_UID` do ambiente GitHub tanto no
+  site (`VITE_CADERNIN_UID`) quanto nos parâmetros do Functions (`CADERNIN_UID`).
+  Para deploy manual, configurar também `CADERNIN_UID` em
+  `functions/.env.<project-id>`. Sem o parâmetro no servidor, não há escritas.
+- Implantar regras, função e site juntos. Não há migração: a ausência de
+  `siteSettings/featuredSongbooks` mantém a seleção automática.
+- No ensaio da 023, verificar que não existe projeto com o slug reservado
+  `curadoria`. Salvar a seleção inicial depois de publicar o catálogo final;
+  conferir ordem e links com a sessão encerrada.

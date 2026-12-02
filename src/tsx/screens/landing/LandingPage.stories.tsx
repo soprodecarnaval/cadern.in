@@ -36,8 +36,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof LandingPageView>;
 
-export const SignedOut: Story = {};
+export const SignedOut: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("link", { name: "Editar destaques" })).not.toBeInTheDocument();
+  },
+};
 export const SignedIn: Story = { args: { currentUser: user, inboxCount: 2 } };
+export const CanCurate: Story = {
+  args: { currentUser: user, canEditFeatured: true },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole("link", { name: "Editar destaques" })).toHaveAttribute("href", "/curadoria");
+  },
+};
 export const AccountMenuOpen: Story = {
   args: { currentUser: user, inboxCount: 2 },
   play: async ({ canvasElement }) => {

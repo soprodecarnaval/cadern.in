@@ -6,6 +6,7 @@ export const ROUTE_PATTERNS = {
   home: "/",
   builder: "/montar",
   library: "/biblioteca",
+  homeCuration: "/curadoria",
   articles: "/artigos",
   contribute: "/contribua",
   about: "/sobre",
@@ -38,6 +39,7 @@ const RESERVED_PROJECT_SLUGS = new Set([
   "ajuda",
   "montar",
   "biblioteca",
+  "curadoria",
   "plugin",
   "exportador",
   "assets",
@@ -81,6 +83,8 @@ export function isReservedSongbookSlug(slug: string | undefined): boolean {
 }
 
 export const libraryPath = () => ROUTE_PATTERNS.library;
+
+export const homeCurationPath = () => ROUTE_PATTERNS.homeCuration;
 
 export const articlesPath = () => ROUTE_PATTERNS.articles;
 

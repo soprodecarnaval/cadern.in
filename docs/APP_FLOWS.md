@@ -8,6 +8,8 @@ Each box pairs a screen with its canonical URL. Arrows show selected user journe
 flowchart TD
     Home["Landing · /"]
     Home --> Library["Biblioteca · /biblioteca"]
+    Home -->|"Editar destaques, cadern.in only"| Curation["Homepage curation · /curadoria"]
+    Curation -->|"Save the public carousel selection"| Home
     Home --> Builder["Caderninho builder · /montar"]
     Home --> Articles["Articles · /artigos"]
     Articles --> Article["Article · /artigos/:slug"]
@@ -16,6 +18,11 @@ flowchart TD
     Library --> Reader
     Builder -->|"Save to a project"| Manage["Manage songbook · /:slug/:songbookSlug/gerenciar"]
 ```
+
+`/curadoria` requires the collaborative flow flag and the verified cadern.in
+account. The save function checks the configured UID independently of the
+route. Visitors see the saved order of still-public songbooks; `/biblioteca`
+is not filtered by the carousel selection.
 
 ## Projects, scores, and review
 

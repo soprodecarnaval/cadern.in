@@ -1,0 +1,30 @@
+.home-curation section {
+  margin-block: 1.5rem;
+}
+
+.home-curation-list {
+  margin-block: 1rem;
+  padding-inline-start: 1.5rem;
+}
+
+.home-curation-results {
+  list-style: none;
+  padding-inline-start: 0;
+}
+
+.home-curation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--ds-muted);
+  overflow-wrap: anywhere;
+}
+
+.home-curation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

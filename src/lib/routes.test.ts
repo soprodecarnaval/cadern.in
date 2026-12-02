@@ -84,6 +84,7 @@ describe("reserved slugs", () => {
       "artigos",
       "montar",
       "biblioteca",
+      "curadoria",
       "plugin",
       "assets",
       "browser-score",

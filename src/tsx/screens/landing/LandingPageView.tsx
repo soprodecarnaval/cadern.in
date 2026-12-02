@@ -19,6 +19,7 @@ import {
   contributePath,
   exporterDownloadPath,
   helpPath,
+  homeCurationPath,
   libraryPath,
   publicSongbookPath,
   projectsPath,
@@ -88,6 +89,7 @@ export function MoreLink({ to, children }: { to: string; children: ReactNode }) 
 export function LandingPageView({
   currentUser,
   collabEnabled,
+  canEditFeatured = false,
   inboxCount,
   collection,
   songbooks,
@@ -97,6 +99,7 @@ export function LandingPageView({
 }: {
   currentUser: import("firebase/auth").User | null;
   collabEnabled: boolean;
+  canEditFeatured?: boolean;
   inboxCount: number;
   collection: CollectionContextValue;
   songbooks: LandingSongbooks;
@@ -141,6 +144,9 @@ export function LandingPageView({
 
         <SongbookCarousel songbooks={songbooks} />
         <MoreLink to={libraryPath()}>biblioteca</MoreLink>
+        {canEditFeatured && (
+          <Link to={homeCurationPath()} className="d-inline-block mt-2">Editar destaques</Link>
+        )}
 
         <section className="landing-section">
           <SectionTitle>Encontre ferramentas</SectionTitle>
@@ -421,7 +427,7 @@ export function SongbookCarousel({ songbooks }: { songbooks: LandingSongbooks })
   if (songbooks.status === "ready" && songbooks.items.length === 0) {
     return (
       <p className="landing-carousel-message">
-        Nenhum caderno publicado ainda.
+        Nenhum caderninho em destaque.
       </p>
     );
   }
