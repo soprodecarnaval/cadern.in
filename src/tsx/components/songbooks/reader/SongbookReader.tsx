@@ -216,16 +216,28 @@ export function SongbookReader({
     return () => ro.disconnect();
   }, []);
 
+  // Where the reader starts below the app's navbar.
+  const [top, setTop] = useState(0);
+  const [viewportH, setViewportH] = useState(() =>
+    typeof window === "undefined" ? 0 : window.innerHeight,
+  );
+  useEffect(() => {
+    const onResize = () => setViewportH(window.innerHeight);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   // Desktop only: tablets get the phone layout (full-screen score, no modal)
-  // whatever their size.
+  // whatever their size. Measured against the height the wide reader would
+  // have (the viewport below the navbar), since the narrow index grows with
+  // its songs.
   const touch = useMediaQuery(TOUCH_QUERY);
-  const wide = !touch && size.w >= 900 && size.w > size.h;
+  const wide =
+    !touch && size.w >= 900 && size.w > Math.max(360, viewportH - top);
   // On phones and tablets the open score takes the whole screen.
   const immersive = !wide && cur !== null;
   const rotated = immersive && size.h > size.w;
 
-  // The reader fills the viewport below the app's navbar.
-  const [top, setTop] = useState(0);
   useLayoutEffect(() => {
     if (!immersive && rootRef.current) {
       setTop(rootRef.current.getBoundingClientRect().top + window.scrollY);
@@ -673,7 +685,10 @@ export function SongbookReader({
         wide ? "wide" : "narrow",
         immersive ? "immersive" : "",
       ].join(" ")}
-      style={immersive ? undefined : { height: `calc(100dvh - ${top}px)` }}
+      // Wide: the reader fills the viewport below the navbar, index and score
+      // side by side. Narrow: the index flows with the page, so the footer
+      // comes after the last song.
+      style={wide ? { height: `calc(100dvh - ${top}px)` } : undefined}
     >
       {showIndex && (
         <aside className="reader-index" ref={indexListRef}>
