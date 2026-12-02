@@ -22,13 +22,12 @@ npm run migrate:up -- --include-dataset --to=202610311301 --forward-only
 npx tsx --env-file=.env.local scripts/collab/planCollabMigration.ts
 npx tsx scripts/maintenance/cloneData.ts --from=production --to=staging
 npm run verify:assets
-npm run covers:add -- --songbook=garota/2025 --dir=/caminho/para/capas-garota-2025
 npm run backfill:metajson -- /path/to/exported-score
 npm run emulators:seed
 npm run plugin:package
 ```
 
-Migrations, cloning and `covers:add` default to dry run. The dataset migration command above
+Migrations and cloning default to dry run. The dataset migration command above
 executes changes; review backups and the
 [rollout runbook](../docs/milestones/collab-flow/DEPLOY.md) first. Clone environment
 files and service-account key paths continue to resolve from the repository root.
