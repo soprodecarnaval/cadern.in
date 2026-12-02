@@ -15,6 +15,7 @@ initializeApp();
 setGlobalOptions({ region: "southamerica-east1", maxInstances: 10 });
 
 export { findUserForInvite } from "./findUserForInvite";
+export { claimEmailInvitations } from "./claimEmailInvitations";
 export { swapSongbookEntryToFork } from "./swapSongbookEntry";
 export { changeScoreReviewRequest } from "./scoreReviewRequests";
 

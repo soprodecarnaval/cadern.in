@@ -11,6 +11,7 @@ import type {
   SongbookDoc,
   SongbookRevisionDoc,
   UserProjectInvitationDoc,
+  EmailInvitationDoc,
 } from "../../types/docs";
 import type { WithId } from "../../src/lib/db";
 import type { LoadedScore } from "../../src/lib/loadScore";
@@ -176,6 +177,19 @@ export const invitation: WithId<UserProjectInvitationDoc> = {
   updatedAt: date,
   deletedAt: null,
 };
+export const emailInvitation: WithId<EmailInvitationDoc> = {
+  id: "daniel@exemplo.com",
+  email: "daniel@exemplo.com",
+  projectId: project.id,
+  projectTitle: project.title,
+  fromUserId: user.uid,
+  fromDisplayName: user.displayName!,
+  role: "reviewer",
+  claimedBy: null,
+  createdAt: date,
+  updatedAt: date,
+  deletedAt: null,
+};
 export const comment: WithId<ReviewCommentDoc> = {
   id: "comment-1",
   authorId: user.uid,
@@ -244,6 +258,7 @@ export const services = {
     ]),
   getProjectUserProjectInvitations: () => Promise.resolve([invitation]),
   getPendingUserProjectInvitations: () => Promise.resolve([invitation]),
+  getProjectEmailInvitations: () => Promise.resolve([emailInvitation]),
   getComments: () => Promise.resolve([comment]),
   countComments: () => Promise.resolve(1),
   loadScore: () => Promise.resolve(loadedScore),
@@ -265,6 +280,8 @@ export const services = {
   updateProjectMemberRole: resolve,
   createUserProjectInvitation: resolve,
   cancelUserProjectInvitation: resolve,
+  createEmailInvitation: resolve,
+  cancelEmailInvitation: resolve,
   softDeleteProject: resolve,
   softDeleteScore: resolve,
   setSongbookPublished: resolve,

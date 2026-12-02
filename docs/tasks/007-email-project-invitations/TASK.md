@@ -24,7 +24,7 @@ Difficulty: medium. Dependencies: None. Execution order: [workstreams](../WORKST
 - Replace username field, callable lookup payload and ambiguous-displayName handling with trimmed email lookup on the trusted backend.
 - Retain ADMIN+ authorization, role limits, deterministic per-user invitation paths and existing accept/decline behavior.
 - Do not expose email addresses in publicly readable member documents or permit arbitrary client Auth-user enumeration.
-- Plan baseline: invite existing accounts only; show a humanized message for unknown email. Confirm unregistered-recipient support before expanding scope.
+- ~~Plan baseline: invite existing accounts only; show a humanized message for unknown email.~~ Expanded 2026-12-02: unregistered recipients are supported (see below).
 - Update historical username design references with links to this superseding task.
 
 ## Implementation plan
@@ -41,7 +41,17 @@ Run focused tests and relevant type/build checks after implementation. This task
 
 ## Unresolved questions
 
-Resolved: existing accounts only.
+Resolved (2026-11-14): existing accounts only. Reopened and expanded on 2026-12-02: also invite emails that have no account yet.
+
+## Invitations to emails without an account (2026-12-02)
+
+Requested by the project owner: an admin invites an email that has no account; when an account confirms that email, the invitation is already pending in **Convites**. No invitation email is sent yet (see [modelos de email](../../email-templates/README.md)); sending is a separate change.
+
+- **Model:** `projects/{projectId}/emailInvitations/{email}`, keyed by the trimmed, lowercased email (`zEmailInvitationDoc` in `types/docs.ts`). Rules: only admins of a live project create, re-invite, cancel or read; the id must equal the email field; `claimedBy` and `deletedAt` start null; no deletes. Emails stay out of public docs and out of the invitee-readable `invitations`.
+- **Settings UI:** when `findUserForInvite` returns `not-found`, the screen creates an email invitation and confirms inline; pending email invitations are listed as "(aguardando cadastro)" with Cancelar. Deleting the project also cancels them.
+- **Claim:** callable `claimEmailInvitations` (functions) requires a token with `email_verified`; for each pending email invitation it creates the regular `invitations/{uid}` (keeping the original `createdAt`) and closes the email one with `claimedBy`. It skips deleted projects, existing members and existing pending invitations, and does nothing when run again. The app calls it when a verified user is signed in (`App.tsx`), before counting the inbox, refreshing the ID token if it predates the confirmation. Google sign-ins are verified, so they claim too.
+- **Deploy:** functions (`claimEmailInvitations`), Firestore rules and the new `emailInvitations` collection-group index (`email`, `deletedAt`).
+- **Validation:** Functions emulator suite (32 tests, 9 new), Firestore and Storage rules suite (127 tests, 8 new), `normalizeInviteEmail` unit test, app and Storybook typecheck, targeted lint. Stories `InviteWithoutAccount` and `InviteError` checked in the browser. Not yet exercised: the live sign-up → confirm → Convites flow on emulators or staging.
 
 ## Approved wireframe
 

@@ -1131,6 +1131,112 @@ describe("invitations", () => {
   });
 });
 
+describe("email invitations", () => {
+  const EMAIL = "nova@x.com";
+  const emailInvitation = (role = "reviewer", email = EMAIL) => ({
+    email,
+    fromUserId: ADMIN,
+    projectId: PROJECT,
+    role,
+    projectTitle: "Acervo",
+    fromDisplayName: ADMIN,
+    claimedBy: null,
+    deletedAt: null,
+  });
+  const ref = (db: Firestore, email = EMAIL) =>
+    doc(db, "projects", PROJECT, "emailInvitations", email);
+  const seedEmailInvitation = () =>
+    seed((db) => setDoc(ref(db), emailInvitation()));
+
+  it("lets an admin invite an email as editor or reviewer only", async () => {
+    await seedProject(testEnv());
+    await assertSucceeds(setDoc(ref(as(ADMIN)), emailInvitation("editor")));
+    await assertSucceeds(setDoc(ref(as(OWNER)), {
+      ...emailInvitation(), fromUserId: OWNER,
+    }));
+    await assertFails(setDoc(ref(as(ADMIN)), emailInvitation("admin")));
+  });
+
+  it("lets an admin re-invite, overwriting the earlier invitation", async () => {
+    await seedProject(testEnv());
+    await seedEmailInvitation();
+    await assertSucceeds(setDoc(ref(as(ADMIN)), emailInvitation("editor")));
+  });
+
+  it("denies an id that isn't the lowercased, valid email", async () => {
+    await seedProject(testEnv());
+    await assertFails(
+      setDoc(ref(as(ADMIN), "outra@x.com"), emailInvitation()),
+    );
+    await assertFails(setDoc(
+      ref(as(ADMIN), "Nova@X.com"), emailInvitation("reviewer", "Nova@X.com"),
+    ));
+    await assertFails(setDoc(
+      ref(as(ADMIN), "not-an-email"),
+      emailInvitation("reviewer", "not-an-email"),
+    ));
+  });
+
+  it("denies pre-claimed, cancelled or impersonated invitations", async () => {
+    await seedProject(testEnv());
+    await assertFails(setDoc(ref(as(ADMIN)), {
+      ...emailInvitation(), claimedBy: OUTSIDER,
+    }));
+    await assertFails(setDoc(ref(as(ADMIN)), {
+      ...emailInvitation(), deletedAt: new Date(),
+    }));
+    await assertFails(setDoc(ref(as(ADMIN)), {
+      ...emailInvitation(), fromUserId: OWNER,
+    }));
+  });
+
+  it("denies non-admins inviting", async () => {
+    await seedProject(testEnv());
+    await assertFails(setDoc(ref(as(EDITOR)), {
+      ...emailInvitation(), fromUserId: EDITOR,
+    }));
+    await assertFails(setDoc(ref(as(OUTSIDER)), {
+      ...emailInvitation(), fromUserId: OUTSIDER,
+    }));
+  });
+
+  it("lets only admins read them, keeping emails private", async () => {
+    await seedProject(testEnv());
+    await seedEmailInvitation();
+    await assertSucceeds(getDoc(ref(as(ADMIN))));
+    await assertSucceeds(getDocs(query(
+      collection(as(ADMIN), "projects", PROJECT, "emailInvitations"),
+      where("deletedAt", "==", null),
+    )));
+    await assertFails(getDoc(ref(as(EDITOR))));
+    await assertFails(getDoc(ref(as(OUTSIDER))));
+    await assertFails(getDoc(ref(as(null))));
+    await assertFails(getDocs(query(
+      collectionGroup(as(OUTSIDER), "emailInvitations"),
+      where("email", "==", EMAIL),
+    )));
+  });
+
+  it("lets an admin cancel, but not change the role that way", async () => {
+    await seedProject(testEnv());
+    await seedEmailInvitation();
+    await assertFails(updateDoc(ref(as(EDITOR)), {
+      deletedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(ref(as(ADMIN)), { claimedBy: ADMIN }));
+    await assertSucceeds(updateDoc(ref(as(ADMIN)), {
+      deletedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }));
+  });
+
+  it("can't be deleted", async () => {
+    await seedProject(testEnv());
+    await seedEmailInvitation();
+    await assertFails(deleteDoc(ref(as(OWNER))));
+  });
+});
+
 describe("score review requests", () => {
   it("allows members to query requests, but forbids direct client writes and public reads", async () => {
     await seedProject(testEnv());

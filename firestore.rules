@@ -170,6 +170,30 @@ service cloud.firestore {
           onlyUpdatingFields(['deletedAt', 'updatedAt']);
         allow delete: if false;
       }
+
+      // Invitations to an email with no account yet, keyed by the trimmed,
+      // lowercased email. Only admins see them, so emails stay out of public
+      // docs. claimEmailInvitations (functions, Admin SDK) turns them into
+      // the invitations above once an account confirms the email.
+      match /emailInvitations/{email} {
+        allow read: if request.auth != null && isAdmin(projectId);
+        // (Re-)invite: overwrites any earlier invitation to the same email.
+        allow create, update: if request.auth != null &&
+          isAdmin(projectId) &&
+          request.resource.data.email == email &&
+          email == email.lower() &&
+          email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$') &&
+          request.resource.data.role in ['editor', 'reviewer'] &&
+          request.resource.data.projectId == projectId &&
+          request.resource.data.fromUserId == request.auth.uid &&
+          request.resource.data.claimedBy == null &&
+          request.resource.data.deletedAt == null;
+        // Admin cancels.
+        allow update: if request.auth != null &&
+          isAdmin(projectId) &&
+          onlyUpdatingFields(['deletedAt', 'updatedAt']);
+        allow delete: if false;
+      }
     }
 
     // "My pending invitations" across projects.

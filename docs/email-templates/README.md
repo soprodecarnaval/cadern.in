@@ -33,6 +33,8 @@ O Firebase troca `%DISPLAY_NAME%` pelo nome da conta, `%EMAIL%` pelo email e `%L
 
 Arquivo: [`convite-projeto.html`](convite-projeto.html). **Ainda não é enviado:** hoje os convites aparecem só em **Convites**, dentro do site. Para mandar este email é preciso uma função que envie quando um convite é criado em `projects/{projectId}/invitations/{toUserId}`, com um serviço de envio de email.
 
+Convites para emails ainda sem conta ficam em `projects/{projectId}/emailInvitations/{email}` até a pessoa criar a conta e confirmar o email (veja a tarefa [007](../tasks/007-email-project-invitations/TASK.md)). Quando o envio existir, esses convites também devem mandar o email, com `{{toEmail}}` vindo do próprio documento e uma saudação sem nome, já que a conta ainda não existe.
+
 Assunto: `{{fromDisplayName}} convidou você para o projeto {{projectTitle}}`.
 
 Marcadores (vêm do documento do convite, exceto o email, que só o servidor pode ler):

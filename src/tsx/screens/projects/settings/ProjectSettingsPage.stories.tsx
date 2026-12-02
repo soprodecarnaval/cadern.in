@@ -30,6 +30,7 @@ export const NoInvitations: Story = {
     services: {
       ...services,
       getProjectUserProjectInvitations: () => Promise.resolve([]),
+      getProjectEmailInvitations: () => Promise.resolve([]),
     },
   },
 };
@@ -43,6 +44,40 @@ export const SaveError: Story = {
     await waitFor(async () => {
       await expect(
         await canvas.findByText("Não foi possível salvar. Tente novamente."),
+      ).toBeVisible();
+    });
+  },
+};
+export const InviteWithoutAccount: Story = {
+  args: {
+    services: {
+      ...services,
+      findUserForInvite: () => Promise.resolve({ status: "not-found" as const }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(
+      await canvas.findByLabelText("E-mail"),
+      "  Nova.Pessoa@Exemplo.com ",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Convidar" }));
+    await waitFor(async () => {
+      await expect(
+        await canvas.findByText(/Ainda não há conta com nova\.pessoa@exemplo\.com/),
+      ).toBeVisible();
+    });
+  },
+};
+export const InviteError: Story = {
+  args: { services: { ...services, findUserForInvite: fail } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText("E-mail"), "ana@x.com");
+    await userEvent.click(canvas.getByRole("button", { name: "Convidar" }));
+    await waitFor(async () => {
+      await expect(
+        await canvas.findByText("Não foi possível enviar o convite. Tente novamente."),
       ).toBeVisible();
     });
   },
