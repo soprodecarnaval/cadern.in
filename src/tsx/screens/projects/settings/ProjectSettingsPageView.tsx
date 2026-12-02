@@ -37,6 +37,12 @@ const ROLE_LABELS: Record<UserProjectRole, string> = {
   reviewer: "Revisor",
 };
 
+const INVITE_MESSAGE_CLASSES = {
+  success: "text-success",
+  info: "text-muted",
+  error: "text-danger",
+} as const;
+
 function formatDate(timestamp: unknown): string {
   if (!timestamp || typeof timestamp !== "object") {
     return "—";
@@ -96,8 +102,9 @@ export function ProjectSettingsPageView({
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<InvitableRole>("reviewer");
   const [invitePending, setInvitePending] = useState(false);
+  // "info" is neutral (grey): the invitation waits for the account.
   const [inviteMessage, setInviteMessage] = useState<{
-    ok: boolean;
+    tone: "success" | "info" | "error";
     text: string;
   } | null>(null);
 
@@ -183,7 +190,7 @@ export function ProjectSettingsPageView({
         });
         setEmailInvitations(await services.getProjectEmailInvitations(slug));
         setInviteMessage({
-          ok: true,
+          tone: "info",
           text: `Ainda não há conta com ${email}. O convite vai aparecer quando a pessoa criar a conta com este e-mail.`,
         });
         setInviteEmail("");
@@ -191,7 +198,7 @@ export function ProjectSettingsPageView({
       }
       if (members.some((m) => m.uid === result.uid)) {
         setInviteMessage({
-          ok: false,
+          tone: "error",
           text: `${result.displayName} já é membro do projeto.`,
         });
         return;
@@ -208,13 +215,13 @@ export function ProjectSettingsPageView({
       });
       setInvitations(await services.getProjectUserProjectInvitations(slug));
       setInviteMessage({
-        ok: true,
+        tone: "success",
         text: `Convite enviado para ${result.displayName}!`,
       });
       setInviteEmail("");
     } catch {
       setInviteMessage({
-        ok: false,
+        tone: "error",
         text: "Não foi possível enviar o convite. Tente novamente.",
       });
     } finally {
@@ -422,7 +429,7 @@ export function ProjectSettingsPageView({
             </Button>
             {inviteMessage && (
               <span
-                className={`${inviteMessage.ok ? "text-success" : "text-danger"} align-self-end`}
+                className={`${INVITE_MESSAGE_CLASSES[inviteMessage.tone]} align-self-end`}
               >
                 {inviteMessage.text}
               </span>
