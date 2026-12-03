@@ -15,7 +15,7 @@ import "./AboutPage.css";
 
 // There is no backend for messages: the form opens the visitor's email app
 // with the message addressed here.
-const CONTACT_EMAIL = "soprodecarnaval@gmail.com";
+const CONTACT_EMAIL = "ola@cadern.in";
 
 /** Who makes cadern.in, with a contact form. */
 export function AboutPageView({
@@ -70,7 +70,7 @@ export function AboutPageView({
               de papel.
             </p>
             <p>
-              Durante anos, o caderninho foi construído “a várias mãos”, em
+              Durante anos, o caderninho foi construído a várias mãos, em
               grupos de internet e vaquinhas entre amigos para imprimir poucas
               cópias na véspera dos cortejos. E foi dessa necessidade coletiva
               de formar novos músicos que nasceram marcas registradas, como o

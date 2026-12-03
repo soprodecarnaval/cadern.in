@@ -3,7 +3,13 @@ import type { ReactNode } from "react";
 import { Accordion } from "react-bootstrap";
 import { Link } from "react-router-dom";
 
-import { ROUTE_PATTERNS, aboutPath, contributePath } from "../../../lib/routes";
+import {
+  ROUTE_PATTERNS,
+  aboutPath,
+  contributePath,
+  exporterDownloadPath,
+  projectsPath,
+} from "../../../lib/routes";
 import { LandingFooter, LandingHeader } from "../landing/LandingPageView";
 import type { ProfileTab } from "../account/ProfileModalView";
 
@@ -71,12 +77,26 @@ const QUESTIONS: Question[] = [
     ),
   },
   {
+    id: "enviar",
+    question: "Como envio uma partitura?",
+    answer: (
+      <p>
+        Entre na sua conta e participe de um projeto como Editor, Admin ou
+        Dono. Em <Link to={projectsPath()}>Meus projetos</Link> ou na página do
+        projeto, clique em Enviar partitura e envie o arquivo .mscz ou .mscx do
+        MuseScore 4, do jeito que você salvou. A formatação no padrão dos
+        caderninhos é feita no próprio site. Se preferir, envie pelo{" "}
+        <Link to={exporterDownloadPath()}>Exportador cadern.in para desktop</Link>.
+      </p>
+    ),
+  },
+  {
     id: "contribuir",
     question: "Como posso ajudar o projeto?",
     answer: (
       <p>
         Você pode contribuir com um PIX para a produção dos caderninhos. Veja
-        como na página <Link to={contributePath()}>Contribua</Link>.
+        como na página <Link to={contributePath()}>Apoie</Link>.
       </p>
     ),
   },
