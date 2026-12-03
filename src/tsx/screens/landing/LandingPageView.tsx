@@ -37,6 +37,8 @@ import instagram from "../../../assets/brand/instagram.svg";
 import logoWhite from "../../../assets/brand/logo-white.svg";
 import logo from "../../../assets/brand/logo.svg";
 import search from "../../../assets/brand/search.svg";
+import { ANALYTICS_PROVIDERS } from "../../../featureFlags";
+import { requestConsentPrompt } from "../../../lib/analytics/consent";
 import "./LandingPage.css";
 
 export type LandingArticle = ArticleCard;
@@ -320,7 +322,12 @@ function AccountMenu({
   const name = user.displayName ?? user.email ?? "Minha conta";
   return (
     <Dropdown align="end" className="landing-account">
-      <Dropdown.Toggle as="button" className="landing-account-toggle">
+      <Dropdown.Toggle
+        as="button"
+        className="landing-account-toggle"
+        // The toggle shows the user's name: report it as "Conta".
+        data-analytics-label="Conta"
+      >
         <span className="landing-avatar" aria-hidden="true">
           {user.photoURL ? <img src={user.photoURL} alt="" /> : initialsOf(user)}
         </span>
@@ -572,6 +579,13 @@ export function LandingFooter({
             <li><Link to={contributePath()}>Contribua</Link></li>
             <li><Link to={helpPath()}>Ajuda</Link></li>
             <li><Link to={ARTICLES_PATH}>Artigos</Link></li>
+            {ANALYTICS_PROVIDERS.length > 0 && (
+              <li>
+                <button type="button" onClick={requestConsentPrompt}>
+                  Privacidade
+                </button>
+              </li>
+            )}
           </ul>
         </nav>
         <div className="landing-footer-row">
