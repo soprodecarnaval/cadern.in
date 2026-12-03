@@ -9,12 +9,14 @@ export interface MigrationContext {
   db: Firestore;
   bucket: Bucket;
   dryRun: boolean;
+  caderninUid?: string;
 }
 
 export interface Migration {
   id: string;
   description: string;
   kind?: "schema" | "dataset";
+  upRequiresCaderninUid?: true;
   up(this: void, ctx: MigrationContext): Promise<void>;
   down(this: void, ctx: MigrationContext): Promise<void>;
   cleanup?(this: void, ctx: MigrationContext): Promise<void>;

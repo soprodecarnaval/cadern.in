@@ -6,6 +6,10 @@ import { migrateProjects } from "../../scripts/collab/lib/collabProjects";
 import { migrateSongbooks, planSongbooks } from "../../scripts/collab/lib/collabSongbooks";
 import { DEFERRED_STYLE_SCORES } from "../../scripts/collab/lib/collabStyles";
 import { REVIEWED_SCORES } from "../../scripts/collab/lib/collabReview";
+import projectsMigration from "../../scripts/migrations/202610311300_collab_projects";
+import songbooksMigration from "../../scripts/migrations/202610311301_collab_songbooks";
+import { parseMigrationOptions } from "../../scripts/migrations/lib/migrationOptions";
+import { runMigrations } from "../../scripts/migrations/lib/migrationRunner";
 
 vi.mock("../../scripts/lib/authDisplayNames", () => ({
   authDisplayNames: async (uids: string[]) => new Map(uids.map((uid) => [uid, `Name ${uid}`])),
@@ -63,6 +67,23 @@ async function seedReviewedScore(id: string, seeded = new Set<string>()) {
 }
 
 describe("M6/M7 against Firestore", () => {
+  it("runs the registered catalog migrations with the database's legacy owner", async () => {
+    await seedProject("carnaval-bh-2026");
+    await seedScore("score-2026", "carnaval-bh-2026");
+    const ctx = { db, bucket: {} as never, dryRun: false };
+    const registry = [projectsMigration, songbooksMigration];
+    const schema = { version: null, cleanedVersion: null };
+    const options = parseMigrationOptions(["--include-dataset", "--to=202610311301", "--execute"]);
+
+    await expect(runMigrations(ctx, registry, schema, options)).rejects.toThrow("_meta/site.caderninUid");
+    expect((await db.doc("_meta/schema").get()).exists).toBe(false);
+    await db.doc("_meta/site").set({ caderninUid: OWNER });
+    await runMigrations(ctx, registry, schema, options);
+    expect((await db.doc(`projects/carnaval-bh/members/${OWNER}`).get()).get("role")).toBe("owner");
+    expect((await db.doc("songbooks/carnaval-bh~2026").get()).get("isPublished")).toBe(true);
+    expect((await db.doc("_meta/schema").get()).get("version")).toBe("202610311301");
+  });
+
   it("moves containers, preserves versions/files, archives sources and publishes separate yearly books", async () => {
     await seedProject("carnaval-bh-2025");
     await seedProject("carnaval-bh-2026");

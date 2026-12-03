@@ -13,7 +13,6 @@ export interface CloneEnvironment {
   projectId: string;
   bucket: string;
   databaseId: string;
-  uid: string;
   credentialsPath: string;
 }
 
@@ -42,7 +41,6 @@ function readEnvironment(name: Environment, root: string): CloneEnvironment {
   return {
     name, projectId, bucket,
     databaseId: env.SCRIPTS_FIRESTORE_DATABASE_ID?.trim() || env.VITE_FIRESTORE_DATABASE_ID?.trim() || "(default)",
-    uid: setting(env, "SCRIPTS_CADERNIN_UID", "VITE_CADERNIN_UID", file),
     credentialsPath: resolve(root, credentialsPath),
   };
 }

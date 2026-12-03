@@ -9,10 +9,12 @@ function fixture(dryRun = false) {
     events.push(`checkpoint:${data.version ?? data.cleanedVersion}`);
   });
   const collection = vi.fn(() => ({ doc: () => ({ set: save }) }));
-  const ctx = { db: { collection }, bucket: {}, dryRun } as unknown as MigrationContext;
-  const migration = (id: string, kind?: Migration["kind"]) => ({
-    id, kind, description: id,
-    up: vi.fn(async () => { events.push(`up:${id}`); }),
+  const identity = vi.fn(async (): Promise<{ get: () => unknown }> => ({ get: () => "demo-owner" }));
+  const doc = vi.fn(() => ({ get: identity }));
+  const ctx = { db: { collection, doc }, bucket: {}, dryRun } as unknown as MigrationContext;
+  const migration = (id: string, kind?: Migration["kind"], upRequiresCaderninUid?: true) => ({
+    id, kind, description: id, upRequiresCaderninUid,
+    up: vi.fn(async (_ctx: MigrationContext) => { events.push(`up:${id}`); }),
     down: vi.fn(async () => { events.push(`down:${id}`); }),
     cleanup: vi.fn(async () => { events.push(`cleanup:${id}`); }),
   });
@@ -20,7 +22,7 @@ function fixture(dryRun = false) {
   const schema: SchemaDoc = { version: null, cleanedVersion: null };
   const execute = (...args: string[]) => runMigrations(ctx, registry, schema,
     parseMigrationOptions([...args, ...(dryRun ? [] : ["--execute"])]));
-  return { ctx, registry, schema, save, collection, events, execute };
+  return { ctx, registry, schema, save, collection, doc, identity, events, execute };
 }
 
 beforeEach(() => { vi.spyOn(console, "log").mockImplementation(() => {}); });
@@ -38,6 +40,16 @@ describe("migration execution policy", () => {
     const f = fixture();
     await f.execute("--to=one");
     expect(f.events).toEqual(["up:one", "checkpoint:one"]);
+    expect(f.doc).not.toHaveBeenCalled();
+  });
+  it("checks the database UID before starting a path that needs it", async () => {
+    const f = fixture();
+    f.registry[1].upRequiresCaderninUid = true;
+    f.identity.mockResolvedValueOnce({ get: () => undefined });
+    await expect(f.execute("--include-dataset", "--to=two")).rejects.toThrow("_meta/site.caderninUid");
+    expect(f.events).toEqual([]);
+    await f.execute("--include-dataset", "--to=two");
+    expect(f.registry[1].up).toHaveBeenCalledWith(expect.objectContaining({ caderninUid: "demo-owner" }));
   });
   it("runs a bounded dataset opt-in in order without skipping or running beyond it", async () => {
     const f = fixture();

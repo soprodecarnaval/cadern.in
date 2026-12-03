@@ -14,8 +14,9 @@ import type { ParsedArrangement } from "../../src/lib/parseUploadedFiles";
 //   --results <dir>    review folder (default test-results/browser-score-rerender)
 //   --write            create the reformat revisions after the review
 //   --emulators        use the local Firebase emulators (demo-cadernin)
-// Env: SCRIPTS_FIREBASE_PROJECT_ID, SCRIPTS_FIREBASE_STORAGE_BUCKET, SCRIPTS_CADERNIN_UID
-// (uploadedBy of written revisions), GOOGLE_APPLICATION_CREDENTIALS; CHROME.
+// Env: SCRIPTS_FIREBASE_PROJECT_ID, SCRIPTS_FIREBASE_STORAGE_BUCKET,
+// GOOGLE_APPLICATION_CREDENTIALS; CHROME. --write uses the database site UID.
+import { requireCaderninUid } from "../lib/siteIdentity";
 import { createServer } from "node:http";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, resolve } from "node:path";
@@ -40,7 +41,6 @@ if (args.emulators) {
     FIREBASE_STORAGE_EMULATOR_HOST: "127.0.0.1:9199",
     SCRIPTS_FIREBASE_PROJECT_ID: "demo-cadernin",
     SCRIPTS_FIREBASE_STORAGE_BUCKET: "demo-cadernin.appspot.com",
-    SCRIPTS_CADERNIN_UID: process.env.SCRIPTS_CADERNIN_UID ?? "rerender",
   });
   delete process.env.GOOGLE_APPLICATION_CREDENTIALS;
 }
@@ -52,7 +52,7 @@ const { getFirestore, FieldValue } = await import("firebase-admin/firestore");
 const { getDownloadURL, getStorage } = await import("firebase-admin/storage");
 const { initializeApp } = await import("firebase-admin/app");
 const { initAdminApp } = await import("../lib/firebaseAdmin");
-const { CADERNIN_UID } = await import("../lib/env");
+const { FIRESTORE_DATABASE_ID } = await import("../lib/env");
 const { zScoreDoc, zScoreRevisionDoc } = await import("../../types/docs");
 const { zMetajson } = await import("../../types/metajson");
 const { zFormattingProfile, DEFAULT_FORMATTING_PROFILE } = await import("../../types/formattingProfile");
@@ -63,7 +63,8 @@ const { scoreRevisionStoragePath } = await import("../../src/lib/storagePaths");
 const app = args.emulators
   ? initializeApp({ projectId: "demo-cadernin", storageBucket: "demo-cadernin.appspot.com" })
   : initAdminApp();
-const db = getFirestore(app);
+const db = getFirestore(app, args.emulators ? "(default)" : FIRESTORE_DATABASE_ID);
+const caderninUid = args.write ? await requireCaderninUid(db) : null;
 const bucket = getStorage(app).bucket();
 const fixedProfile = args.profile ? zFormattingProfile.parse(JSON.parse(await readFile(args.profile, "utf8"))) : null;
 const results = resolve(args.results ?? "test-results/browser-score-rerender");
@@ -161,7 +162,7 @@ try {
       }
       const entry: Record<string, unknown> = { scoreId, baseRevisionId: revisionId, storedProfile: !!manifest?.formatting, parts: rendered.report };
 
-      if (args.write) {
+      if (caderninUid) {
         // Staleness gate: only reformat the revision that is still the latest.
         const latest = zScoreDoc.parse((await db.doc(`scores/${scoreId}`).get()).data()).latestRevisionId;
         if (latest !== revisionId) {throw new Error(`the latest revision moved to ${latest}; not written`);}
@@ -184,7 +185,7 @@ try {
           if (current.latestRevisionId !== revisionId) {throw new Error("the latest revision moved during the write");}
           const previous = zScoreRevisionDoc.parse((await tx.get(db.doc(`scores/${scoreId}/revisions/${revisionId}`))).data());
           const data = {
-            revisionNumber: previous.revisionNumber + 1, prevRevisionId: revisionId, uploadedBy: CADERNIN_UID, slug, metadata,
+            revisionNumber: previous.revisionNumber + 1, prevRevisionId: revisionId, uploadedBy: caderninUid, slug, metadata,
             origin: { type: "upload" }, kind: "reformat", notes: "",
             mscz: stored.mscz ?? missing("mscz"), metajson: stored.metajson ?? missing("metajson"), midi: stored.midi ?? missing("midi"),
             ...(stored.musicxml ? { musicxml: stored.musicxml } : {}),

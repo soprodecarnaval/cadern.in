@@ -2,6 +2,7 @@ import type { Migration, MigrationContext, SchemaDoc } from "./migration";
 import { setVersion, setCleanedVersion } from "./migration";
 import { migrationPlan } from "./migrationPlan";
 import type { MigrationOptions } from "./migrationOptions";
+import { requireCaderninUid } from "../../lib/siteIdentity";
 
 interface Step {
   migration: Migration;
@@ -56,6 +57,9 @@ export async function runMigrations(
       `Dataset migrations require --include-dataset and an explicit --to <id>: ` +
       `${datasets.map(({ migration }) => migration.id).join(", ")}. No migrations executed.`,
     );
+  }
+  if (steps.some(({ migration, operation }) => operation === "up" && migration.upRequiresCaderninUid)) {
+    ctx = { ...ctx, caderninUid: await requireCaderninUid(ctx.db) };
   }
   for (const { migration, operation, version } of steps) {
     console.log(`\n-> ${operation} [${migration.kind ?? "schema"}] ${migration.id}`);

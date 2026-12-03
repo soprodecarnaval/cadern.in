@@ -38,7 +38,8 @@ indisponível e removível; o público não vê esse item.
   diretas. Usar uma função callable para validar a sessão (e-mail
   verificado e UID cadern.in configurado no servidor), o limite, a ausência
   de duplicatas e a publicação dos caderninhos antes de salvar.
-  `VITE_CADERNIN_UID` controla a apresentação, não a autorização.
+  A leitura de `_meta/site.caderninUid` no site controla apenas a apresentação;
+  a função consulta o documento independentemente, conforme a [024](../024-database-cadernin-uid/TASK.md).
 - Na página inicial, carregar os IDs escolhidos pelas regras de leitura de
   caderninhos, omitir os que perderam publicação ou foram excluídos e
   restaurar a ordem persistida. Não depender da visibilidade adicional

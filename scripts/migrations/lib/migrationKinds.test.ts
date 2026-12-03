@@ -4,8 +4,6 @@ import { migrations } from "../index";
 import { runMigrations } from "./migrationRunner";
 import { parseMigrationOptions } from "./migrationOptions";
 
-vi.mock("../../lib/env", () => ({ CADERNIN_UID: "test-owner" }));
-
 describe("registered migration kind audit", () => {
   it("classifies rollout-specific invitation deletion and curated catalog migrations as datasets", () => {
     expect(migrations.filter((migration) => migration.kind === "dataset").map((migration) => migration.id)).toEqual([
