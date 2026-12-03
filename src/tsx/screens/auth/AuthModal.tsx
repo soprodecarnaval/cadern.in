@@ -5,7 +5,6 @@ export function AuthModal(props: { show: boolean; onHide: () => void }) {
   const {
     login,
     register,
-    resetPassword,
     pendingUser,
     resendVerificationEmail,
     refreshVerificationStatus,
@@ -17,7 +16,6 @@ export function AuthModal(props: { show: boolean; onHide: () => void }) {
       {...props}
       login={login}
       register={register}
-      resetPassword={resetPassword}
       pendingUser={pendingUser}
       resendVerificationEmail={resendVerificationEmail}
       refreshVerificationStatus={refreshVerificationStatus}

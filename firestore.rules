@@ -354,10 +354,9 @@ service cloud.firestore {
         (isEditor(resource.data.projectId) &&
           onlyUpdatingFields(['currentRevisionId', 'updatedAt']) &&
           existsAfter(songbookRevisionPath(songbookId, request.resource.data.currentRevisionId))) ||
-        (isAdmin(resource.data.projectId) &&
-          onlyUpdatingFields(['title', 'updatedAt'])) ||
+        // Renaming changes the title only; the slug is fixed at creation.
         (isOwner(resource.data.projectId) &&
-          onlyUpdatingFields(['isPublished', 'deletedAt', 'updatedAt']))
+          onlyUpdatingFields(['isPublished', 'deletedAt', 'title', 'updatedAt']))
       );
       allow delete: if false;
 

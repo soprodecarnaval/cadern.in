@@ -4,8 +4,11 @@ import type { User } from "firebase/auth";
 import { GoogleLinkRequiredError } from "../../../lib/googleLinkRequiredError";
 import { Button } from "../../atoms/Button";
 import { Input } from "../../atoms/Input";
+import { Link } from "../../atoms/Link";
 import { Modal } from "../../atoms/Modal";
 import { describeAuthError } from "../../../lib/authMessages";
+import { recoverPasswordPath } from "../../../lib/routes";
+import type { RecoverPasswordState } from "./RecoverPasswordPage";
 
 export interface AuthModalViewProps {
   login: (email: string, password: string) => Promise<void>;
@@ -14,7 +17,6 @@ export interface AuthModalViewProps {
     password: string,
     displayName: string,
   ) => Promise<void>;
-  resetPassword: (email: string) => Promise<void>;
   pendingUser: User | null;
   resendVerificationEmail: () => Promise<void>;
   refreshVerificationStatus: () => Promise<void>;
@@ -29,7 +31,6 @@ export function AuthModalView({
   onHide,
   login,
   register,
-  resetPassword,
   pendingUser,
   resendVerificationEmail,
   refreshVerificationStatus,
@@ -40,10 +41,6 @@ export function AuthModalView({
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState("");
-  const [resetSent, setResetSent] = useState(false);
-  const [resetPending, setResetPending] = useState(false);
-  const [resetCountdown, setResetCountdown] = useState(0);
-  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [tab, setTab] = useState<string>("login");
 
   const [resendSent, setResendSent] = useState(false);
@@ -65,9 +62,6 @@ export function AuthModalView({
 
   useEffect(() => {
     return () => {
-      if (countdownRef.current) {
-        clearInterval(countdownRef.current);
-      }
       if (resendCountdownRef.current) {
         clearInterval(resendCountdownRef.current);
       }
@@ -79,44 +73,7 @@ export function AuthModalView({
     setEmail("");
     setPassword("");
     setDisplayName("");
-    setResetSent(false);
-    setResetCountdown(0);
-    if (countdownRef.current) {
-      clearInterval(countdownRef.current);
-    }
     onHide();
-  };
-
-  const startCountdown = () => {
-    setResetCountdown(90);
-    countdownRef.current = setInterval(() => {
-      setResetCountdown((n) => {
-        if (n <= 1) {
-          clearInterval(countdownRef.current!);
-          countdownRef.current = null;
-          return 0;
-        }
-        return n - 1;
-      });
-    }, 1000);
-  };
-
-  const handleResetPassword = async () => {
-    if (!email) {
-      setError("Digite seu email para recuperar a senha.");
-      return;
-    }
-    setError("");
-    setResetPending(true);
-    try {
-      await resetPassword(email);
-      setResetSent(true);
-      startCountdown();
-    } catch (err: unknown) {
-      setError(describeAuthError(err));
-    } finally {
-      setResetPending(false);
-    }
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -362,23 +319,16 @@ export function AuthModalView({
                 <Button type="submit">
                   Entrar
                 </Button>
-                <Button
-                  type="button"
+                <Link
+                  to={recoverPasswordPath()}
+                  state={{ email } satisfies RecoverPasswordState}
                   variant="text"
                   className="p-0"
-                  onClick={() => void handleResetPassword()}
-                  disabled={resetPending || resetCountdown > 0}
+                  onClick={handleHide}
                 >
-                  {resetCountdown > 0
-                    ? `Esqueci a senha (${resetCountdown}s)`
-                    : "Esqueci a senha"}
-                </Button>
+                  Esqueci a senha
+                </Link>
               </div>
-              {resetSent && (
-                <div className="alert alert-success mt-3" role="alert">
-                  Email de recuperação enviado!
-                </div>
-              )}
             </form>
           </Tab>
           <Tab eventKey="register" title="Criar conta">

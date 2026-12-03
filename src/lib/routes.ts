@@ -11,6 +11,9 @@ export const ROUTE_PATTERNS = {
   contribute: "/contribua",
   about: "/sobre",
   help: "/ajuda",
+  recoverPassword: "/recuperar-senha",
+  // Firebase's email action URL (Authentication › Templates) points here.
+  passwordAction: "/nova-senha",
   article: "/artigos/:slug",
   score: "/partituras/:scoreId",
   scoreRevision: "/partituras/:scoreId/versoes/:revisionId",
@@ -37,6 +40,8 @@ const RESERVED_PROJECT_SLUGS = new Set([
   "contribua",
   "sobre",
   "ajuda",
+  "recuperar-senha",
+  "nova-senha",
   "montar",
   "biblioteca",
   "curadoria",
@@ -93,6 +98,8 @@ export const contributePath = () => ROUTE_PATTERNS.contribute;
 export const aboutPath = () => ROUTE_PATTERNS.about;
 
 export const helpPath = () => ROUTE_PATTERNS.help;
+
+export const recoverPasswordPath = () => ROUTE_PATTERNS.recoverPassword;
 
 /** The desktop Exportador's download page, from anywhere (the footer). */
 export const exporterDownloadPath = () => ROUTE_PATTERNS.exporterDownload;

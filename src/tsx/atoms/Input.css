@@ -52,3 +52,23 @@
 .ds-field.ds-select.form-select-sm { min-height: 36px; font-size: var(--ds-caption); }
 
 .ds-field.ds-textarea { min-height: 96px; height: auto; resize: vertical; }
+
+/* File fields: the "Escolher arquivo" button fills the field's height, so its
+   divider runs border to border, and turns yellow on hover like a button. */
+.ds-field[type="file"] {
+  padding-block: 0;
+  line-height: calc(48px - 2 * var(--ds-border));
+}
+
+.ds-field[type="file"]::file-selector-button {
+  height: 100%;
+  margin-block: 0;
+  padding-block: 0;
+  color: var(--ds-ink);
+}
+
+/* Outranks Bootstrap's .form-control:hover:not(:disabled):not([readonly])
+   rule, which ties with a shorter selector and can load after this file. */
+.ds-field.form-control[type="file"]:hover:not(:disabled):not([readonly])::file-selector-button {
+  background-color: var(--ds-yellow);
+}

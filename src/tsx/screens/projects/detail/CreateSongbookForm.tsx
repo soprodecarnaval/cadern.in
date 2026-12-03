@@ -4,7 +4,11 @@ import { useState } from "react";
 import { Alert, Form, Spinner } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import { slugify } from "../../../../lib/slugify";
-import { isReservedSongbookSlug, songbookEditPath } from "../../../../lib/routes";
+import {
+  isReservedSongbookSlug,
+  publicSongbookPath,
+  songbookEditPath,
+} from "../../../../lib/routes";
 
 type CreateSongbookServices = Pick<
   typeof import("../../../../lib/db"),
@@ -26,6 +30,12 @@ export function CreateSongbookForm({
   const [title, setTitle] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+
+  // The address the songbook gets: fixed at creation, kept on renames.
+  const previewSlug = slugify(title.trim());
+  const previewUrl = /[a-z0-9]/.test(previewSlug)
+    ? `${window.location.host}${publicSongbookPath(projectId, previewSlug)}`
+    : null;
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,7 +88,18 @@ export function CreateSongbookForm({
           disabled={pending}
           autoFocus
           style={{ maxWidth: 480 }}
+          aria-describedby="new-songbook-url"
         />
+        <Form.Text id="new-songbook-url" muted>
+          {previewUrl ? (
+            <>
+              Endereço: <strong>{previewUrl}</strong>. Ele não muda se o
+              caderninho for renomeado.
+            </>
+          ) : (
+            "O endereço do caderninho sai do título."
+          )}
+        </Form.Text>
       </Form.Group>
       {error && (
         <Alert variant="danger" className="mt-2 mb-0">{error}</Alert>
