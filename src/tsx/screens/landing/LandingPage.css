@@ -101,7 +101,7 @@
   font-weight: 300;
 }
 
-/* Meus projetos, Sobre, Contribua, Ajuda only: not the account menu's
+/* Meus projetos, Sobre, Apoie, Ajuda only: not the account menu's
    links. */
 .landing-header-nav > a:hover {
   text-decoration: underline;

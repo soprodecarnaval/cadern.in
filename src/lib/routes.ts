@@ -8,7 +8,9 @@ export const ROUTE_PATTERNS = {
   library: "/biblioteca",
   homeCuration: "/curadoria",
   articles: "/artigos",
-  contribute: "/contribua",
+  contribute: "/apoie",
+  // The page's old address: redirects to contribute, for links already shared.
+  legacyContribute: "/contribua",
   about: "/sobre",
   help: "/ajuda",
   recoverPassword: "/recuperar-senha",
@@ -37,6 +39,7 @@ const RESERVED_PROJECT_SLUGS = new Set([
   "projetos",
   "partituras",
   "artigos",
+  "apoie",
   "contribua",
   "sobre",
   "ajuda",
