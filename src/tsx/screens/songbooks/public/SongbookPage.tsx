@@ -4,9 +4,9 @@ import { useMemberRole } from "../../../../lib/useMemberRole";
 import { generateSongbookPdfs } from "../../../../lib/generateSongbookPdfs";
 import { loadPinnedScores } from "../../../../lib/songbookScores";
 import { SongbookPageView } from "./SongbookPageView";
-import { SongbookReader } from "../../../components/songbooks/reader/SongbookReader";
+import { PlayableSongbookReader } from "../../../components/songbooks/reader/PlayableSongbookReader";
 const services = { ...db, loadPinnedScores, generateSongbookPdfs };
-const components = { SongbookReader };
+const components = { SongbookReader: PlayableSongbookReader };
 export function SongbookPage() {
   const { slug } = useParams<{ slug: string }>();
   const role = useMemberRole(slug);

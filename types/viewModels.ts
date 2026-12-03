@@ -6,6 +6,8 @@ export type PartViewModel = {
   instrument: Instrument;
   svg: string[];
   midi: string;
+  // The MIDI and timing the playback band follows, for parts rendered with them.
+  playback?: { midi: string; timing: string };
 };
 
 export type ScoreRevisionViewModel = {

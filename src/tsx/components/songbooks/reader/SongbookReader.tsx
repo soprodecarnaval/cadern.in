@@ -1,5 +1,4 @@
 import { Select } from "../../../atoms/Select";
-import { useSvgUrl } from "../../../../lib/useSvgUrl";
 import { Modal } from "../../../atoms/Modal";
 import { Button } from "../../../atoms/Button";
 import {
@@ -9,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentType,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -33,6 +33,11 @@ import {
   getScoreRevision,
   isSongbookSection,
 } from "../../../../lib/songbook";
+import type { MidiPlayerProps } from "../../audio/MidiPlayer";
+import { PlaybackBand } from "../../scores/PlaybackBand";
+import { ScoreSvgFrame } from "../../scores/ScoreSvgFrame";
+import { usePartPlayback, type PageCursor } from "../../scores/usePartPlayback";
+import { useScoreSvg } from "../../../../lib/useSvgUrl";
 import "./SongbookReader.css";
 import searchIcon from "../../../../assets/brand/search.svg";
 import {
@@ -134,7 +139,8 @@ const normalize = (s: string) =>
  * landing view; opening a song shows its score for the chosen instrument,
  * always in landscape. Swipe turns the page, a tap toggles the top bar, pinch
  * zooms. Phones show the score full screen and search through a drawer over
- * it; wide screens open the score in a landscape modal over the index.
+ * it; wide screens open the score in a landscape modal over the index. With a
+ * MIDI player, the top bar plays the part and a yellow band follows it.
  */
 export function SongbookReader({
   title,
@@ -142,6 +148,7 @@ export function SongbookReader({
   items,
   actions,
   onDownloadPdf,
+  MidiPlayer,
 }: {
   title: string;
   badges?: ReactNode;
@@ -150,6 +157,8 @@ export function SongbookReader({
   actions?: ReactNode;
   // Builds and downloads the songbook's PDF for one instrument.
   onDownloadPdf?: (instrument: Instrument) => Promise<void>;
+  // Plays the open part from the top bar; without it there is no audio.
+  MidiPlayer?: ComponentType<MidiPlayerProps>;
 }) {
   const { groups, songs } = useMemo(() => buildBook(items), [items]);
   const instruments = useMemo(
@@ -473,7 +482,8 @@ export function SongbookReader({
     }
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (drawer || target.closest("input, select, textarea")) {
+      // The player's seek bar is in its shadow root: events come from the host.
+      if (drawer || target.closest("input, select, textarea, midi-player")) {
         return;
       }
       if (e.key === "ArrowRight") {
@@ -588,6 +598,74 @@ export function SongbookReader({
   const modalSong =
     cur ?? songs.find((s) => s.number === lastOpened) ?? null;
 
+  // The part on screen, and its playback with the band.
+  const shownSong = wide ? modalSong : cur;
+  const shownPart =
+    shownSong && instrument ? partsFor(shownSong.parts, instrument)[0] : undefined;
+  const playback = usePartPlayback({
+    midiUrl: shownPart?.midi || null,
+    playback: shownPart?.playback && {
+      midiUrl: shownPart.playback.midi,
+      timingUrl: shownPart.playback.timing,
+    },
+  });
+
+  // Keeps the band's system in view: centred when it moves to another one.
+  const cursorSystem = playback.cursorSystem;
+  useEffect(() => {
+    const paper = paperRef.current;
+    const band = paper?.querySelector<HTMLElement>(
+      '[data-testid="playback-cursor"]',
+    );
+    if (cursorSystem === null || !paper || !band) {
+      return;
+    }
+    // Layout offsets, not screen boxes: the stage may be rotated.
+    let top = 0;
+    let left = 0;
+    for (
+      let el: HTMLElement | null = band;
+      el && el !== paper;
+      el = el.offsetParent as HTMLElement | null
+    ) {
+      top += el.offsetTop;
+      left += el.offsetLeft;
+    }
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches
+      ? "auto"
+      : "smooth";
+    const outside =
+      left < paper.scrollLeft ||
+      left + band.offsetWidth > paper.scrollLeft + paper.clientWidth;
+    paper.scrollTo({
+      top: top + band.offsetHeight / 2 - paper.clientHeight / 2,
+      left: outside
+        ? left + band.offsetWidth / 2 - paper.clientWidth / 2
+        : paper.scrollLeft,
+      behavior,
+    });
+  }, [cursorSystem]);
+
+  const player =
+    MidiPlayer &&
+    shownPart &&
+    (playback.loading ? (
+      <div className="reader-player">
+        <MidiPlayer src="" />
+      </div>
+    ) : (
+      playback.playerUrl && (
+        <div className="reader-player">
+          <MidiPlayer
+            key={playback.playerUrl}
+            src={playback.playerUrl}
+            onPlaybackTime={playback.onPlaybackTime}
+          />
+        </div>
+      )
+    ));
+
   const sheet = (song: Song) => {
     const part = instrument
       ? partsFor(song.parts, instrument)[0]
@@ -612,6 +690,13 @@ export function SongbookReader({
                 ? `Partitura de ${song.title}, ${partInstrumentLabel(part.instrument)}`
                 : `${song.title}, página ${i + 1}`
             }
+            {...(part === shownPart && playback.timed
+              ? {
+                  activeNotes: playback.activeNotes,
+                  cursor: playback.cursorOnPage(i),
+                  onMeasure: (doc: Document) => playback.measurePage?.(i, doc),
+                }
+              : {})}
           />
         ))}
       </div>
@@ -733,6 +818,7 @@ export function SongbookReader({
                 <BsSearch />
               </Button>
               {songTitle(cur)}
+              {player}
               {pager(cur)}
             </div>
             <Offcanvas
@@ -766,6 +852,7 @@ export function SongbookReader({
             <>
               <div className="reader-bar static">
                 {songTitle(modalSong, "reader-modal-title")}
+                {player}
                 {pager(modalSong)}
                 <Button
                   variant="text"
@@ -981,7 +1068,86 @@ function SongIndex({
   );
 }
 
-/** One page of a part; library pages get their shared text fonts back (useSvgUrl). */
-function ReaderPage({ url, alt }: { url: string; alt: string }) {
-  return <img src={useSvgUrl(url)} alt={alt} draggable={false} />;
+/**
+ * One page of a part; library pages get their shared text fonts back
+ * (useSvgUrl). While the part can play with the band, the page is also drawn
+ * in a frame, for the notes playing and for measuring where the band goes.
+ */
+function ReaderPage({
+  url,
+  alt,
+  activeNotes,
+  cursor,
+  onMeasure,
+}: {
+  url: string;
+  alt: string;
+  activeNotes?: readonly string[];
+  cursor?: PageCursor;
+  // Called when the frame is drawn, and again when the page is resized.
+  onMeasure?: (doc: Document) => void;
+}) {
+  const timed = !!onMeasure;
+  const shown = useScoreSvg(url, timed);
+  const [readyMarkup, setReadyMarkup] = useState<string>();
+  const frameReady = timed && !!shown.markup && readyMarkup === shown.markup;
+  const container = useRef<HTMLDivElement>(null);
+  const frameDoc = useRef<Document | null>(null);
+  const measure = useRef(onMeasure);
+  measure.current = onMeasure;
+
+  // Zoom and fit resize the page: measure again, at most once a frame.
+  useEffect(() => {
+    const element = container.current;
+    if (!element || !timed) {
+      return;
+    }
+    let frame = 0;
+    let size = "";
+    const observer = new ResizeObserver(() => {
+      const next = `${element.clientWidth}x${element.clientHeight}`;
+      if (next === size) {
+        return;
+      }
+      size = next;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (frameDoc.current) {
+          measure.current?.(frameDoc.current);
+        }
+      });
+    });
+    observer.observe(element);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [timed]);
+
+  return (
+    <div ref={container} className="reader-page">
+      <img
+        src={shown.url}
+        alt={alt}
+        draggable={false}
+        style={frameReady ? { visibility: "hidden" } : undefined}
+      />
+      {timed && shown.markup && (
+        <ScoreSvgFrame
+          svg={shown.markup}
+          label={alt}
+          activeNotes={activeNotes}
+          tabIndex={-1}
+          className="reader-page-frame"
+          onReady={(doc) => {
+            frameDoc.current = doc;
+            setReadyMarkup(shown.markup);
+            measure.current?.(doc);
+          }}
+          style={{ visibility: frameReady ? "visible" : "hidden" }}
+        />
+      )}
+      {frameReady && cursor && <PlaybackBand {...cursor} />}
+    </div>
+  );
 }
