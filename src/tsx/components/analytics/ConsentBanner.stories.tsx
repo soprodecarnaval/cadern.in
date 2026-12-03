@@ -6,7 +6,7 @@ const meta = {
   title: "Components/ConsentBanner",
   component: ConsentBannerView,
   args: {
-    tools: ["o Google Analytics (Firebase)", "o Cloudflare Web Analytics"],
+    tools: ["o Google Analytics", "o Cloudflare"],
     onAccept: fn(),
     onDecline: fn(),
   },
@@ -16,7 +16,7 @@ type Story = StoryObj<typeof ConsentBannerView>;
 
 export const Default: Story = {};
 export const FirebaseOnly: Story = {
-  args: { tools: ["o Google Analytics (Firebase)"] },
+  args: { tools: ["o Google Analytics"] },
 };
 export const Accept: Story = {
   play: async ({ canvasElement, args }) => {

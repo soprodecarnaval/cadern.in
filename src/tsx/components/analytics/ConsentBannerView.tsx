@@ -9,7 +9,7 @@ import "./ConsentBanner.css";
 export const ConsentBannerView = forwardRef<
   HTMLElement,
   {
-    /** The tools that measure, e.g. ["o Google Analytics (Firebase)"]. */
+    /** The tools that measure, e.g. ["o Google Analytics"]. */
     tools: string[];
     onAccept: () => void;
     onDecline: () => void;
@@ -27,10 +27,9 @@ export const ConsentBannerView = forwardRef<
         <div className="consent-banner-text">
           <h2 id="consent-banner-title">Podemos medir sua visita?</h2>
           <p>
-            Usamos {listInPortuguese(tools)} para saber quais páginas e
-            botões são usados e melhorar o cadern.in. Não usamos os dados para
-            publicidade. Você pode mudar sua escolha no rodapé, em
-            “Privacidade”.
+            Isso nos ajuda a fazer um cadern.in melhor. Usamos{" "}
+            {listInPortuguese(tools)}, nunca para publicidade. Dá para mudar
+            depois em “Privacidade”, no rodapé.
           </p>
         </div>
         <div className="consent-banner-actions">

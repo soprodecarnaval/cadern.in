@@ -13,8 +13,8 @@ import { startProviders, type AnalyticsSink } from "../../../lib/analytics/provi
 import { ConsentBannerView } from "./ConsentBannerView";
 
 const TOOL_NAMES = {
-  firebase: "o Google Analytics (Firebase)",
-  cloudflare: "o Cloudflare Web Analytics",
+  firebase: "o Google Analytics",
+  cloudflare: "o Cloudflare",
 } as const;
 const TOOLS = ANALYTICS_PROVIDERS.map((provider) => TOOL_NAMES[provider]);
 
