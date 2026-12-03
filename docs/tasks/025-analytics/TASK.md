@@ -14,12 +14,13 @@ priorizar melhorias. Medir só com o consentimento de quem visita (LGPD).
 
 ## Decisões
 
-- **Firebase Analytics (GA4)** é o padrão. Só a produção liga: o workflow
-  `deploy-production.yaml` define `VITE_ANALYTICS` como `firebase`, a menos que
-  a variável `ANALYTICS` do GitHub diga outra coisa. Local, emuladores e
-  staging não medem nada.
-- **Cloudflare Web Analytics** saiu do `index.html` e virou opção:
-  `ANALYTICS=firebase,cloudflare` liga os dois; `ANALYTICS=cloudflare`, só ele.
+- **Firebase Analytics (GA4) e Cloudflare Web Analytics** ficam ligados por
+  padrão. Só a produção liga: o workflow `deploy-production.yaml` define
+  `VITE_ANALYTICS` como `firebase,cloudflare`, a menos que a variável
+  `ANALYTICS` do GitHub diga outra coisa (`firebase` ou `cloudflare` liga só
+  um). Local, emuladores e staging não medem nada.
+- **Cloudflare Web Analytics** saiu do `index.html` e passou a ser carregado
+  pelo app, com a mesma configuração e o mesmo consentimento.
 - **Sem mapa de calor visual.** O GA4 não desenha mapas de calor; cada clique
   em botão ou link vira um evento `click_element`, que pode ser explorado por
   rótulo e página nos relatórios do GA4. Ferramentas como Microsoft Clarity
@@ -51,8 +52,8 @@ priorizar melhorias. Medir só com o consentimento de quem visita (LGPD).
 2. No GA4, registrar como dimensões personalizadas de evento:
    `page_route`, `element_type`, `element_label` e `link_url`. Sem isso os
    parâmetros não aparecem nos relatórios.
-3. Opcional: definir `ANALYTICS` no ambiente `production` para incluir o
-   Cloudflare.
+3. Opcional: definir `ANALYTICS` no ambiente `production` para ligar só um
+   dos dois.
 4. Revisar a política de privacidade do site para mencionar o Google
    Analytics.
 

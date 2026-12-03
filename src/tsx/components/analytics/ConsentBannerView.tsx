@@ -8,8 +8,13 @@ import "./ConsentBanner.css";
  */
 export const ConsentBannerView = forwardRef<
   HTMLElement,
-  { onAccept: () => void; onDecline: () => void }
->(function ConsentBannerView({ onAccept, onDecline }, ref) {
+  {
+    /** The tools that measure, e.g. ["o Google Analytics (Firebase)"]. */
+    tools: string[];
+    onAccept: () => void;
+    onDecline: () => void;
+  }
+>(function ConsentBannerView({ tools, onAccept, onDecline }, ref) {
   return (
     <section
       ref={ref}
@@ -22,7 +27,7 @@ export const ConsentBannerView = forwardRef<
         <div className="consent-banner-text">
           <h2 id="consent-banner-title">Podemos medir sua visita?</h2>
           <p>
-            Usamos o Google Analytics (Firebase) para saber quais páginas e
+            Usamos {listInPortuguese(tools)} para saber quais páginas e
             botões são usados e melhorar o cadern.in. Não usamos os dados para
             publicidade. Você pode mudar sua escolha no rodapé, em
             “Privacidade”.
@@ -38,3 +43,9 @@ export const ConsentBannerView = forwardRef<
     </section>
   );
 });
+
+function listInPortuguese(items: string[]): string {
+  return items.length > 1
+    ? `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`
+    : items[0] ?? "ferramentas de análise";
+}

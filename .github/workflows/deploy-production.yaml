@@ -28,9 +28,9 @@ jobs:
       VITE_FEATURE_FLAG_COLLAB_FLOW: ${{ vars.FEATURE_FLAG_COLLAB_FLOW}}
       VITE_FEATURE_FLAG_BROWSER_UPLOAD: ${{ vars.FEATURE_FLAG_BROWSER_UPLOAD }}
       VITE_FEATURE_FLAG_SMART_FORMATTING: ${{ vars.FEATURE_FLAG_SMART_FORMATTING }}
-      # Firebase Analytics unless the ANALYTICS variable says otherwise
-      # (e.g. "firebase,cloudflare"); staging leaves it unset.
-      VITE_ANALYTICS: ${{ vars.ANALYTICS || 'firebase' }}
+      # Firebase and Cloudflare Web Analytics unless the ANALYTICS variable
+      # says otherwise (e.g. "firebase"); staging leaves it unset.
+      VITE_ANALYTICS: ${{ vars.ANALYTICS || 'firebase,cloudflare' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

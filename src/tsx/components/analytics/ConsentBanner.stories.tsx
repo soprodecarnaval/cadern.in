@@ -5,12 +5,19 @@ import { ConsentBannerView } from "./ConsentBannerView";
 const meta = {
   title: "Components/ConsentBanner",
   component: ConsentBannerView,
-  args: { onAccept: fn(), onDecline: fn() },
+  args: {
+    tools: ["o Google Analytics (Firebase)", "o Cloudflare Web Analytics"],
+    onAccept: fn(),
+    onDecline: fn(),
+  },
 } satisfies Meta<typeof ConsentBannerView>;
 export default meta;
 type Story = StoryObj<typeof ConsentBannerView>;
 
 export const Default: Story = {};
+export const FirebaseOnly: Story = {
+  args: { tools: ["o Google Analytics (Firebase)"] },
+};
 export const Accept: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(

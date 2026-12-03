@@ -12,6 +12,12 @@ import { clickParams, pageViewParams } from "../../../lib/analytics/events";
 import { startProviders, type AnalyticsSink } from "../../../lib/analytics/providers";
 import { ConsentBannerView } from "./ConsentBannerView";
 
+const TOOL_NAMES = {
+  firebase: "o Google Analytics (Firebase)",
+  cloudflare: "o Cloudflare Web Analytics",
+} as const;
+const TOOLS = ANALYTICS_PROVIDERS.map((provider) => TOOL_NAMES[provider]);
+
 function storage(): Storage | undefined {
   try {
     return window.localStorage;
@@ -108,6 +114,7 @@ function ConsentedAnalytics() {
   return prompting ? (
     <ConsentBannerView
       ref={bannerRef}
+      tools={TOOLS}
       onAccept={() => choose("granted")}
       onDecline={() => choose("denied")}
     />

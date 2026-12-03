@@ -1,7 +1,7 @@
 /**
  * Which analytics providers a build turns on, from `VITE_ANALYTICS`: a
  * comma-separated list of `firebase` and `cloudflare`. Only the production
- * deploy sets it (`firebase` unless the `ANALYTICS` variable says otherwise),
+ * deploy sets it (both, unless the `ANALYTICS` variable says otherwise),
  * so local, emulator and staging builds send nothing.
  */
 export type AnalyticsProvider = "firebase" | "cloudflare";
