@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useScrollToTopOnNavigate } from "./components/navigation/useScrollToTopOnNavigate";
+import { AnalyticsTracker } from "./components/analytics/AnalyticsTracker";
 import { AuthModal } from "./screens/auth/AuthModal";
 import { ProfileModal } from "./screens/account/ProfileModal";
 import type { ProfileTab } from "./screens/account/ProfileModalView";
@@ -290,6 +291,8 @@ function App() {
           onHide={() => setShowUserModal(false)}
         />
       )}
+
+      <AnalyticsTracker />
     </>
   );
 }

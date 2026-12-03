@@ -1,0 +1,58 @@
+.consent-banner {
+  position: fixed;
+  inset: auto var(--ds-space-4) var(--ds-space-4);
+  z-index: 1080;
+  margin-inline: auto;
+  max-width: 960px;
+  padding: var(--ds-space-4) var(--ds-space-6);
+  border: var(--ds-border) solid var(--ds-ink);
+  border-radius: var(--ds-radius-surface);
+  background: var(--ds-paper);
+  box-shadow: var(--ds-shadow-raised);
+  color: var(--ds-ink);
+  font-family: var(--ds-font);
+}
+
+.consent-banner:focus {
+  outline: none;
+}
+
+.consent-banner:focus-visible {
+  outline: var(--ds-border) solid var(--ds-ink);
+  outline-offset: var(--ds-space-1);
+}
+
+.consent-banner-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-4) var(--ds-space-6);
+}
+
+.consent-banner-text {
+  flex: 1 1 320px;
+}
+
+.consent-banner-text h2 {
+  margin: 0 0 var(--ds-space-1);
+  font-size: var(--ds-text);
+  font-weight: var(--ds-weight-heading);
+}
+
+.consent-banner-text p {
+  margin: 0;
+  font-size: var(--ds-caption);
+  font-weight: var(--ds-weight-body);
+}
+
+.consent-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+
+@media (forced-colors: active) {
+  .consent-banner {
+    border-color: CanvasText;
+  }
+}
