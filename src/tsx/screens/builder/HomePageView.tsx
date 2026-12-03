@@ -30,6 +30,7 @@ export function HomePageView({
   storage,
   collabEnabled,
   components,
+  initialCollapsed = null,
 }: {
   onRequestLogin: () => void;
   currentUser: import("firebase/auth").User | null;
@@ -42,6 +43,8 @@ export function HomePageView({
     >;
     SaveSongbookModal: typeof import("./dialogs/SaveSongbookModal").SaveSongbookModal;
   };
+  /** The column hidden on arrival, e.g. the Caderninho when only searching. */
+  initialCollapsed?: CollapsedSide;
 }) {
   const [searchResults, setSearchResults] = useState<ScoreViewModel[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -59,7 +62,7 @@ export function HomePageView({
   const [restored, setRestored] = useState(false);
   const [showSave, setShowSave] = useState(false);
   // Resultados (left) or Caderninho (right) hidden by the column divider.
-  const [collapsed, setCollapsed] = useState<CollapsedSide>(null);
+  const [collapsed, setCollapsed] = useState<CollapsedSide>(initialCollapsed);
   const [sort, setSort] = useState<{
     column: SortColumn;
     direction: SortDirection;
@@ -113,6 +116,25 @@ export function HomePageView({
   }, [available, filters, sort]);
 
 
+  // Adding a song shows the Caderninho it went into, e.g. when arriving
+  // from "Pesquisar músicas" with it hidden.
+  const showCaderninho = () =>
+    setCollapsed((side) => (side === "right" ? null : side));
+  const handleAddAt = (score: ScoreViewModel, index?: number) => {
+    editor.add(score, index);
+    showCaderninho();
+  };
+  const handleSelectSong = (
+    score: ScoreViewModel,
+    checked: boolean,
+    index?: number,
+  ) => {
+    editor.select(score, checked, index);
+    if (checked) {
+      showCaderninho();
+    }
+  };
+
   const handleResultsSortBy = (
     column: SortColumn,
     direction: SortDirection,
@@ -125,7 +147,7 @@ export function HomePageView({
       <Page>
         <SongbookDragProvider
           songbookRef={editor.listRef}
-          onAddAt={editor.add}
+          onAddAt={handleAddAt}
           onRemove={editor.remove}
         >
           <div
@@ -163,7 +185,7 @@ export function HomePageView({
                 results={results}
                 searchQuery={searchQuery}
                 onSortBy={handleResultsSortBy}
-                onSelectSong={editor.select}
+                onSelectSong={handleSelectSong}
                 filter={{ options: availableFilters, value: filters, onChange: setFilters }}
               />
             </div>

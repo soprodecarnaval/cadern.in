@@ -77,3 +77,25 @@ export const CaderninhoCollapsed: Story = {
     ).toHaveFocus();
   },
 };
+// Arriving from "Pesquisar músicas": the Caderninho starts hidden.
+export const SearchOnly: Story = {
+  args: { initialCollapsed: "right" },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole("button", { name: "Mostrar Caderninho" }),
+    ).toBeInTheDocument();
+  },
+};
+// Adding a song from there brings the Caderninho back.
+export const SearchOnlyAddShowsCaderninho: Story = {
+  args: { initialCollapsed: "right" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByRole("searchbox"), "a");
+    const [add] = await canvas.findAllByRole("button", { name: /^Adicionar / });
+    await userEvent.click(add);
+    await expect(
+      canvas.getByRole("button", { name: "Recolher Caderninho" }),
+    ).toBeInTheDocument();
+  },
+};
