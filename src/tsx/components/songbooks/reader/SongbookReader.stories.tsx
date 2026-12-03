@@ -16,6 +16,10 @@ import {
   type SongbookFixtureEntry,
 } from "../../../../../.storybook/fixtures/components";
 
+import type { NumberedSongbookItemViewModel } from "../../../../../types/viewModels";
+import { cursorFixtureFrames, cursorFixturePages } from "../../scores/playbackCursor.fixture";
+import { fakePlayer } from "../../scores/fakeMidiPlayer.fixture";
+
 // The reader remembers the chosen instrument in localStorage; stories start
 // from the songbook's first instrument in instrument order (Trompete) instead.
 import { INSTRUMENT_KEY } from "../../../../lib/preferredInstrument";
@@ -242,5 +246,83 @@ export const SearchNoVersionLabels: Story = {
     await expect(await canvas.findByText("Chiquinha Gonzaga")).toBeVisible();
     await expect(canvas.queryByText(/(^|\/)v\d+/)).toBeNull();
     await expect(canvas.queryByText("Aquarela do Brasil")).toBeNull();
+  },
+};
+
+// Playback -------------------------------------------------------------------
+
+// A song whose parts play with the band: the cursor fixture's two pages, with
+// its MIDI and timing.
+const playableItems: NumberedSongbookItemViewModel[] = songbookItems([
+  "Aquecimento",
+  { title: "Melodia de exemplo" },
+  { title: "Cidade Maravilhosa" },
+]).map((item) =>
+  item.type === "score" && item.index === 1
+    ? {
+        ...item,
+        score: {
+          ...item.score,
+          latestRevision: {
+            ...item.score.latestRevision,
+            parts: item.score.latestRevision.parts.map((part) => ({
+              ...part,
+              svg: cursorFixturePages.map(
+                (svg) => `data:image/svg+xml,${encodeURIComponent(svg)}`,
+              ),
+              playback: {
+                midi: "#fixture-midi",
+                timing: `data:application/json,${encodeURIComponent(
+                  JSON.stringify({ version: 1, frames: cursorFixtureFrames }),
+                )}`,
+              },
+            })),
+          },
+        },
+      }
+    : item,
+);
+
+// The top bar plays the part; the yellow band glides through the music and
+// the page scrolls to keep it in view.
+export const ScorePlaying: Story = {
+  args: { items: playableItems, MidiPlayer: fakePlayer(true, 0) },
+  parameters: openSong(1),
+  play: async ({ canvasElement }) => {
+    // Wide canvases open the score in a modal, outside the story root.
+    const canvas = within(canvasElement.ownerDocument.body);
+    await expect(
+      await canvas.findByTestId("playback-cursor", {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+  },
+};
+
+// Paused in bar 6, on the second page: the band is drawn there.
+export const ScorePausedOnSecondPage: Story = {
+  args: { items: playableItems, MidiPlayer: fakePlayer(false, 12450) },
+  parameters: openSong(1),
+  play: async ({ canvasElement }) => {
+    // Wide canvases open the score in a modal, outside the story root.
+    const canvas = within(canvasElement.ownerDocument.body);
+    const band = await canvas.findByTestId("playback-cursor", {}, { timeout: 5000 });
+    await expect(band.parentElement?.querySelector("iframe")).toHaveAttribute(
+      "title",
+      "Melodia de exemplo, página 2",
+    );
+  },
+};
+
+// Parts rendered before playback timing existed play their plain MIDI, with
+// no band.
+export const ScorePlayerWithoutTiming: Story = {
+  args: { MidiPlayer: fakePlayer(false, 0) },
+  parameters: openSong(3),
+  play: async ({ canvasElement }) => {
+    // Wide canvases open the score in a modal, outside the story root.
+    const canvas = within(canvasElement.ownerDocument.body);
+    await expect(
+      await canvas.findByRole("button", { name: "Reproduzir" }),
+    ).toBeInTheDocument();
+    await expect(canvas.queryByTestId("playback-cursor")).toBeNull();
   },
 };

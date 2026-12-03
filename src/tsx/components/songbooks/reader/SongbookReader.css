@@ -213,6 +213,12 @@
   -webkit-user-select: none;
 }
 
+/* A page: its image, and over it, while the part plays with the band, the
+   same page in a frame and the band itself. */
+.reader-page {
+  position: relative;
+}
+
 .reader-sheet img {
   display: block;
   /* The app caps every img at 90vh; the score sizes itself. */
@@ -222,8 +228,23 @@
   background: #fff;
 }
 
-.reader-sheet.fit-w img {
+.reader-page-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #fff;
+  /* Taps and swipes go to the page under it. */
+  pointer-events: none;
+}
+
+.reader-sheet.fit-w .reader-page {
   width: calc(var(--reader-zoom) * 100%);
+}
+
+.reader-sheet.fit-w img {
+  width: 100%;
   height: auto;
 }
 
@@ -231,10 +252,15 @@
   height: 100%;
 }
 
-.reader-sheet.fit-h img {
+.reader-sheet.fit-h .reader-page {
+  width: fit-content;
   height: calc(var(--reader-zoom) * 100%);
-  width: auto;
   margin: 0 auto;
+}
+
+.reader-sheet.fit-h img {
+  height: 100%;
+  width: auto;
 }
 
 .reader-missing {
@@ -285,6 +311,26 @@
   font-weight: var(--ds-weight-heading);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The part's player, compact in the bar: its yellow play button, the time
+   and the seek bar, without the panel's frame (MidiPlayer.css). */
+.reader-player {
+  flex: 0 1 18rem;
+  min-width: 7rem;
+}
+
+.reader-player :is(midi-player, .midi-player-pending) {
+  width: 100%;
+  margin: 0;
+}
+
+.reader-player midi-player::part(control-panel),
+.reader-player .midi-player-pending {
+  gap: var(--ds-space-2);
+  padding: 0 var(--ds-space-1);
+  border: none;
+  background: transparent;
 }
 
 .reader-bar-title span {
