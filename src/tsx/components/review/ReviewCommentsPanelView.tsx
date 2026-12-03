@@ -245,8 +245,9 @@ function CommentItem({
   };
 
   return (
-    <div className="mb-1">
-      <div className="small text-muted d-flex gap-2 align-items-center">
+    <div className="mb-3">
+      {/* Wraps in the narrow panel: keep wrapped lines (e.g. "excluir") close. */}
+      <div className="small text-muted d-flex flex-wrap column-gap-2 row-gap-0 align-items-center">
         {label}
         <strong className="text-body">{comment.authorName}</strong>
         <span>{formatDate(comment)}</span>
