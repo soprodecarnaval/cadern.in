@@ -184,6 +184,10 @@ function App() {
           }
         />
         <Route
+          path={ROUTE_PATTERNS.legacyContribute}
+          element={<Navigate replace to={ROUTE_PATTERNS.contribute} />}
+        />
+        <Route
           path={ROUTE_PATTERNS.recoverPassword}
           element={<RecoverPasswordPage onRequestLogin={() => openUserModal()} />}
         />

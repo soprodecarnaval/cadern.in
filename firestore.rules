@@ -53,7 +53,7 @@ service cloud.firestore {
     // year-only legacy pages would shadow these names.
     function isReservedProjectId(projectId) {
       return projectId.matches('^[0-9]{4}$') || projectId in [
-        'projetos', 'partituras', 'artigos', 'contribua', 'sobre', 'ajuda',
+        'projetos', 'partituras', 'artigos', 'apoie', 'contribua', 'sobre', 'ajuda',
         'montar', 'biblioteca', 'curadoria', 'plugin', 'assets', 'browser-score',
         'index.html', 'vite.svg', 'soundfont-player.min.js', 'favicon.ico',
         'robots.txt', 'sitemap.xml', 'projects', 'project', 'score',

@@ -13,7 +13,7 @@ flowchart TD
     Home --> Builder["Caderninho builder · /montar"]
     Home --> Articles["Articles · /artigos"]
     Articles --> Article["Article · /artigos/:slug"]
-    Home --> Info["Help / About / Contribute · /ajuda · /sobre · /contribua"]
+    Home --> Info["Help / About / Contribute · /ajuda · /sobre · /apoie"]
     Home --> Reader["Public songbook reader · /:slug/:songbookSlug"]
     Library --> Reader
     Builder -->|"Save to a project"| Manage["Manage songbook · /:slug/:songbookSlug/gerenciar"]
