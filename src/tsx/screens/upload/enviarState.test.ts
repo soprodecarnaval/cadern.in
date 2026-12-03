@@ -5,7 +5,7 @@ import { zFormattingProfile } from "../../../../types/formattingProfile";
 import type { SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import {
   applySmartFormatting, choicesFrom, formattingOf, hasOverride, initialState, metadataFromTags, metadataProblem,
-  partRows, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
+  partRows, reformatMetadata, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
   withFingerings, withFormatting, withFormattingForAll, withInstrument, withoutOverride,
 } from "./enviarState";
 
@@ -112,6 +112,19 @@ describe("rowsFromStored", () => {
 
   it("keeps the mapped rows for revisions without a parts list", () => {
     expect(rowsFromStored(rows, [], zFormattingProfile.parse({ profileVersion: 1 }))).toEqual(rows);
+  });
+});
+
+describe("reformatMetadata", () => {
+  const uploaded = { title: "Cilada", composer: "Tim Maia", sub: "", tags: ["marcha"] };
+  const score = { ...uploaded, cachedMetadata: uploaded };
+  it("opens with the score's saved metadata, corrections included", () => {
+    expect(reformatMetadata({ ...score, metadataOverride: { title: "Cilada (Ensaio)", tags: [] } }, { ...uploaded, title: "Old" }, "s1"))
+      .toEqual({ title: "Cilada (Ensaio)", composer: "Tim Maia", sub: "", tags: [] });
+  });
+  it("falls back to the base revision, then to the score id", () => {
+    expect(reformatMetadata(null, uploaded, "s1")).toEqual(uploaded);
+    expect(reformatMetadata(null, undefined, "s1")).toEqual({ title: "s1", composer: "", sub: "", tags: [] });
   });
 });
 

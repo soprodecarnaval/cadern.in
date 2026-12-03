@@ -10,13 +10,12 @@ import type { FormattingProfile, ManualOffset } from "../../../../types/formatti
 import { DEFAULT_FORMATTING_PROFILE } from "../../../../types/formattingProfile";
 import type { Part, PartCatalog, ScoreLibrary, ScoreSession } from "../../../lib/browserScore/types";
 import { packageMscx, readMsczIdentityBytes, stampMsczIdentityBytes } from "../../../lib/msczIdentity";
-import { safeFilename } from "../../../lib/partFiles";
 import { caderninhoPartTransform } from "../../../lib/scoreRender/partTransform";
 import { keyedByOrdinal, libraryOptionsFor, resolvePartFormatting, sheetLayoutFor, type PartRef } from "../../../lib/scoreRender/profile";
 import { arrangementOptions, profileWithChoices, renderForUpload } from "../../../lib/scoreRender/renderForUpload";
 import { commitUpload, prepareUpload, type UploadContext, type UploadFlowServices } from "../../../lib/uploadFlow";
 import {
-  MAX_SCORE_BYTES, applySmartFormatting, choicesFrom, initialSmartFormatting, initialState, metadataFromTags,
+  MAX_SCORE_BYTES, applySmartFormatting, choicesFrom, initialSmartFormatting, initialState, metadataFromTags, reformatMetadata,
   partRows, rowsFromStored, undoSmartFormatting, type EnviarState, type PartRow, type Step, type StoredPart,
 } from "./enviarState";
 import { zMetajson } from "../../../../types/metajson";
@@ -198,19 +197,22 @@ export function useEnviarFlow(deps: EnviarDeps) {
     void (async () => {
       try {
         update({ status: { kind: "opening" } });
-        const revision = await services.getScoreRevision(context.scoreId!, context.baseRevisionId!);
+        const [score, revision] = await Promise.all([
+          services.getScore(context.scoreId!),
+          services.getScoreRevision(context.scoreId!, context.baseRevisionId!),
+        ]);
         if (!revision?.mscz.url) {throw new Error("Não foi possível encontrar esta versão da partitura.");}
         const metajson = revision.metajson.url
           ? zMetajson.safeParse(await fetch(revision.metajson.url).then((response) => (response.ok ? response.json() : null)).catch(() => null))
           : null;
         const manifest = metajson?.success ? metajson.data : null;
-        const title = revision.metadata?.title ?? context.scoreId!;
+        const metadata = reformatMetadata(score, revision.metadata, context.scoreId!);
         await openBytes(
           (signal) => fetch(revision.mscz.url, { signal }).then(async (response) => {
             if (!response.ok) {throw new Error("Não foi possível baixar o arquivo desta versão.");}
             return new Uint8Array(await response.arrayBuffer());
           }),
-          `${safeFilename(title)}.mscz`,
+          `${metadata.title}.mscz`,
           {
             profile: manifest?.formatting ?? DEFAULT_FORMATTING_PROFILE,
             parts: manifest?.parts ?? [],
@@ -218,7 +220,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
               part.svg[0]?.url && revision.parts.filter(({ name }) => name === part.name).length === 1
                 ? [[part.name, part.svg[0].url] as const] : [],
             )),
-            metadata: { title: safeFilename(title), composer: revision.metadata?.composer ?? "", sub: revision.metadata?.sub ?? "", tags: revision.metadata?.tags ?? [] },
+            metadata,
           },
         );
       } catch (error) {
