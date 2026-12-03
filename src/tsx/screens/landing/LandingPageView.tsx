@@ -16,6 +16,7 @@ import type { CollectionContextValue } from "../../../useCollectionContext";
 import { initialsOf } from "../../../lib/displayName";
 import {
   aboutPath,
+  builderSearchPath,
   contributePath,
   exporterDownloadPath,
   helpPath,
@@ -165,7 +166,7 @@ export function LandingPageView({
               text="Encontre, consulte e baixe caderninhos prontos."
             />
             <ActionCard
-              to="/montar"
+              to={builderSearchPath()}
               title="Pesquisar músicas"
               text="Consulte, ouça, baixe ou estude partituras da nossa musicoteca."
             />

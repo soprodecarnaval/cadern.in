@@ -90,6 +90,11 @@ export function isReservedSongbookSlug(slug: string | undefined): boolean {
   return slug !== undefined && RESERVED_SONGBOOK_SLUGS.has(slug);
 }
 
+export const builderPath = () => ROUTE_PATTERNS.builder;
+
+/** Montar for searching scores only: the Caderninho column starts hidden. */
+export const builderSearchPath = () => `${ROUTE_PATTERNS.builder}?pesquisar`;
+
 export const libraryPath = () => ROUTE_PATTERNS.library;
 
 export const homeCurationPath = () => ROUTE_PATTERNS.homeCuration;
