@@ -9,7 +9,10 @@ import "bootstrap/dist/css/bootstrap.css";
 import { useAuth } from "../auth";
 import "../styles/app.css";
 import { FEATURE_FLAG_BROWSER_UPLOAD, FEATURE_FLAG_COLLAB_FLOW } from "../featureFlags";
-import { getPendingUserProjectInvitations } from "../lib/db";
+import {
+  claimEmailInvitations,
+  getPendingUserProjectInvitations,
+} from "../lib/db";
 import { listPendingScoreReviewRequests } from "../lib/scoreReviewRequests";
 import { ROUTE_PATTERNS, isReservedProjectSlug, isYearOnlySlug } from "../lib/routes";
 import { CreateProjectPage } from "./screens/projects/create/CreateProjectPage";
@@ -107,10 +110,15 @@ function App() {
       return;
     }
     let active = true;
-    void getPendingUserProjectInvitations(currentUser.uid).then(
-      (invs) => { if (active) { setInvitationCount(invs.length); } },
-      () => { if (active) { setInvitationCount(0); } },
-    );
+    // Invitations sent to this email before the account existed join the
+    // inbox first. A failed claim is retried on the next load.
+    void claimEmailInvitations()
+      .catch(() => undefined)
+      .then(() => getPendingUserProjectInvitations(currentUser.uid))
+      .then(
+        (invs) => { if (active) { setInvitationCount(invs.length); } },
+        () => { if (active) { setInvitationCount(0); } },
+      );
     return () => { active = false; };
   }, [currentUser]);
 

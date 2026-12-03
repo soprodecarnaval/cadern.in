@@ -10,6 +10,7 @@ import { projectPath, projectsPath } from "../../../../lib/routes";
 
 import type { WithId } from "../../../../lib/db";
 import { displayNameOf } from "../../../../lib/displayName";
+import { normalizeInviteEmail } from "../../../../lib/inviteEmail";
 import {
   INVITABLE_ROLES,
   canDeleteProject,
@@ -21,6 +22,7 @@ import {
 } from "../../../../lib/roles";
 
 import type {
+  EmailInvitationDoc,
   InvitableRole,
   ProjectDoc,
   ProjectMemberDoc,
@@ -34,6 +36,12 @@ const ROLE_LABELS: Record<UserProjectRole, string> = {
   editor: "Editor",
   reviewer: "Revisor",
 };
+
+const INVITE_MESSAGE_CLASSES = {
+  success: "text-success",
+  info: "text-muted",
+  error: "text-danger",
+} as const;
 
 function formatDate(timestamp: unknown): string {
   if (!timestamp || typeof timestamp !== "object") {
@@ -57,6 +65,9 @@ export type ProjectSettingsPageServices = Pick<
   | "getProjectUserProjectInvitations"
   | "cancelUserProjectInvitation"
   | "findUserForInvite"
+  | "createEmailInvitation"
+  | "getProjectEmailInvitations"
+  | "cancelEmailInvitation"
   | "softDeleteProject"
 >;
 
@@ -79,6 +90,9 @@ export function ProjectSettingsPageView({
   const [invitations, setInvitations] = useState<
     WithId<UserProjectInvitationDoc>[]
   >([]);
+  const [emailInvitations, setEmailInvitations] = useState<
+    WithId<EmailInvitationDoc>[]
+  >([]);
 
   const [titleInput, setTitleInput] = useState("");
   const [titlePending, setTitlePending] = useState(false);
@@ -88,8 +102,9 @@ export function ProjectSettingsPageView({
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<InvitableRole>("reviewer");
   const [invitePending, setInvitePending] = useState(false);
+  // "info" is neutral (grey): the invitation waits for the account.
   const [inviteMessage, setInviteMessage] = useState<{
-    ok: boolean;
+    tone: "success" | "info" | "error";
     text: string;
   } | null>(null);
 
@@ -108,6 +123,7 @@ export function ProjectSettingsPageView({
     });
     void services.getProjectMembers(slug).then(setMembers);
     void services.getProjectUserProjectInvitations(slug).then(setInvitations);
+    void services.getProjectEmailInvitations(slug).then(setEmailInvitations);
   }, [slug, services]);
 
   if (project === "loading" || myRole === "loading") {
@@ -163,12 +179,26 @@ export function ProjectSettingsPageView({
     try {
       const result = await services.findUserForInvite(slug, inviteEmail.trim());
       if (result.status === "not-found") {
-        setInviteMessage({ ok: false, text: "Nenhuma conta encontrada para este e-mail." });
+        const email = normalizeInviteEmail(inviteEmail);
+        await services.createEmailInvitation({
+          email,
+          fromUserId: currentUser.uid,
+          projectId: slug,
+          role: inviteRole,
+          projectTitle: project.title,
+          fromDisplayName: displayNameOf(currentUser),
+        });
+        setEmailInvitations(await services.getProjectEmailInvitations(slug));
+        setInviteMessage({
+          tone: "info",
+          text: `Ainda não há conta com ${email}. O convite vai aparecer quando a pessoa criar a conta com este e-mail.`,
+        });
+        setInviteEmail("");
         return;
       }
       if (members.some((m) => m.uid === result.uid)) {
         setInviteMessage({
-          ok: false,
+          tone: "error",
           text: `${result.displayName} já é membro do projeto.`,
         });
         return;
@@ -185,13 +215,13 @@ export function ProjectSettingsPageView({
       });
       setInvitations(await services.getProjectUserProjectInvitations(slug));
       setInviteMessage({
-        ok: true,
+        tone: "success",
         text: `Convite enviado para ${result.displayName}!`,
       });
       setInviteEmail("");
     } catch {
       setInviteMessage({
-        ok: false,
+        tone: "error",
         text: "Não foi possível enviar o convite. Tente novamente.",
       });
     } finally {
@@ -228,6 +258,19 @@ export function ProjectSettingsPageView({
     try {
       await services.cancelUserProjectInvitation(slug, toUserId);
       setInvitations((prev) => prev.filter((inv) => inv.toUserId !== toUserId));
+    } finally {
+      setCancellingInvite(null);
+    }
+  };
+
+  const handleCancelEmailInvitation = async (email: string) => {
+    if (!slug || !confirm("Cancelar este convite?")) {
+      return;
+    }
+    setCancellingInvite(email);
+    try {
+      await services.cancelEmailInvitation(slug, email);
+      setEmailInvitations((prev) => prev.filter((inv) => inv.email !== email));
     } finally {
       setCancellingInvite(null);
     }
@@ -386,7 +429,7 @@ export function ProjectSettingsPageView({
             </Button>
             {inviteMessage && (
               <span
-                className={`${inviteMessage.ok ? "text-success" : "text-danger"} align-self-end`}
+                className={`${INVITE_MESSAGE_CLASSES[inviteMessage.tone]} align-self-end`}
               >
                 {inviteMessage.text}
               </span>
@@ -396,7 +439,7 @@ export function ProjectSettingsPageView({
       )}
 
       {/* Pending invitations log */}
-      {pendingInvitations.length > 0 && (
+      {(pendingInvitations.length > 0 || emailInvitations.length > 0) && (
         <section className="mb-5">
           <h5>Convites pendentes</h5>
           <Table bordered size="sm" className="align-middle">
@@ -426,6 +469,34 @@ export function ProjectSettingsPageView({
                       onClick={() => void handleCancelInvitation(inv.toUserId)}
                     >
                       {cancellingInvite === inv.toUserId ? (
+                        <Spinner animation="border" size="sm" />
+                      ) : (
+                        "Cancelar"
+                      )}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {emailInvitations.map((inv) => (
+                <tr key={`email:${inv.email}`}>
+                  <td>
+                    {inv.email}
+                    <span className="text-muted"> (aguardando cadastro)</span>
+                  </td>
+                  <td>
+                    <Badge variant="strong">
+                      {ROLE_LABELS[inv.role]}
+                    </Badge>
+                  </td>
+                  <td>{formatDate(inv.createdAt)}</td>
+                  <td>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={cancellingInvite === inv.email}
+                      onClick={() => void handleCancelEmailInvitation(inv.email)}
+                    >
+                      {cancellingInvite === inv.email ? (
                         <Spinner animation="border" size="sm" />
                       ) : (
                         "Cancelar"

@@ -20,9 +20,10 @@ import {
 } from "firebase/firestore";
 import { FirebaseError } from "firebase/app";
 import { httpsCallable } from "firebase/functions";
-import { db, functions } from "../firebase";
+import { auth, db, functions } from "../firebase";
 import { isReservedProjectSlug, isReservedSongbookSlug } from "./routes";
 import { newRevisionId, revisionSlug } from "./revisionId";
+import { normalizeInviteEmail } from "./inviteEmail";
 import {
   zScoreDoc,
   zScoreData,
@@ -43,6 +44,8 @@ import {
   zProjectMemberDoc,
   zUserProjectInvitationDoc,
   zUserProjectInvitationData,
+  zEmailInvitationData,
+  zEmailInvitationDoc,
   type ScoreData,
   type ScoreDoc,
   type CommentAnchor,
@@ -59,10 +62,12 @@ import {
   type ProjectMemberDoc,
   type UserProjectRole,
   type UserProjectInvitationDoc,
+  type EmailInvitationDoc,
 } from "../../types/docs";
 import type z from "zod";
 
 type UserProjectInvitationData = z.infer<typeof zUserProjectInvitationData>;
+type EmailInvitationData = z.infer<typeof zEmailInvitationData>;
 
 export type WithId<T> = T & { id: string };
 
@@ -355,11 +360,20 @@ export async function createProject(
  * under a deleted project can be written any more (firestore.rules `alive`).
  */
 export async function softDeleteProject(slug: string): Promise<void> {
-  const pending = await getProjectUserProjectInvitations(slug);
+  const [pending, pendingByEmail] = await Promise.all([
+    getProjectUserProjectInvitations(slug),
+    getProjectEmailInvitations(slug),
+  ]);
   const batch = writeBatch(db);
   batch.update(projectRef(slug), { deletedAt: serverTimestamp() });
   for (const inv of pending) {
     batch.update(invitationRef(slug, inv.toUserId), {
+      deletedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  for (const inv of pendingByEmail) {
+    batch.update(emailInvitationRef(slug, inv.email), {
       deletedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -509,6 +523,84 @@ export async function cancelUserProjectInvitation(
     deletedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+}
+
+// -- Invitations to emails without an account --
+
+function emailInvitationRef(projectId: string, email: string) {
+  return doc(db, "projects", projectId, "emailInvitations",
+    normalizeInviteEmail(email));
+}
+
+/**
+ * Invites an email that has no account yet. When an account confirms that
+ * email, `claimEmailInvitations` turns this into a regular invitation.
+ * Re-inviting overwrites any earlier invitation to the same email.
+ */
+export async function createEmailInvitation(
+  data: EmailInvitationData,
+): Promise<void> {
+  const parsed = zEmailInvitationData.parse({
+    ...data,
+    email: normalizeInviteEmail(data.email),
+  });
+  await setDoc(emailInvitationRef(parsed.projectId, parsed.email), {
+    ...parsed,
+    claimedBy: null,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    deletedAt: null,
+  });
+}
+
+/** Pending ones only: claimed and cancelled invitations are closed. */
+export async function getProjectEmailInvitations(
+  projectId: string,
+): Promise<WithId<EmailInvitationDoc>[]> {
+  const snap = await getDocs(
+    query(
+      collection(db, "projects", projectId, "emailInvitations"),
+      where("deletedAt", "==", null),
+    ),
+  );
+  return snap.docs.map((d) => ({
+    id: d.id,
+    ...zEmailInvitationDoc.parse(d.data()),
+  }));
+}
+
+export async function cancelEmailInvitation(
+  projectId: string,
+  email: string,
+): Promise<void> {
+  await updateDoc(emailInvitationRef(projectId, email), {
+    deletedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/** Mirrors `ClaimEmailInvitationsResult` in functions/src/claimEmailInvitations.ts. */
+export interface ClaimEmailInvitationsResult {
+  claimed: number;
+}
+
+/**
+ * Moves invitations sent to the signed-in user's email before they had an
+ * account into their inbox. Needs a confirmed email; the ID token is
+ * refreshed when it predates the confirmation.
+ */
+export async function claimEmailInvitations(): Promise<ClaimEmailInvitationsResult> {
+  const user = auth.currentUser;
+  if (!user?.emailVerified || !user.email) {
+    return { claimed: 0 };
+  }
+  const token = await user.getIdTokenResult();
+  if (token.claims.email_verified !== true) {
+    await user.getIdToken(true);
+  }
+  const call = httpsCallable<void, ClaimEmailInvitationsResult>(
+    functions, "claimEmailInvitations");
+  return (await call()).data;
 }
 
 /** Mirrors `FindUserForInviteResult` in functions/src/findUserForInvite.ts. */

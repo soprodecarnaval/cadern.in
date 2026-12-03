@@ -287,3 +287,24 @@ export const zUserProjectInvitationDoc = zUserProjectInvitationData.extend({
   deletedAt: zTimestamp.nullable(),
 });
 export type UserProjectInvitationDoc = z.infer<typeof zUserProjectInvitationDoc>;
+
+// An invitation to an email with no account yet, at
+// projects/{projectId}/emailInvitations/{email}. Only project admins can read
+// it. When an account confirms that email, claimEmailInvitations (functions)
+// turns it into a regular invitation and records the account in `claimedBy`.
+export const zEmailInvitationData = z.object({
+  // Trimmed and lowercased; also the document id.
+  email: z.string(),
+  fromUserId: z.string(),
+  projectId: z.string(),
+  role: zInvitableRole,
+  projectTitle: z.string(),
+  fromDisplayName: z.string(),
+});
+export const zEmailInvitationDoc = zEmailInvitationData.extend({
+  claimedBy: z.string().nullable(),
+  createdAt: zTimestamp,
+  updatedAt: zTimestamp,
+  deletedAt: zTimestamp.nullable(),
+});
+export type EmailInvitationDoc = z.infer<typeof zEmailInvitationDoc>;
