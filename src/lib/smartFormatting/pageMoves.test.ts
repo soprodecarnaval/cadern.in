@@ -35,6 +35,12 @@ describe("markingMoves", () => {
     expect(unmatched.map(({ box: { id } }) => id)).toEqual(["gone"]);
   });
 
+  it("moves one segment of a broken volta by its own bracket index", () => {
+    const broken = SVG.replace('<g id="e2" class="ending systemMilestone">', '<g class="ending id-e1 spanning">');
+    const { moves } = markingMoves(pageMarkings(parse(broken)), [{ box: { ...box("", "ending"), voltaIndex: 1 }, dx: 0, dy: 1 }]);
+    expect(moves).toEqual([{ voltaIndex: 1, x: 0, y: 100 }]);
+  });
+
   it("gives moves the 041 apply step reads back as manual offsets", () => {
     const { moves } = markingMoves(pageMarkings(parse(SVG)), [{ box: box("f1", "fing"), dx: 0.5, dy: -1 }]);
     const moved = moves.reduce((svg, move) => moveMarking(svg, move) ?? svg, SVG);

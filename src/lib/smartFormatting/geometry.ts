@@ -30,6 +30,11 @@ export type Box = {
   startId?: string;
   /** The horizontal stroke of a volta, in page coordinates. */
   voltaLine?: { left: number; right: number; y: number };
+  /**
+   * A volta bracket's place among the page's brackets in document order, as the 021 editor counts
+   * them: a volta broken across systems draws one bracket per system, under one ending id.
+   */
+  voltaIndex?: number;
   /** Markings the Formatação editor (021) can move: fingerings, tempo, texts, rehearsal marks, segno and coda, voltas. */
   movable: boolean;
   /** Index of the measure on the page, in drawing order; -1 for elements drawn across measures (voltas). */
@@ -205,6 +210,37 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
   // or, for text, the element whose <text> holds it.
   const owners = new Map<Element, Rect>();
   const voltaLines = new Map<Element, NonNullable<Box["voltaLine"]>>();
+  // Volta brackets, by their ending group. Verovio gives every segment of a volta broken across
+  // systems the box of its last segment (one bounding-box id in each), so such a bracket is measured
+  // from its own strokes instead.
+  const voltaIndexes = new Map<Element, number>();
+  const brackets: [Element, Element][] = [];
+  for (const group of groupNames.keys()) {
+    const parent = group.parentNode as Element | null;
+    if (groupNames.get(group) === "voltaBracket" && parent && groupNames.get(parent) === "ending") {
+      voltaIndexes.set(parent, voltaIndexes.size);
+      brackets.push([parent, group]);
+    }
+  }
+  const boxIdOf = (ending: Element) => childElements(ending).find((child) => classOf(child).includes("bounding-box"))?.getAttribute("id") ?? "";
+  const sharedBoxes = new Map<string, number>();
+  for (const [ending] of brackets) {
+    const id = boxIdOf(ending);
+    if (id) {sharedBoxes.set(id, (sharedBoxes.get(id) ?? 0) + 1);}
+  }
+  for (const [parent, group] of brackets) {
+    if ((sharedBoxes.get(boxIdOf(parent)) ?? 0) > 1) {
+      for (const path of childElements(group)) {
+        const stroke = nameOf(path) === "path" && /^M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*L\s*(-?[\d.]+)[\s,]+(-?[\d.]+)$/.exec(path.getAttribute("d") ?? "");
+        if (!stroke) {continue;}
+        const [dx, dy] = offsetOf(path, scale);
+        const [x1, y1, x2, y2] = stroke.slice(1).map(Number);
+        owners.set(parent, union(owners.get(parent), {
+          x: Math.min(x1, x2) + dx, y: Math.min(y1, y2) + dy, w: Math.abs(x2 - x1), h: Math.abs(y2 - y1),
+        }));
+      }
+    }
+  }
   for (const box of boxGroups) {
     const owner = groupOf(box);
     const ownerClass = owner && (groupNames.get(owner) ?? classOf(owner)[0]);
@@ -228,6 +264,8 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
         break;
       }
     }
+    // Measured from its strokes above.
+    if (volta && owners.has(owner)) {continue;}
     for (const rect of childElements(box).filter((child) => nameOf(child) === "rect")) {
       const [x, y, w, h] = ["x", "y", "width", "height"].map((name) => Number(rect.getAttribute(name)));
       if (![x, y, w, h].every(Number.isFinite) || (w <= 0 && h <= 0)) {continue;}
@@ -266,11 +304,13 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
     const measure = ancestor(owner, (element) => measures.has(element));
     const startId = owner.getAttribute("data-startid")?.replace(/^#/, "");
     const voltaLine = voltaLines.get(owner);
+    const voltaIndex = voltaIndexes.get(owner);
     const box: Box = {
       id: owner.getAttribute("id") ?? "", kind: KINDS[name] ?? "symbol", class: name,
       x: round(rect.x * mm), y: round(rect.y * mm), w: round(rect.w * mm), h: round(rect.h * mm),
       ...(startId ? { startId } : {}),
       ...(voltaLine ? { voltaLine } : {}),
+      ...(voltaIndex !== undefined ? { voltaIndex } : {}),
       movable: MOVABLE.has(name),
       measure: measure ? measures.get(measure)! : -1,
       system: system ? systems.get(system)! : 0,
