@@ -10,6 +10,7 @@ import type { PartChoice } from "../../../lib/scoreRender/renderForUpload";
 import type { ScoreIdentity } from "../../../../types/metajson";
 import type { ScoreMetadata } from "../../../../types/docs";
 import { safeFilename } from "../../../lib/partFiles";
+import { resolveScoreMetadata, type ScoreMetadataSource } from "../../../lib/scoreMetadata";
 import { partKey, partOverride, resolvePartFormatting, type PartRef } from "../../../lib/scoreRender/profile";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../../types/formattingProfile";
 import type { RepinOutcome, UploadChecks } from "../../../lib/uploadFlow";
@@ -296,6 +297,24 @@ export function metadataFromTags(tags: Readonly<Record<string, string>>, fileNam
     composer: tags.composer?.trim() ?? "",
     sub: tags.source?.trim() ?? "",
     tags: tagsFromText(tags.lyricist ?? ""),
+  };
+}
+
+/**
+ * What a reformat opens with: the score's saved metadata (admin corrections
+ * included), not the .mscz tags; the base revision's when the score is gone.
+ */
+export function reformatMetadata(
+  score: ScoreMetadataSource | null,
+  revisionMetadata: ScoreMetadata | undefined,
+  scoreId: string,
+): ScoreMetadata {
+  const saved = score ? resolveScoreMetadata(score) : revisionMetadata;
+  return {
+    title: safeFilename(saved?.title || scoreId),
+    composer: saved?.composer ?? "",
+    sub: saved?.sub ?? "",
+    tags: saved?.tags ?? [],
   };
 }
 
