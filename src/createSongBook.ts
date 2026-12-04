@@ -255,12 +255,33 @@ const loadImage = (url: string): Promise<string> => {
   });
 };
 
+// JPEG and PNG go into the PDF as they are, so a print cover keeps its
+// resolution without being re-encoded (a large JPEG as PNG would multiply the
+// PDF's size). Other images are drawn through a canvas, as PNG.
+const loadImageBytes = async (url: string): Promise<ArrayBuffer | string> => {
+  try {
+    const resp = await fetch(url);
+    if (resp.ok) {
+      const bytes = await resp.arrayBuffer();
+      const head = new Uint8Array(bytes, 0, Math.min(4, bytes.byteLength));
+      const jpeg = head[0] === 0xff && head[1] === 0xd8;
+      const png = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+      if (jpeg || png) {
+        return bytes;
+      }
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  return loadImage(url);
+};
+
 const drawImage = (
   doc: PDFKit.PDFDocument,
   imageUrl: string,
   pageNumber: number,
 ): Promise<void> => {
-  return loadImage(imageUrl).then((img) => {
+  return loadImageBytes(imageUrl).then((img) => {
     doc.switchToPage(pageNumber);
     doc.image(img, 0, 0, {
       fit: [pageWidth, pageHeight],

@@ -2,7 +2,13 @@ import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import type { User } from "firebase/auth";
 import { storage } from "../firebase";
 import { zInstrument, type Instrument } from "../../types/instrument";
-import type { SongbookDoc, SongbookPrintSettings, SongbookRevisionDoc } from "../../types/docs";
+import type {
+  CoverFile,
+  SongbookDoc,
+  SongbookPrintSettings,
+  SongbookRevisionDoc,
+  StorageFile,
+} from "../../types/docs";
 import {
   createSongbookRevision,
   getSongbook,
@@ -12,8 +18,18 @@ import {
 } from "./db";
 import { slugify } from "./slugify";
 import { songbookRevisionStoragePath } from "./storagePaths";
+import {
+  coverExtension,
+  coverUploadMetadata,
+  makeCoverVersions,
+} from "./coverImages";
 
 export const COVER_TYPES = ["image/png", "image/jpeg"];
+
+/** The image a page shows for a cover: its web copy, or the print file before copies existed. */
+export function coverDisplayUrl(file: CoverFile | undefined): string | undefined {
+  return file?.web?.url || file?.url || undefined;
+}
 
 /**
  * One cover to represent the whole songbook: the first instrument, in the
@@ -23,7 +39,7 @@ export function representativeCoverUrl(
   covers: SongbookRevisionDoc["covers"],
 ): string | undefined {
   for (const instrument of zInstrument.options) {
-    const url = covers[instrument]?.url;
+    const url = coverDisplayUrl(covers[instrument]);
     if (url) {
       return url;
     }
@@ -52,8 +68,9 @@ export async function withCovers<T extends WithId<SongbookDoc>>(
     }
     const coverUrls: CoverUrls = {};
     for (const [instrument, file] of Object.entries(revision.covers)) {
-      if (file?.url) {
-        coverUrls[instrument as Instrument] = file.url;
+      const url = coverDisplayUrl(file);
+      if (url) {
+        coverUrls[instrument as Instrument] = url;
       }
     }
     const coverUrl = representativeCoverUrl(revision.covers);
@@ -65,7 +82,8 @@ export async function withCovers<T extends WithId<SongbookDoc>>(
 }
 
 /**
- * Uploads the new covers under the next revision's path, then creates that
+ * Uploads the new covers under the next revision's path, each as a print file
+ * (at most A4 at 300 dpi) and a small web copy, then creates that
  * revision with the current one's entries and pins, the updated covers and,
  * when given, the print settings changed along with them. The note lists what
  * changed.
@@ -97,11 +115,11 @@ export async function saveSongbookCovers(input: {
     delete covers[instrument];
   }
   for (const [instrument, file] of input.added) {
-    const ext = file.type === "image/png" ? "png" : "jpg";
-    const path = `${base}/covers/${slugify(instrument)}.${ext}`;
-    const fileRef = ref(storage, path);
-    await uploadBytes(fileRef, file, { contentType: file.type });
-    covers[instrument] = { path, url: await getDownloadURL(fileRef) };
+    const versions = await makeCoverVersions(file);
+    const name = `${base}/covers/${slugify(instrument)}`;
+    const print = await uploadCoverVersion(`${name}.${coverExtension(versions.print.type)}`, versions.print);
+    const web = await uploadCoverVersion(`${name}-web.${coverExtension(versions.web.type)}`, versions.web);
+    covers[instrument] = { ...print, web };
   }
 
   const changes = [
@@ -123,4 +141,10 @@ export async function saveSongbookCovers(input: {
     },
   );
   return covers;
+}
+
+async function uploadCoverVersion(path: string, blob: Blob): Promise<StorageFile> {
+  const fileRef = ref(storage, path);
+  await uploadBytes(fileRef, blob, coverUploadMetadata(blob));
+  return { path, url: await getDownloadURL(fileRef) };
 }
