@@ -19,6 +19,8 @@ const MESSAGES: Record<string, string> = {
   "auth/user-disabled": "Esta conta foi desativada",
   "auth/too-many-requests":
     "Muitas tentativas. Aguarde alguns minutos e tente de novo.",
+  "functions/resource-exhausted":
+    "Muitas tentativas. Aguarde e tente de novo.",
   "auth/network-request-failed":
     "Sem conexão. Verifique sua internet e tente de novo.",
 };

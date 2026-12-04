@@ -82,6 +82,27 @@ e suas [regras de execução em CI](../../milestones/collab-flow/CI-DATA.md).
    manter a pausa e reverter código e dados conforme a fase, inclusive novas
    escritas que um restore de Firestore sozinho não remove.
 
+### Ativação e remoção das flags
+
+Primeiro, validar o mesmo comportamento em staging e depois em produção.
+As variáveis abaixo são lidas no build; mudar o valor no GitHub não altera
+um site já publicado.
+
+| Variável de deploy | Valor alvo |
+|---|---|
+| `FEATURE_FLAG_COLLAB_FLOW` | `true`, após conferir as migrações e o catálogo do ambiente |
+| `FEATURE_FLAG_BROWSER_UPLOAD` | `default`, após validar o fluxo de envio e decidir o papel do Exportador |
+| `FEATURE_FLAG_SMART_FORMATTING` | `true`, junto com o envio pelo navegador |
+| `FEATURE_FLAG_CUSTOM_AUTH_EMAIL` | `true`, após configurar o segredo SMTP e implantar a função ([guia de e-mails](../../email-templates/README.md)) |
+
+O ensaio em staging cobre login, confirmação e recuperação com e-mails
+reais, convites, permissões, envio e reformatação, busca, PDFs e links antigos.
+Usar as mesmas verificações no lançamento em produção. Só depois remover
+as flags e os caminhos alternativos que deixaram de ser necessários. A
+remoção das flags não autoriza descartar dados legados, regras de
+compatibilidade ou o Exportador; o [plano de migração](../../milestones/collab-flow/007-data-migration.md)
+trata essas mudanças separadamente.
+
 ## Validação
 
 - No ensaio, conferir que só projetos elegíveis entram, incluindo um com
@@ -99,6 +120,6 @@ e suas [regras de execução em CI](../../milestones/collab-flow/CI-DATA.md).
 ## A confirmar
 
 Fechar a lista de projetos e alterações aprovadas, o tratamento dos casos
-de co-propriedade e a janela de manutenção. Confirmar as flags iniciais em
-produção, inclusive se o [envio pelo navegador](../015-browser-score-upload/TASK.md)
-entra neste lançamento, e quem autoriza a execução após o ensaio.
+de co-propriedade e a janela de manutenção. Confirmar quando o
+[envio pelo navegador](../015-browser-score-upload/TASK.md) deixa de mostrar o
+Exportador como alternativa, e quem autoriza a execução após o ensaio.

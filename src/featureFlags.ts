@@ -10,3 +10,7 @@ export const FEATURE_FLAG_BROWSER_UPLOAD = BROWSER_UPLOAD_MODE !== "off";
 // Smart formatting (040–041): experimental, and only where the browser upload is on.
 export const FEATURE_FLAG_SMART_FORMATTING =
   FEATURE_FLAG_BROWSER_UPLOAD && import.meta.env.VITE_FEATURE_FLAG_SMART_FORMATTING === "true";
+
+export const FEATURE_FLAG_CUSTOM_AUTH_EMAIL =
+  import.meta.env.VITE_FEATURE_FLAG_CUSTOM_AUTH_EMAIL === "true" &&
+  import.meta.env.VITE_USE_EMULATORS !== "true";

@@ -1,0 +1,115 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { getAuth } from "firebase-admin/auth";
+import type { DocumentSnapshot } from "firebase-admin/firestore";
+import { escapeHtml, type Mailer } from "./transactionalSmtp";
+
+const template = readFileSync(
+  join(__dirname, "../templates/convite-projeto.html"), "utf8",
+);
+
+const roles = {
+  reviewer: {
+    label: "Revisor",
+    description:
+      "Pode ver o que o projeto ainda não publicou e comentar nas partituras.",
+  },
+  editor: {
+    label: "Editor",
+    description: "Pode enviar partituras e atualizar os cadernos do projeto" +
+      " para as versões novas.",
+  },
+};
+
+const isPending = (snapshot: DocumentSnapshot | undefined) =>
+  snapshot?.get("accepted") === null && snapshot.get("deletedAt") === null;
+
+/**
+ * Notifies an existing account when an invitation first becomes pending.
+ * @param {DocumentSnapshot | undefined} before Previous invitation.
+ * @param {DocumentSnapshot | undefined} after New invitation.
+ * @param {string} site Public origin of this environment.
+ * @param {Function} send Mail transport.
+ */
+export async function deliverInvitationEmail(
+  before: DocumentSnapshot | undefined,
+  after: DocumentSnapshot | undefined,
+  site: string,
+  send: Mailer["send"],
+): Promise<void> {
+  if (!after?.updateTime || isPending(before) || !isPending(after)) {
+    return;
+  }
+  const { ref, id: toUid, updateTime } = after;
+  const project = ref.parent.parent;
+  const fromUid = after.get("fromUserId");
+  const role: unknown = after.get("role");
+  if (!project || after.get("projectId") !== project.id ||
+      after.get("toUserId") !== toUid ||
+      typeof fromUid !== "string" || !fromUid || fromUid.includes("/") ||
+      fromUid === toUid || (role !== "reviewer" && role !== "editor")) {
+    return;
+  }
+
+  const { users } = await getAuth().getUsers([
+    { uid: fromUid }, { uid: toUid },
+  ]);
+  const sender = users.find((user) => user.uid === fromUid);
+  const recipient = users.find((user) => user.uid === toUid);
+  if (!sender || sender.disabled || !recipient?.email || recipient.disabled) {
+    return;
+  }
+
+  const db = ref.firestore;
+  // One private attempt marker per invitation. It contains no email address.
+  const marker = project.collection("invitationMailAttempts").doc(toUid);
+  const projectTitle = await db.runTransaction(async (transaction) => {
+    const [invitation, projectSnap, senderMember, recipientMember, attempt] =
+      await transaction.getAll(ref, project,
+        project.collection("members").doc(fromUid),
+        project.collection("members").doc(toUid), marker);
+    const senderRole = senderMember.get("role");
+    const title = projectSnap.get("title");
+    const attemptedVersion = attempt.get("invitationVersion");
+    if (!invitation.updateTime?.isEqual(updateTime) ||
+        !projectSnap.exists || projectSnap.get("deletedAt") ||
+        (senderRole !== "owner" && senderRole !== "admin") ||
+        recipientMember.exists || typeof title !== "string" ||
+        (attemptedVersion && updateTime.isEqual(attemptedVersion))) {
+      return null;
+    }
+    transaction.set(marker, { invitationVersion: updateTime });
+    return title;
+  });
+  if (projectTitle === null) {
+    return;
+  }
+
+  const recipientName = recipient.displayName?.trim();
+  const values: Record<string, string> = {
+    fromDisplayName: sender.displayName?.trim() || "Uma pessoa do cadern.in",
+    greeting: recipientName ? `Olá, ${recipientName}!` : "Olá!",
+    projectTitle,
+    toEmail: recipient.email,
+    roleLabel: roles[role].label,
+    roleDescription: roles[role].description,
+    inviteUrl: new URL("/", site).href,
+    logoUrl: new URL("/email/logo.png", site).href,
+  };
+  const subject =
+    `${values.fromDisplayName} convidou você para o projeto ${projectTitle}`
+      .replace(/[\r\n]+/g, " ");
+
+  await send({
+    to: recipient.email,
+    subject,
+    html: template.replace(/\{\{(\w+)\}\}/g, (_match, name) =>
+      escapeHtml(values[name])),
+    text: [
+      subject,
+      `${values.roleLabel}: ${values.roleDescription}`,
+      `Entre com ${recipient.email} e abra Convites para aceitar ou recusar:`,
+      values.inviteUrl,
+    ].join("\n\n"),
+  });
+}

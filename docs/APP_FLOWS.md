@@ -46,6 +46,12 @@ flowchart TD
     Upload -->|"Back to the songbook (Editar)"| Manage
 ```
 
+**Convites:** em `/:slug/config`, administradores e proprietários convidam pelo
+e-mail de uma conta existente. Quando o envio está configurado, o aviso leva
+à página inicial (`/`). A pessoa entra com a conta convidada e aceita ou
+recusa na aba **Convites** do menu da conta. O convite aparece nessa aba
+mesmo se o e-mail não for entregue.
+
 ## Password recovery
 
 ```mermaid
@@ -57,7 +63,8 @@ flowchart TD
     NewPassword -->|"Expired or used link"| Recover
 ```
 
-- **Password recovery:** `/nova-senha` is Firebase's email action URL (Authentication › Templates › Customize action URL). It handles `mode=resetPassword` and `mode=verifyEmail` (confirms the account and, if that account is signed in in this browser, lets it in); other modes (email recovery, email change) are forwarded unchanged to Firebase's hosted handler on the auth domain.
+- **Confirmação e recuperação:** com o envio personalizado ativo, os e-mails da Brevo levam a `/nova-senha`. A página trata `mode=resetPassword` e `mode=verifyEmail`; o Firebase valida o código. Sem o envio personalizado, o site pede os e-mails padrão ao Firebase, com a URL de ação configurada nele. Outros tipos de link continuam no Firebase.
+- [Como configurar a URL de ação e os modelos de e-mail no Firebase](email-templates/README.md).
 
 - **Flags and access:** Project and songbook routes are registered only with `FEATURE_FLAG_COLLAB_FLOW`; browser upload additionally requires `FEATURE_FLAG_BROWSER_UPLOAD`. The Exportador page is registered with the project routes; it downloads the desktop app (latest GitHub release) and opens or copies the `cadernin-export://` link for the same upload context. `/exportador` (the footer's "Exportador desktop") is the same page without a project: the downloads only, always registered. Route registration is not permission to view or edit a resource. The two score detail URLs render the same `ScorePage`; the explicit revision URL selects a specific revision. Songbook review is separate and shows the score in the context of that songbook.
 - **Same URL, different state:** Sign-in and profile/inbox open as app-level modals, not routes. File, parts, metadata, formatting, and submission are steps within the upload route.
