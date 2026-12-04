@@ -1,6 +1,6 @@
 import { Page } from "../../atoms/Page";
 import { Button } from "../../atoms/Button";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Alert, Col, Row, Spinner } from "react-bootstrap";
 import { Badge } from "../../atoms/Badge";
 
@@ -19,6 +19,7 @@ import { EditCopyButton, type EditCopyButtonServices } from "../../components/sc
 import { uploadPath } from "../../../lib/uploadPath";
 import { projectPath } from "../../../lib/routes";
 import { useMemberRoleValue } from "../../../lib/useMemberRoleValue";
+import { downloadAs, scoreDownloadName } from "../../../lib/scoreDownload";
 
 import type { ScorePin } from "../../components/scores/detail/ScoreDisplay";
 
@@ -145,6 +146,12 @@ export function ScorePageView({
     scoreId: score.scoreId,
     expectedScoreRevisionId: score.latestRevisionId,
   };
+  const msczName = scoreDownloadName(score, "mscz");
+  const musicXmlName = scoreDownloadName(score, "musicxml");
+  const saveAs = (event: MouseEvent, url: string, filename: string) => {
+    event.preventDefault();
+    void downloadAs(url, filename);
+  };
   return (
     <Page className="mt-4">
       {collabEnabled && (
@@ -205,12 +212,12 @@ export function ScorePageView({
         </div>
         <div className="d-flex flex-wrap gap-2">
           <a className="btn btn-outline-secondary ds-button btn-sm" href={score.msczUrl}
-            download={`${score.title}.mscz`}>
+            download={msczName} onClick={(event) => saveAs(event, score.msczUrl, msczName)}>
             Baixar .mscz
           </a>
           {score.musicXmlUrl && (
             <a className="btn btn-outline-secondary ds-button btn-sm" href={score.musicXmlUrl}
-              download={`${score.title}.musicxml`}>
+              download={musicXmlName} onClick={(event) => saveAs(event, score.musicXmlUrl!, musicXmlName)}>
               Baixar MusicXML
             </a>
           )}
