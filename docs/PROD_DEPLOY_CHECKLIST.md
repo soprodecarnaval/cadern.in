@@ -3,6 +3,54 @@
 Covers the website changes on this branch. The export app is packaged separately;
 the site deploy does not publish its installers.
 
+## E-mails transacionais em produção
+
+Siga esta seção para o lançamento dos [e-mails pela Brevo](email-templates/README.md).
+A aplicação envia os próprios modelos; não é preciso alterar os modelos do
+Firebase Auth.
+
+**Antes do deploy**
+
+- [ ] Validar em staging, em caixas reais, a confirmação de cadastro, a
+      redefinição de senha e o aceite de convite por uma conta existente.
+- [ ] Confirmar que a Brevo autentica `cadern.in` e aceita o remetente
+      `naoresponda@cadern.in`. Preservar os registros MX e SPF da MXroute.
+- [ ] Conferir no Secret Manager de produção que a versão mais recente de
+      `TRANSACTIONAL_SMTP` está habilitada. Usar o login SMTP da Brevo, a
+      chave de produção (distinta da de staging), `smtp-relay.brevo.com`
+      na porta `587` (STARTTLS), `"from": "naoresponda@cadern.in"`,
+      `"site": "https://cadern.in"` sem barra final e `"authEmails": true`.
+      Não colocar credenciais no repositório, no checklist ou em logs.
+- [ ] No próprio segredo, conceder `roles/secretmanager.viewer` à conta
+      de deploy do GitHub Actions de produção (metadados) e
+      `roles/secretmanager.secretAccessor` à conta de execução das Cloud
+      Functions de produção (valor). Não conceder acesso ao projeto inteiro.
+- [ ] No ambiente `production` do GitHub, definir
+      `FEATURE_FLAG_CUSTOM_AUTH_EMAIL=true` antes do build que vai ativar
+      o envio personalizado. O teste de convites exige o fluxo colaborativo.
+
+**Deploy e verificação**
+
+- [ ] Se `sendProjectInvitationEmail` ainda não tiver retries habilitados,
+      confirmar essa política uma vez com um deploy restrito à função, no
+      commit aprovado para produção. Não usar `--force` no deploy completo:
+
+      ```sh
+      firebase deploy --only functions:sendProjectInvitationEmail \
+        --project ID_DO_PROJETO_DE_PRODUCAO --force --non-interactive
+      ```
+
+- [ ] Após o workflow de produção, conferir que `sendAuthEmail` e
+      `sendProjectInvitationEmail` estão ativas e que
+      `https://cadern.in/email/logo.png` retorna `200 image/png`, não HTML.
+- [ ] Repetir os três testes de e-mail em produção com contas controladas.
+      Conferir remetente e entrega; os links de autenticação devem abrir
+      diretamente em `https://cadern.in/nova-senha`, sem redirecionamento
+      de rastreamento. Testar mais de um provedor de caixa de entrada.
+- [ ] Se o envio de autenticação falhar, desativar
+      `FEATURE_FLAG_CUSTOM_AUTH_EMAIL` e publicar novamente para voltar aos
+      e-mails padrão do Firebase. Isso não desativa os convites.
+
 ## The one ordering constraint
 
 **Run the part-name migration before deploying the site.** `createSongBook` now
