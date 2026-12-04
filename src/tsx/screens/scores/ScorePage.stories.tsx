@@ -129,6 +129,9 @@ export const WithMusicXml: Story = {
   },
   play: async ({ canvasElement }) => {
     const link = await within(canvasElement).findByRole("link", { name: "Baixar MusicXML" });
-    await expect(link).toHaveAttribute("download", `${loadedScore.title}.musicxml`);
+    await expect(link).toHaveAttribute(
+      "download",
+      `${loadedScore.projectTitle} - ${loadedScore.title} - versão ${loadedScore.revisionNumber}.musicxml`,
+    );
   },
 };
