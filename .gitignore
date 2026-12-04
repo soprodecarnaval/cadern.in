@@ -50,6 +50,7 @@ service-account.json
 
 docs/untracked.md
 secrets
+/smtp_secrets.*.json
 
 # Ephemeral credentials written by google-github-actions/auth
 gha-creds-*.json

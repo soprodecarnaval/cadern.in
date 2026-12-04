@@ -43,6 +43,22 @@ async function seed(fn: (db: Firestore) => Promise<void>) {
   });
 }
 
+it("keeps the auth email limits private and server-writable only", async () => {
+  const paths = ["_authEmailLimits/reset", `_authEmailLimits/reset/accounts/${OWNER}`];
+  await seed(async (db) => {
+    for (const path of paths) {
+      await setDoc(doc(db, path), { used: 1 });
+    }
+  });
+  for (const uid of [null, OWNER, ADMIN]) {
+    for (const path of paths) {
+      const ref = doc(as(uid), path);
+      await assertFails(getDoc(ref));
+      await assertFails(setDoc(ref, { used: 0 }));
+    }
+  }
+});
+
 describe("homepage curation", () => {
   it("exposes only the site identity document and prevents all client edits", async () => {
     await seed(async (db) => {

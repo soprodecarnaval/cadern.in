@@ -24,6 +24,7 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_FLAG_COLLAB_FLOW: string | undefined;
   readonly VITE_FEATURE_FLAG_BROWSER_UPLOAD: string | undefined;
   readonly VITE_FEATURE_FLAG_SMART_FORMATTING: string | undefined;
+  readonly VITE_FEATURE_FLAG_CUSTOM_AUTH_EMAIL: string | undefined;
   readonly VITE_ANALYTICS: string | undefined;
   readonly VITE_USE_EMULATORS: string | undefined;
 }

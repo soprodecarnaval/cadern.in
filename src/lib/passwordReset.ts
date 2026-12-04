@@ -30,12 +30,11 @@ export type PasswordAction =
   | { kind: "invalid" };
 
 /**
- * Reads Firebase's email action query (`?mode=…&oobCode=…`). Once the
- * template's action URL points at this app, every email action arrives here,
- * not only password resets.
+ * Reads Firebase's email action query or the fragment used by our emails.
+ * Other Firebase email actions still use their original query string.
  */
-export function parsePasswordAction(search: string): PasswordAction {
-  const params = new URLSearchParams(search);
+export function parsePasswordAction(search: string, hash = ""): PasswordAction {
+  const params = new URLSearchParams(search || hash.slice(1));
   const mode = params.get("mode");
   const code = params.get("oobCode");
   if (!mode || !code) {

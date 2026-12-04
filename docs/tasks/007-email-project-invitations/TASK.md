@@ -50,3 +50,10 @@ Keep the existing invite form and pending list. Replace username with email; sho
 ## Validation progress
 
 Functions emulator suite (20 tests), Firestore and Storage rules suite (103 tests), TypeScript and targeted lint passed. Live UI invitation flow has not been exercised.
+
+## Entrega por e-mail
+
+O aviso por e-mail complementa o convite no site para contas existentes; não
+altera permissões nem o aceite. As instruções de ativação e o teste em uma
+caixa real estão no [guia de e-mails](../../email-templates/README.md). A
+entrega em staging ainda depende de configurar um remetente SMTP verificado.

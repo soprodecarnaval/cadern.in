@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { app } from "../../../firebase";
 import { ANALYTICS_PROVIDERS } from "../../../featureFlags";
+import { ROUTE_PATTERNS } from "../../../lib/routes";
 import {
   CONSENT_PROMPT_EVENT,
   readConsent,
@@ -31,7 +32,11 @@ function storage(): Storage | undefined {
  * Renders nothing when the build has no analytics (`VITE_ANALYTICS`).
  */
 export function AnalyticsTracker() {
-  if (ANALYTICS_PROVIDERS.length === 0) {
+  const { pathname } = useLocation();
+  // Do not load third-party analytics on pages with one-time auth links.
+  const authAction = pathname.replace(/\/+$/, "").toLowerCase() ===
+    ROUTE_PATTERNS.passwordAction;
+  if (authAction || ANALYTICS_PROVIDERS.length === 0) {
     return null;
   }
   return <ConsentedAnalytics />;

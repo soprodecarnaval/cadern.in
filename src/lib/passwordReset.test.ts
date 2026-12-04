@@ -34,6 +34,13 @@ describe("parsePasswordAction", () => {
       .toEqual({ kind: "verifyEmail", code: "abc" });
   });
 
+  it("reads the fragment used by custom email links", () => {
+    expect(parsePasswordAction("", "#mode=resetPassword&oobCode=a%2Bb"))
+      .toEqual({ kind: "reset", code: "a+b" });
+    expect(parsePasswordAction("", "#mode=verifyEmail&oobCode=abc"))
+      .toEqual({ kind: "verifyEmail", code: "abc" });
+  });
+
   it("leaves other email actions to Firebase", () => {
     expect(parsePasswordAction("?mode=recoverEmail&oobCode=abc"))
       .toEqual({ kind: "other" });

@@ -22,8 +22,8 @@ export function NewPasswordPage({
 }) {
   const { currentUser, verifyResetCode, confirmNewPassword, confirmEmail } =
     useAuth();
-  const { search } = useLocation();
-  const action = parsePasswordAction(search);
+  const { search, hash } = useLocation();
+  const action = parsePasswordAction(search, hash);
   const authDomain = auth.app.options.authDomain;
 
   useEffect(() => {

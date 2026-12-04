@@ -27,8 +27,19 @@ import {
   type User,
 } from "firebase/auth";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { auth, storage } from "./firebase";
+import { httpsCallable } from "firebase/functions";
+import { auth, functions, storage } from "./firebase";
+import { FEATURE_FLAG_CUSTOM_AUTH_EMAIL } from "./featureFlags";
 import { GoogleLinkRequiredError } from "./lib/googleLinkRequiredError";
+
+type AuthEmailRequest = { kind: "reset"; email: string } | { kind: "verify" };
+const sendAuthEmail = httpsCallable<AuthEmailRequest, null>(functions, "sendAuthEmail");
+
+function sendVerification(user: User) {
+  return FEATURE_FLAG_CUSTOM_AUTH_EMAIL
+    ? sendAuthEmail({ kind: "verify" })
+    : sendEmailVerification(user);
+}
 
 interface AuthContextValue {
   currentUser: User | null;
@@ -85,7 +96,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const resetPassword = async (email: string) => {
-    await sendPasswordResetEmail(auth, email);
+    if (FEATURE_FLAG_CUSTOM_AUTH_EMAIL) {
+      await sendAuthEmail({ kind: "reset", email });
+    } else {
+      await sendPasswordResetEmail(auth, email);
+    }
   };
 
   const verifyResetCode = (code: string) =>
@@ -116,15 +131,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password,
     );
     await updateProfile(user, { displayName });
-    await sendEmailVerification(user);
     setPendingUser({ ...user });
+    await sendVerification(user);
   };
 
   const resendVerificationEmail = async () => {
     if (!pendingUser) {
       return;
     }
-    await sendEmailVerification(pendingUser);
+    await sendVerification(pendingUser);
   };
 
   const refreshVerificationStatus = async () => {

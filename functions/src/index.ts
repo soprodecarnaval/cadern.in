@@ -1,7 +1,12 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { setGlobalOptions } from "firebase-functions";
+import { error } from "firebase-functions/logger";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { sendAuthActionEmail } from "./authEmail";
+import { deliverInvitationEmail } from "./invitationEmail";
+import { transactionalMailer, transactionalSmtp } from "./transactionalSmtp";
 import {
   onProjectWritten,
   onScoreWritten,
@@ -18,6 +23,41 @@ export { findUserForInvite } from "./findUserForInvite";
 export { swapSongbookEntryToFork } from "./swapSongbookEntry";
 export { changeScoreReviewRequest } from "./scoreReviewRequests";
 export { saveFeaturedSongbooks } from "./saveFeaturedSongbooks";
+
+export const sendAuthEmail = onCall({ secrets: [transactionalSmtp] },
+  async (request) => {
+    const mailer = transactionalMailer();
+    if (!mailer?.authEmails) {
+      throw new HttpsError("unavailable", "Custom auth emails are disabled.");
+    }
+    await sendAuthActionEmail(request.auth?.uid, request.data, mailer);
+    return null;
+  },
+);
+
+export const sendProjectInvitationEmail = onDocumentWritten({
+  document: "projects/{projectId}/invitations/{uid}",
+  secrets: [transactionalSmtp],
+  retry: true,
+}, async (event) => {
+  const mailer = transactionalMailer();
+  if (!mailer) {
+    return;
+  }
+  await deliverInvitationEmail(event.data?.before, event.data?.after,
+    mailer.site, async (message) => {
+      try {
+        await mailer.send(message);
+      } catch {
+        // SMTP may have accepted the message before the connection failed.
+        // Do not retry an ambiguous send or log recipient/provider details.
+        error("Invitation email handoff failed", {
+          eventId: event.id,
+          projectId: event.params.projectId,
+        });
+      }
+    });
+});
 
 // Keep scores.published in sync (collab-flow §2.2.1). The handlers ignore
 // writes to `published` itself, so their own updates don't loop.
