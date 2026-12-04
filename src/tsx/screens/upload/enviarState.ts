@@ -393,10 +393,8 @@ export function applySmartFormatting(state: EnviarState, result: SmartFormatting
         delete collisions[part.ordinal];
       }
     }
-    const reasons: SmartFormattingReason[] = [...part.warnings];
-    if (part.unresolved.length && !reasons.some((reason) => reason.kind === "unresolved-collision")) {
-      reasons.push({ kind: "unresolved-collision", count: part.unresolved.length });
-    }
+    // Leftover collisions are not flagged: the person sees them in the preview.
+    const reasons = part.warnings.filter((reason) => reason.kind !== "unresolved-collision");
     if (reasons.length) {review[part.ordinal] = reasons;}
     else {delete review[part.ordinal];}
   }

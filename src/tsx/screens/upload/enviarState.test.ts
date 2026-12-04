@@ -277,13 +277,19 @@ describe("smart formatting (041)", () => {
       adjusted(1, { warnings: [{ kind: "trimmed", sides: ["top", "right"] }], unresolved: [{ page: 1, targets: [{ id: "f1" }], box, classes: ["fing", "note"], reason: "fixed" }] }),
       adjusted(2),
     ]));
-    expect(applied.smartFormatting.review[1].map(reviewReasonText)).toEqual([
-      "Algo ficou cortado em cima e à direita.",
-      "1 colisão não foi resolvida.",
-    ]);
+    expect(applied.smartFormatting.review[1].map(reviewReasonText)).toEqual(["Algo ficou cortado em cima e à direita."]);
     expect(applied.smartFormatting.review[2]).toBeUndefined();
     expect(smartFormattingReport(applied.smartFormatting.notice!)).toBe("2 partes ajustadas · Revisar 1");
     expect(smartFormattingReport({ adjusted: 1, review: 0 })).toBe("1 parte ajustada");
+  });
+
+  it("does not flag a part for review over collisions alone", () => {
+    const collision = { page: 1, targets: [{ id: "f1" }], box, classes: ["fing", "note"], reason: "fixed" } as const;
+    const applied = applySmartFormatting(fresh, result([
+      adjusted(1, { unresolved: [collision], warnings: [{ kind: "unresolved-collision", count: 1 }] }),
+    ]));
+    expect(applied.smartFormatting.review[1]).toBeUndefined();
+    expect(smartFormattingReport(applied.smartFormatting.notice!)).toBe("1 parte ajustada");
   });
 
   it("undoes to the exact previous profile and edits", () => {
