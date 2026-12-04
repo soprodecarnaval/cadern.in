@@ -123,3 +123,32 @@ test('3.x inline excerpts: title and the main-score parts their staves link to',
         { title: 'Unlinked', masterParts: [] }
     ]);
 });
+test('MusicXML: score parts by sound, MuseScore meta tags, public DOCTYPE stripped', () => {
+    const text = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0"><work><work-title>Cilada</work-title></work>
+<identification><creator type="composer">Tim Maia</creator><source>Refrão</source></identification>
+<part-list><score-part id="P1"><part-name>Sax tenor</part-name><part-abbreviation>T. Sax.</part-abbreviation>
+<score-instrument id="P1-I1"><instrument-name>Sax tenor</instrument-name><instrument-sound>wind.reed.saxophone.tenor</instrument-sound></score-instrument></score-part>
+<score-part id="P2"><part-name>Tuba</part-name></score-part></part-list>
+<part id="P1"><measure number="1"/></part><part id="P2"><measure number="1"/></part></score-partwise>`;
+    const info = inspect(strToU8(text), 'musicxml');
+    assert.equal(info.fileVersion, '4.0');
+    assert.deepEqual({ ...info.metaTags }, { workTitle: 'Cilada', source: 'Refrão', composer: 'Tim Maia' });
+    assert.deepEqual(info.scoreParts, [
+        { partId: 'P1', trackName: 'Sax tenor', instruments: [{ id: '', soundId: 'wind.reed.saxophone.tenor', longName: 'Sax tenor', shortName: 'T. Sax.' }] },
+        { partId: 'P2', trackName: 'Tuba', instruments: [] },
+    ]);
+    assert.ok(!new TextDecoder().decode(info.bytes).includes('DOCTYPE'));
+    assert.deepEqual(info.inlineExcerpts, []);
+});
+test('MusicXML: reject entities, timewise and empty part lists', () => {
+    for (const text of [
+        '<!DOCTYPE score-partwise [<!ENTITY x "y">]><score-partwise version="4.0"><part-list><score-part id="P1"/></part-list></score-partwise>',
+        '<score-timewise version="4.0"><part-list><score-part id="P1"/></part-list></score-timewise>',
+        '<score-partwise version="4.0"><part-list/></score-partwise>',
+        '<museScore version="4.20"><Score/></museScore>',
+    ]) {
+        assert.throws(() => inspect(strToU8(text), 'musicxml'), code('INVALID_INPUT'));
+    }
+});

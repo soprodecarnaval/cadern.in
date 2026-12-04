@@ -17,6 +17,7 @@ import type { ParsedArrangement, ParsedPart, ParsedPlayback, ParsedScore } from 
 import { caderninhoPartTransform, partSettings, type PartTransformReport } from "./partTransform";
 import { libraryOptionsFor, partKey, partOverride, resolvePartFormatting, sheetLayoutFor } from "./profile";
 import { refiledInstrument, rewritePartInstrument } from "./instrumentXml";
+import { withPartMap } from "./musicXmlPartMap";
 
 function savePlayback(files: Map<string, File>, stem: string, playback: PartPlayback | null | undefined, folder = "playback"): ParsedPlayback | undefined {
   if (!playback?.frames.length) {return;}
@@ -270,7 +271,13 @@ export async function renderForUpload(
       fileMap.set("midi", new File([scoreMidi.midi], `${title}.midi`, { type: "audio/midi" }));
       // The full score as MusicXML, with each part filed under another instrument rewritten as it (025).
       const exported = await session.exportMusicXml({ expectedRevision: catalog.revision, signal });
-      const musicXml = correctedMusicXml(exported, chosen.map(({ part, choice }) => ({ partId: part.id, instrument: refiledInstrument(part, choice.instrument) })));
+      const corrected = correctedMusicXml(exported, chosen.map(({ part, choice }) => ({ partId: part.id, instrument: refiledInstrument(part, choice.instrument) })));
+      // Which score parts each uploaded part is drawn from, so a reformat can start from this file.
+      const musicXml = withPartMap(corrected, chosen.map(({ part, choice }) => ({
+        ordinal: part.ordinal,
+        name: choice.name?.trim() || part.name,
+        musicXmlParts: exported.parts.filter((candidate) => candidate.catalogPart?.id === part.id).map((candidate) => candidate.id),
+      })));
       fileMap.set("musicxml", new File([musicXml], `${title}.musicxml`, { type: "application/vnd.recordare.musicxml+xml" }));
       const arrangementRender = await session.renderArrangement?.({ ...arrangementOptions(effective, options.arrangementRows ?? choices), expectedRevision: catalog.revision, signal });
       let arrangement: ParsedArrangement | undefined;

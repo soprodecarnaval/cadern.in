@@ -14,7 +14,8 @@ export class ScoreError extends Error {
         super(message);
     }
 }
-export type Format = 'mscx' | 'mscz';
+/** 'musicxml': uncompressed partwise MusicXML, e.g. a revision's stored full score; its parts are generated. */
+export type Format = 'mscx' | 'mscz' | 'musicxml';
 export type Warning = { code: string; message: string };
 export type Limits = { inputBytes: number; expandedBytes: number; archiveEntries: number; operationMs: number };
 export type Operation = { signal?: AbortSignal };
@@ -85,7 +86,7 @@ export type SheetLayout = { staffSpaceMm?: number; systems?: number; spacingLine
 export type SheetMeasure = { pageCount: number; staffSpaceMm: number; fingeringScale: number; fingered: boolean;
     page?: { svg: string; fingerings: readonly { id: string; dy: number; scale: number; clampedBy: number }[] } };
 export const capabilities = [
-    'import.mscx', 'import.mscz', 'parts.enumerate', 'parts.generateIfAbsent',
+    'import.mscx', 'import.mscz', 'import.musicxml', 'parts.enumerate', 'parts.generateIfAbsent',
     'svg.page', 'export.musicxml', 'export.midi', 'selection.note', 'edit.pitch', 'edit.rhythm', 'edit.pageLayout',
     'history', 'save.mscx', 'save.mscz'
 ] as const;
@@ -192,12 +193,20 @@ export interface ScoreSession {
 export type PartTransform = (input: { musicXml: string; part: Part; musicXmlPartIds: readonly string[] }) =>
     { musicXml: string; warnings?: readonly Warning[] };
 /** What draws the pages: this library's layout version, the engine and renderer, and the asset digests. */
+export type PartLabel = { name: string; ordinal: number };
+export type PartRelabel = (parts: readonly PartLabel[]) => readonly PartLabel[];
 export type RendererInfo = { library: string; engine: string; renderer: string; manifestSha256: string; fonts: readonly { path: string; sha256: string }[] };
 export interface ScoreLibrary {
     readonly renderer: RendererInfo;
     open(input: { bytes: Uint8Array; format: Format; name: string },
          options?: Operation & { compatibility?: 'strict' | 'allowUnverified'; songbook?: SongbookInfo; partTransform?: PartTransform;
                    /** Layout per part for 'songbook' and 'fitted' pages. Must be deterministic, like partTransform. */
-                   partLayout?: (part: Part) => SheetLayout | undefined }): Promise<ScoreSession>;
+                   partLayout?: (part: Part) => SheetLayout | undefined;
+                   /**
+                    * Names and ordinals for the listed parts, one per part in order with distinct positive
+                    * ordinals: e.g. a reformat's stored ones for parts generated from MusicXML. Called when
+                    * the part list is read; anything else fails with INVALID_INPUT.
+                    */
+                   relabelParts?: PartRelabel }): Promise<ScoreSession>;
     dispose(): Promise<void>;
 }

@@ -30,6 +30,10 @@ plugin and the export app, and the rollout steps.
   (library layout version, engine, renderer, asset manifest and font
   digests) in its `.metajson`, so it can be traced and re-rendered
   (`scripts/browserScore/rerender.ts`).
+- The stored full-score `.musicxml` maps each uploaded part to its MusicXML
+  part (`<miscellaneous-field name="cadernin-part">`). A reformat starts
+  from that file and skips the Partes and Dados steps. Revisions without the
+  map open from their `.mscz`.
 - Library pages name shared text fonts instead of embedding them; the reader
   and the PDF load the served font files.
 

@@ -180,7 +180,8 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     const xs = Math.round((box.class === "fing" ? constants.fingeringMaxDxSp : constants.maxDxSp) / constants.stepSp);
     const dys = Array.from({ length: 2 * ys + 1 }, (_, i) => (i - ys) * step);
     let dxs = Array.from({ length: 2 * xs + 1 }, (_, i) => (i - xs) * step);
-    if (fingeringTier === "vertical") {dxs = [0];}
+    // A volta marks its measures: it only moves up or down (or back inside the page).
+    if (fingeringTier === "vertical" || box.class === "ending") {dxs = [0];}
     else if (fingeringTier === "sideways") {dxs = dxs.filter((dx) => dx !== 0);}
     // The moves that bring a marking across a side back inside, with a margin.
     const margin = constants.edgeMarginMm;
@@ -317,7 +318,8 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
       const group = groups.at(-1);
       const previous = group?.at(-1);
       const gap = previous ? ending.voltaLine!.left - previous.voltaLine!.right : Infinity;
-      if (group && gap >= -0.5 * sp && gap <= 1.5 * sp) {group.push(ending);}
+      // Neighbors: touching, or apart by no more than a repeat barline between them.
+      if (group && gap >= -0.5 * sp && gap <= VOLTA_NEIGHBOR_GAP_SP * sp) {group.push(ending);}
       else {groups.push([ending]);}
       byStaff.set(staff, groups);
     }
@@ -341,14 +343,15 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
       const rows = [...heights].map((height) => group.map((box) => ({
         dx: placed.get(box)!.dx, dy: round(height - box.voltaLine!.y),
       })));
-      const scoreRows = (choices: readonly Shift[][]) => {
+      // `crowded`: rows whose strokes overlap other markings count too; the fingerings move off them below.
+      const scoreRows = (choices: readonly Shift[][], crowded = false) => {
         const scores = group.map((box, index) => scorer(box, choices.map((row) => row[index])));
         let best: { row: Shift[]; cost: number } | undefined;
         for (const row of choices) {
           let cost = 0;
           for (const [index, shift] of row.entries()) {
             const candidate = scores[index](shift);
-            cost += candidate?.clean && Math.abs(shift.dy) <= constants.maxDySp * sp ? candidate.cost : Infinity;
+            cost += candidate && (crowded || candidate.clean) && Math.abs(shift.dy) <= constants.maxDySp * sp ? candidate.cost : Infinity;
           }
           if (Number.isFinite(cost) && (!best || cost < best.cost)) {best = { row, cost };}
         }
@@ -377,7 +380,8 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
         best = preferred?.row;
         if (preferred) {aligned.add(rehearsal);}
       }
-      if (!best && !alreadyAligned) {best = scoreRows(rows)?.row;}
+      // Voltas side by side always share a height: a clear one, else the cheapest that is allowed at all.
+      if (!best && !alreadyAligned) {best = scoreRows(rows)?.row ?? scoreRows(rows, true)?.row;}
       if (!best && alreadyAligned) {
         for (const box of group) {aligned.add(box);}
       }
@@ -423,6 +427,9 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     after: unresolved.filter(({ reason }) => reason !== "outside").length,
   };
 }
+
+/** How far apart (in staff spaces) the strokes of two voltas may be and still share a height. */
+const VOLTA_NEIGHBOR_GAP_SP = 4;
 
 /** One layout tried by the escalation, with what the collision search made of it. */
 export type Attempt<Sizes> = { sizes: Sizes; resolution: Resolution };

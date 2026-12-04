@@ -70,6 +70,28 @@ describe("resolveCollisions", () => {
     expect(resolution.unresolved).toEqual([]);
   });
 
+  it("levels neighboring voltas even when no height is clear of every fingering", () => {
+    // A column of fingerings crosses every height the first volta may take.
+    const geometry = page(...BARS,
+      ["ending", "e1", 15, 11, 28, 4, { voltaLine: { left: 15, right: 43, y: 12 } }],
+      ["ending", "e2", 44, 12, 28, 4, { voltaLine: { left: 44, right: 72, y: 13 } }],
+      ["fing", "f1", 20, 4, 2, 15]);
+    const [first, second] = resolveCollisions(geometry).geometry.systems[0].elements.filter((box) => box.voltaLine);
+    expect(first.voltaLine!.y).toBe(second.voltaLine!.y);
+  });
+
+  it("levels a first and second ending across the repeat barline between them, moving them only up or down", () => {
+    // 1 and 2 apart by 3.3 mm (a repeat barline); the second sits on fingerings.
+    const geometry = page(...BARS,
+      ["ending", "e1", 15, 11, 28, 4, { voltaLine: { left: 15, right: 43, y: 11 } }],
+      ["ending", "e2", 46.3, 11, 20, 4, { voltaLine: { left: 46.3, right: 66.3, y: 11 } }],
+      ["fing", "f1", 50, 12, 2, 3]);
+    const resolution = resolveCollisions(geometry);
+    const [first, second] = resolution.geometry.systems[0].elements.filter((box) => box.voltaLine);
+    expect(first.voltaLine!.y).toBe(second.voltaLine!.y);
+    expect(resolution.shifts.filter(({ box }) => box.class === "ending").every(({ dx }) => dx === 0)).toBe(true);
+  });
+
   it("raises neighboring voltas together and lowers the rehearsal mark at their right edge", () => {
     const geometry = page(...BARS,
       ["ending", "e1", 15, 11, 28, 4, { voltaLine: { left: 15, right: 43, y: 11 } }],
