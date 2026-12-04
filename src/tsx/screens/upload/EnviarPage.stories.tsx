@@ -164,16 +164,34 @@ export const Formatting: Story = {
 export const Reformat: Story = {
   args: {
     context: { projectId: "bloco-exemplo", scoreId: "cilada", baseRevisionId: "r1", mode: "reformat" },
-    state: state({ step: "formatacao", profile: DEFAULT_FORMATTING_PROFILE, previews: { 1: preview(1), 2: preview(2), 3: preview(3) } }),
+    state: state({ step: "formatacao", partsFromRevision: true, profile: DEFAULT_FORMATTING_PROFILE, previews: { 1: preview(1), 2: preview(2), 3: preview(3) } }),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Parts and data are the stored revision's: the reformat opens on the formatting.
+    // Parts (from the stored MusicXML) and data are the stored revision's: the reformat opens on the formatting.
     const steps = within(canvas.getByRole("list", { name: "Etapas do envio" })).getAllByRole("listitem");
     await expect(steps.map((step) => step.textContent)).toEqual(["1 Formatação", "2 Enviar"]);
     await expect(steps[0]).toHaveAttribute("aria-current", "step");
     await expect(canvas.queryByRole("button", { name: "Voltar aos dados" })).toBeNull();
     await expect(canvas.getByRole("button", { name: "Continuar" })).toBeEnabled();
+  },
+};
+
+// A revision without a MusicXML part map reformats from its .mscz: the parts come first, to remap them.
+export const ReformatFromMscz: Story = {
+  args: {
+    context: { projectId: "bloco-exemplo", scoreId: "cilada", baseRevisionId: "r1", mode: "reformat" },
+    state: state({ step: "partes", profile: DEFAULT_FORMATTING_PROFILE }),
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const steps = within(canvas.getByRole("list", { name: "Etapas do envio" })).getAllByRole("listitem");
+    await expect(steps.map((step) => step.textContent)).toEqual(["1 Partes", "2 Formatação", "3 Enviar"]);
+    await expect(steps[0]).toHaveAttribute("aria-current", "step");
+    await expect(canvas.queryByRole("button", { name: "Trocar arquivo" })).toBeNull();
+    // The stored data is kept: Continuar skips Dados.
+    await userEvent.click(canvas.getByRole("button", { name: "Continuar" }));
+    await expect(args.onStep).toHaveBeenCalledWith("formatacao");
   },
 };
 

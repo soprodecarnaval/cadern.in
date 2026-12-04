@@ -106,7 +106,8 @@ export function useEnviarFlow(deps: EnviarDeps) {
     await open?.dispose().catch(() => undefined);
   }, []);
 
-  const openSession = useCallback(async (fileName: string, signal: AbortSignal): Promise<{ session: ScoreSession; catalog: PartCatalog }> => {
+  /** Opens the score; `fromMusicXml` says the parts came from a reformat's stored MusicXML. */
+  const openSession = useCallback(async (fileName: string, signal: AbortSignal): Promise<{ session: ScoreSession; catalog: PartCatalog; fromMusicXml: boolean }> => {
     const musicXml = musicXmlSource.current;
     let linedUp = true;
     let open: ScoreSession | null = null;
@@ -142,7 +143,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
           : catalog;
         parts.current = offered.parts;
         catalogRef.current = offered;
-        return { session: open, catalog: offered };
+        return { session: open, catalog: offered, fromMusicXml: !!musicXml };
       }
     } catch (error) {
       if (!musicXml || signal.aborted) {throw error;}
@@ -199,12 +200,14 @@ export function useEnviarFlow(deps: EnviarDeps) {
         library.current = loaded;
       }
       update({ fileName, status: { kind: "opening" } });
-      const { session: open, catalog } = await openSession(fileName, signal);
+      const { session: open, catalog, fromMusicXml } = await openSession(fileName, signal);
       const tags = open.importInfo.metaTags;
       const rows = partRows(catalog.parts);
       update({
-        // A reformat's parts and data are the stored revision's: it opens on the formatting.
-        step: depsRef.current.context.mode === "reformat" ? "formatacao" : "partes",
+        // A reformat's data is the stored revision's. Its parts are too when they come from the
+        // MusicXML, and it opens on the formatting; from the .mscz it opens on the parts to remap.
+        step: depsRef.current.context.mode === "reformat" && fromMusicXml ? "formatacao" : "partes",
+        partsFromRevision: depsRef.current.context.mode === "reformat" && fromMusicXml,
         status: { kind: "idle" },
         metadata: stored?.metadata ?? metadataFromTags(tags, fileName),
         rows: stored ? rowsFromStored(rows, stored.parts, stored.profile) : rows,

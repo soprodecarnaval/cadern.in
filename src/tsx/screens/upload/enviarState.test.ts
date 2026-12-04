@@ -5,7 +5,7 @@ import { zFormattingProfile } from "../../../../types/formattingProfile";
 import type { SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import {
   applySmartFormatting, choicesFrom, formattingOf, hasOverride, initialState, metadataFromTags, metadataProblem,
-  partRows, partLabels, reformatMetadata, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
+  partRows, partLabels, reformatMetadata, stepsFor, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
   withFingerings, withFormatting, withFormattingForAll, withInstrument, withoutOverride,
 } from "./enviarState";
 
@@ -112,6 +112,22 @@ describe("rowsFromStored", () => {
 
   it("keeps the mapped rows for revisions without a parts list", () => {
     expect(rowsFromStored(rows, [], zFormattingProfile.parse({ profileVersion: 1 }))).toEqual(rows);
+  });
+});
+
+describe("stepsFor", () => {
+  const labels = (reformat: boolean, partsFromRevision: boolean) => stepsFor(reformat, partsFromRevision).map(({ label }) => label);
+
+  it("shows every step for a new score or a new revision", () => {
+    expect(labels(false, false)).toEqual(["Arquivo", "Partes", "Dados", "Formatação", "Enviar"]);
+  });
+
+  it("keeps a reformat's parts when they come from its MusicXML", () => {
+    expect(labels(true, true)).toEqual(["Formatação", "Enviar"]);
+  });
+
+  it("shows a reformat's parts when it starts from the .mscz, so they can be remapped", () => {
+    expect(labels(true, false)).toEqual(["Partes", "Formatação", "Enviar"]);
   });
 });
 
