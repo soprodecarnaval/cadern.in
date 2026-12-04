@@ -22,6 +22,7 @@ import { exporterPath } from "../../../lib/uploadPath";
 import { BROWSER_UPLOAD_MODE } from "../../../featureFlags";
 import type { ScoreMetadata } from "../../../../types/docs";
 import {
+  REFORMAT_STEPS,
   STEPS,
   formattingOf,
   hasOverride,
@@ -121,11 +122,12 @@ function statusText(state: EnviarState): string {
 
 const busy = (state: EnviarState) => !["idle", "error"].includes(state.status.kind);
 
-function Stepper({ step }: { step: Step }) {
-  const current = STEPS.findIndex((item) => item.step === step);
+function Stepper({ step, reformat }: { step: Step; reformat: boolean }) {
+  const steps = reformat ? REFORMAT_STEPS : STEPS;
+  const current = steps.findIndex((item) => item.step === step);
   return (
     <ol className="enviar-steps" aria-label="Etapas do envio">
-      {STEPS.map((item, index) => (
+      {steps.map((item, index) => (
         <li
           key={item.step}
           className={index === current ? "is-current" : index < current || step === "feito" ? "is-done" : ""}
@@ -848,7 +850,8 @@ function StepActions({ state, context, onStep, onSend, onCancel }: Pick<EnviarPa
       break;
     case "formatacao":
       secondary = <>
-        <Button variant="secondary" disabled={state.status.kind === "smart-formatting"} onClick={() => onStep("dados")}>Voltar aos dados</Button>
+        {context.mode !== "reformat" &&
+          <Button variant="secondary" disabled={state.status.kind === "smart-formatting"} onClick={() => onStep("dados")}>Voltar aos dados</Button>}
         {state.status.kind !== "smart-formatting" && included.some((row) => state.previews[row.ordinal]?.rendering) &&
           <Button variant="text" onClick={onCancel}>Parar prévias</Button>}
       </>;
@@ -896,7 +899,7 @@ export function EnviarPageView(props: EnviarPageViewProps) {
       {reformat && (
         <p>As correções manuais são reaplicadas quando as indicações são reconhecidas na nova versão.</p>
       )}
-      <Stepper step={state.step} />
+      <Stepper step={state.step} reformat={reformat} />
       <p className="enviar-status" role="status" aria-live="polite">
         {status}
         {busy(state) && state.status.kind !== "uploading" && (

@@ -2,7 +2,7 @@
 // pirata instrument rule, and the choices handed to renderForUpload.
 import type { FormattingProfile, PartFormatting } from "../../../../types/formattingProfile";
 import type { Instrument } from "../../../../types/instrument";
-import type { Part, PlaybackFrame } from "../../../lib/browserScore/types";
+import type { Part, PartLabel, PlaybackFrame } from "../../../lib/browserScore/types";
 import { chosenFamily, guessInstrument, mapInstrumentId, pirataInstrument, sameInstrumentFamily } from "../../../lib/instruments";
 import type { SheetLayoutResult, Warning } from "../../../lib/browserScore/types";
 import type { RenderProgress } from "../../../lib/scoreRender/renderForUpload";
@@ -18,6 +18,7 @@ import type { UploadProgress } from "../../../lib/uploadScore";
 import type { UploadTarget } from "../../../lib/uploadTarget";
 import type { SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import { applyManualOffsets, manualOffsetsFromMoves } from "../../../lib/scoreRender/collisionSvg";
+import type { PartMap } from "../../../lib/scoreRender/musicXmlPartMap";
 
 export type Step = "arquivo" | "partes" | "dados" | "formatacao" | "enviar" | "feito";
 export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] = [
@@ -27,6 +28,26 @@ export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] =
   { step: "formatacao", label: "Formatação" },
   { step: "enviar", label: "Enviar" },
 ];
+
+/** A reformat opens on the formatting: its parts and data are the stored revision's. */
+export const REFORMAT_STEPS = STEPS.filter(({ step }) => step === "formatacao" || step === "enviar");
+
+/**
+ * A reformat's part names and ordinals when it starts from the revision's MusicXML (`map`, see
+ * musicXmlPartMap): the engine generates one part per score part, in part-list order and named
+ * after it. Each mapped part takes its stored name and ordinal, so the stored rows and settings
+ * find it; the others get ordinals after them and are not offered, as they were not uploaded. Null
+ * when the generated parts don't line up with the file's score parts: the reformat then starts
+ * from the .mscz.
+ */
+export function partLabels(parts: readonly PartLabel[], map: PartMap): PartLabel[] | null {
+  if (parts.length !== map.scoreParts.length || parts.some((part, index) => part.name !== map.scoreParts[index].name)) {return null;}
+  const last = Math.max(...map.parts.map(({ ordinal }) => ordinal));
+  return map.scoreParts.map(({ id }, index) => {
+    const entry = map.parts.find(({ musicXmlParts }) => musicXmlParts[0] === id);
+    return entry ? { name: entry.name, ordinal: entry.ordinal } : { name: parts[index].name, ordinal: last + index + 1 };
+  });
+}
 
 export type PartRow = {
   ordinal: number;

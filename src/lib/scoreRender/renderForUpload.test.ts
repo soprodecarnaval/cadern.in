@@ -1,11 +1,17 @@
 import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScoreSession } from "../browserScore/types";
 import { zFormattingProfile, type FormattingProfile } from "../../../types/formattingProfile";
 import { resolvePartFormatting, sheetLayoutFor } from "./profile";
 import { profileWithChoices, renderForUpload } from "./renderForUpload";
 import { packageMscx } from "../msczIdentity";
+import { readPartMap } from "./musicXmlPartMap";
 
+// The stored MusicXML is written with the browser's DOM.
+beforeEach(() => {
+  vi.stubGlobal("DOMParser", DOMParser);
+  vi.stubGlobal("XMLSerializer", XMLSerializer);
+});
 afterEach(() => {vi.unstubAllGlobals();});
 
 describe("profileWithChoices", () => {
@@ -80,8 +86,6 @@ describe("renderForUpload with the preview session", () => {
   });
 
   it("recovers manual edits from old SVGs and saves and reapplies them on reformat", async () => {
-    vi.stubGlobal("DOMParser", DOMParser);
-    vi.stubGlobal("XMLSerializer", XMLSerializer);
     const part = { id: "p1", ordinal: 1, name: "Trompete", origin: "existing" as const, instrumentNames: [], staffCount: null,
       instruments: [{ id: "bb-trumpet", soundId: null, longName: "Trompete", shortName: "Tpt." }], instrumentIds: ["bb-trumpet"] };
     const pages = ['<svg xmlns="http://www.w3.org/2000/svg" id="first"><g id="mark" class="fing"><text>1</text></g></svg>', '<svg id="second"/>'];
@@ -123,7 +127,7 @@ describe("renderForUpload with the preview session", () => {
     expect(new Uint8Array(await parsed.fileMap.get(playback.midi)!.arrayBuffer())).toEqual(previewMidi);
     expect(JSON.parse(await parsed.fileMap.get(playback.timing)!.text())).toEqual({ version: 1, frames });
     expect(new Uint8Array(await parsed.fileMap.get(parsed.parts[0].midi)!.arrayBuffer())).toEqual(new Uint8Array([1]));
-    expect(await parsed.fileMap.get("musicxml")?.text()).toBe("<score-partwise/>");
+    expect(await parsed.fileMap.get("musicxml")?.text()).toContain('<miscellaneous-field name="cadernin-part">');
     expect(renderArrangement).toHaveBeenCalledWith(expect.objectContaining({ marginMm: 12, staffSizeMm: 2.8, staffSpacing: 12 }));
     expect(parsed.arrangement?.svg).toEqual(["arrangement/arrangement-1.svg"]);
     expect(await parsed.fileMap.get(parsed.arrangement!.svg[0])?.text()).toBe(pages[0]);
@@ -168,8 +172,6 @@ describe("renderForUpload with the preview session", () => {
   });
 
   it("files a part on another instrument's staff as the chosen instrument (025)", async () => {
-    vi.stubGlobal("DOMParser", DOMParser);
-    vi.stubGlobal("XMLSerializer", XMLSerializer);
     // A tenor sax part on a trumpet staff, sent as sax tenor.
     const part = { id: "p1", ordinal: 1, name: "SAX TENOR", origin: "existing" as const, instrumentNames: [], staffCount: null,
       instruments: [{ id: "", soundId: "brass.trumpet", longName: "Bb", shortName: "" }], instrumentIds: ["brass.trumpet"] };
@@ -201,5 +203,7 @@ describe("renderForUpload with the preview session", () => {
     const stored = await parsed.fileMap.get("musicxml")!.text();
     expect(stored).toContain("<part-name>Sax tenor</part-name>");
     expect(stored).toContain("<octave-change>-1</octave-change>");
+    // A reformat finds the part again by the score part it is drawn from.
+    expect(readPartMap(stored)).toEqual({ scoreParts: [{ id: "P1", name: "Sax tenor" }], parts: [{ ordinal: 1, name: "SAX TENOR", musicXmlParts: ["P1"] }] });
   });
 });
