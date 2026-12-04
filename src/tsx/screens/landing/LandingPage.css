@@ -400,6 +400,24 @@
   object-position: top;
 }
 
+/* Covers in black and white (home carousel and Biblioteca), in colour on
+   hover or keyboard focus. */
+.landing-caderno-cover {
+  filter: grayscale(1);
+  transition: transform 0.15s, box-shadow 0.15s, filter 0.2s;
+}
+
+.landing-caderno:hover .landing-caderno-cover,
+.landing-caderno:focus-visible .landing-caderno-cover {
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-caderno-cover {
+    transition: none;
+  }
+}
+
 /* The title, shown on hover or keyboard focus, where it would otherwise be. */
 .landing-caderno-tooltip {
   position: absolute;
