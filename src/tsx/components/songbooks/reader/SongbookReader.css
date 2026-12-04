@@ -23,7 +23,8 @@
 }
 
 /* The title, menus and search reach the same edges as the section bars. */
-.reader:not(.immersive) .reader-index-head {
+.reader:not(.immersive) .reader-index-head,
+.reader:not(.immersive) .reader-index-actions {
   padding-inline: 0;
 }
 
@@ -41,11 +42,29 @@
   overflow: auto;
 }
 
-/* Phones and tablets: the index scrolls with the page, not in its own box, so
-   its head sticks to the viewport. */
+/* Phones and tablets: the index scrolls with the page, not in its own box. */
 .reader.narrow:not(.immersive),
 .reader.narrow:not(.immersive) .reader-index {
   overflow: visible;
+}
+
+/* Phones and tablets: the head scrolls away with the page instead of sticking. */
+.reader.narrow:not(.immersive) .reader-index-head {
+  position: static;
+}
+
+/* The breadcrumb above the head; it scrolls away instead of sticking. */
+.reader-index-actions {
+  padding: 0.75rem 0.875rem 0;
+}
+
+.reader-index-actions ol,
+.reader-index-actions ul {
+  margin-bottom: 0;
+}
+
+.reader-index-actions + .reader-index-head {
+  padding-top: 0.25rem;
 }
 
 .reader-index-head {

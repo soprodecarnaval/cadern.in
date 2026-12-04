@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { Alert, Form, Spinner } from "react-bootstrap";
 import type { Instrument } from "../../../../../types/instrument";
 import type { CoverPreviewOptions } from "../../../../lib/pdfPreview";
+import { PRINT_MAX_PX } from "../../../../lib/coverImages";
 
 /** A new cover, or null to remove the saved one. */
 export type CoverChange = File | null;
@@ -113,7 +114,10 @@ export function SongbookCoverModal({
               setRemoved(false);
               setFile(selected);
             }} />
-          <Form.Text>PNG ou JPEG. A imagem é ajustada à página sem recorte.</Form.Text>
+          <Form.Text>
+            PNG ou JPEG. Tamanho recomendado: {PRINT_MAX_PX.long} × {PRINT_MAX_PX.short} px
+            (A4 a 300 dpi)
+          </Form.Text>
         </Form.Group>
         {file && <p className="small text-break mt-2 mb-0">{file.name}</p>}
         {(file || (hasSaved && !removed)) && (

@@ -37,7 +37,8 @@ type Order = "newest" | "mostAccessed" | "oldest" | "title";
 
 const ORDERS: { value: Order; label: string }[] = [
   { value: "newest", label: "Mais recentes" },
-  { value: "mostAccessed", label: "Mais acessados" },
+  // Hidden until something counts songbook accesses (see compare below).
+  // { value: "mostAccessed", label: "Mais acessados" },
   { value: "oldest", label: "Mais antigos" },
   { value: "title", label: "Título (A–Z)" },
 ];

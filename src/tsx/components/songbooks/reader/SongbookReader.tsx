@@ -153,7 +153,7 @@ export function SongbookReader({
   title: string;
   badges?: ReactNode;
   items: NumberedSongbookItemViewModel[];
-  // Shown under the index header, e.g. the breadcrumb.
+  // Shown above the index title, e.g. the breadcrumb.
   actions?: ReactNode;
   // Builds and downloads the songbook's PDF for one instrument.
   onDownloadPdf?: (instrument: Instrument) => Promise<void>;
@@ -1005,6 +1005,8 @@ function SongIndex({
 
   return (
     <>
+      {/* Outside the sticky head, so it scrolls away with the site header. */}
+      {actions && <div className="reader-index-actions small">{actions}</div>}
       <div className="reader-index-head">
         <div className="d-flex align-items-center gap-2 mb-2">
           {/* The title takes the free space, so the controls after it stay at
@@ -1058,7 +1060,6 @@ function SongIndex({
             {pdfError}
           </div>
         )}
-        {actions && <div className="mt-2 small">{actions}</div>}
       </div>
       {list}
       {anyDeleted && !q && (

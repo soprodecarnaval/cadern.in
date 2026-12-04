@@ -151,14 +151,6 @@ export function LandingPageView({
           <Link to={homeCurationPath()} className="d-inline-block mt-2">Editar destaques</Link>
         )}
 
-        {articles.length > 0 && (
-          <section className="landing-section">
-            <SectionTitle>Artigos</SectionTitle>
-            <ArticleCards articles={articles.slice(0, 2)} />
-            <MoreLink to={ARTICLES_PATH}>artigos</MoreLink>
-          </section>
-        )}
-
         <section className="landing-section">
           <SectionTitle>O que você vai fazer hoje?</SectionTitle>
           <div className="landing-actions">
@@ -240,6 +232,14 @@ export function LandingPageView({
             </Accordion.Item>
           </Accordion>
         </section>
+
+        {articles.length > 0 && (
+          <section className="landing-section">
+            <SectionTitle>Artigos</SectionTitle>
+            <ArticleCards articles={articles.slice(0, 2)} />
+            <MoreLink to={ARTICLES_PATH}>artigos</MoreLink>
+          </section>
+        )}
       </main>
       <LandingFooter
         currentUser={currentUser}
