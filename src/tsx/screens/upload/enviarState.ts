@@ -29,8 +29,15 @@ export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] =
   { step: "enviar", label: "Enviar" },
 ];
 
-/** A reformat opens on the formatting: its parts and data are the stored revision's. */
-export const REFORMAT_STEPS = STEPS.filter(({ step }) => step === "formatacao" || step === "enviar");
+/**
+ * The steps a flow shows. A reformat keeps the stored revision's data. When it starts from the
+ * revision's MusicXML it keeps the stored parts too and opens on the formatting; when it starts
+ * from the .mscz it shows the parts first, so they can be remapped.
+ */
+export function stepsFor(reformat: boolean, partsFromRevision: boolean): typeof STEPS {
+  if (!reformat) {return STEPS;}
+  return STEPS.filter(({ step }) => step === "formatacao" || step === "enviar" || (step === "partes" && !partsFromRevision));
+}
 
 /**
  * A reformat's part names and ordinals when it starts from the revision's MusicXML (`map`, see
@@ -267,6 +274,8 @@ export type EnviarState = {
   checks: UploadChecks | null;
   result: { identity: ScoreIdentity; target: UploadTarget; repin: RepinOutcome } | null;
   smartFormatting: SmartFormattingState;
+  /** A reformat whose parts come from the revision's MusicXML: the parts step is skipped. */
+  partsFromRevision: boolean;
 };
 
 export const initialState = (): EnviarState => ({
@@ -284,6 +293,7 @@ export const initialState = (): EnviarState => ({
   checks: null,
   result: null,
   smartFormatting: initialSmartFormatting(),
+  partsFromRevision: false,
 });
 
 /** A part as a stored revision lists it (its .metajson). */

@@ -22,8 +22,7 @@ import { exporterPath } from "../../../lib/uploadPath";
 import { BROWSER_UPLOAD_MODE } from "../../../featureFlags";
 import type { ScoreMetadata } from "../../../../types/docs";
 import {
-  REFORMAT_STEPS,
-  STEPS,
+  stepsFor,
   formattingOf,
   hasOverride,
   metadataProblem,
@@ -122,8 +121,8 @@ function statusText(state: EnviarState): string {
 
 const busy = (state: EnviarState) => !["idle", "error"].includes(state.status.kind);
 
-function Stepper({ step, reformat }: { step: Step; reformat: boolean }) {
-  const steps = reformat ? REFORMAT_STEPS : STEPS;
+function Stepper({ step, reformat, partsFromRevision }: { step: Step; reformat: boolean; partsFromRevision: boolean }) {
+  const steps = stepsFor(reformat, partsFromRevision);
   const current = steps.findIndex((item) => item.step === step);
   return (
     <ol className="enviar-steps" aria-label="Etapas do envio">
@@ -840,7 +839,8 @@ function StepActions({ state, context, onStep, onSend, onCancel }: Pick<EnviarPa
   switch (state.step) {
     case "partes":
       secondary = context.mode !== "reformat" && <Button variant="secondary" onClick={() => onStep("arquivo")}>Trocar arquivo</Button>;
-      primary = <Button disabled={!included.length} onClick={() => onStep("dados")}>Continuar</Button>;
+      // A reformat keeps the stored data: it goes on to the formatting.
+      primary = <Button disabled={!included.length} onClick={() => onStep(context.mode === "reformat" ? "formatacao" : "dados")}>Continuar</Button>;
       break;
     case "dados":
       secondary = <Button variant="secondary" onClick={() => onStep("partes")}>Voltar às partes</Button>;
@@ -852,6 +852,8 @@ function StepActions({ state, context, onStep, onSend, onCancel }: Pick<EnviarPa
       secondary = <>
         {context.mode !== "reformat" &&
           <Button variant="secondary" disabled={state.status.kind === "smart-formatting"} onClick={() => onStep("dados")}>Voltar aos dados</Button>}
+        {context.mode === "reformat" && !state.partsFromRevision &&
+          <Button variant="secondary" disabled={state.status.kind === "smart-formatting"} onClick={() => onStep("partes")}>Voltar às partes</Button>}
         {state.status.kind !== "smart-formatting" && included.some((row) => state.previews[row.ordinal]?.rendering) &&
           <Button variant="text" onClick={onCancel}>Parar prévias</Button>}
       </>;
@@ -899,7 +901,7 @@ export function EnviarPageView(props: EnviarPageViewProps) {
       {reformat && (
         <p>As correções manuais são reaplicadas quando as indicações são reconhecidas na nova versão.</p>
       )}
-      <Stepper step={state.step} reformat={reformat} />
+      <Stepper step={state.step} reformat={reformat} partsFromRevision={state.partsFromRevision} />
       <p className="enviar-status" role="status" aria-live="polite">
         {status}
         {busy(state) && state.status.kind !== "uploading" && (

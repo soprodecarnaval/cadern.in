@@ -33,7 +33,8 @@ plugin and the export app, and the rollout steps.
 - The stored full-score `.musicxml` maps each uploaded part to its MusicXML
   part (`<miscellaneous-field name="cadernin-part">`). A reformat starts
   from that file and skips the Partes and Dados steps. Revisions without the
-  map open from their `.mscz`.
+  map open from their `.mscz` and show Partes first, so the parts can be
+  remapped; Dados is still skipped.
 - Library pages name shared text fonts instead of embedding them; the reader
   and the PDF load the served font files.
 

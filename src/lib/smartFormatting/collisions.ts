@@ -14,8 +14,8 @@
 //   + wStyle × house-style penalty (below the staff, fingering off its note)
 //   + wPref × learned preference (046, when given)
 //
-// A fingering moves only when moving the other markings it collides with does not clear it; then
-// vertically first, at most ½ staff space sideways, and always nearer its own note than any other.
+// Fingerings never move: the other markings move off them, and a fingering collision nothing else
+// can clear is left as it is (unresolved, for the person to see).
 import { BELOW_STAFF_PENALTY, COLLISION_CONSTANTS, MARKING_DEFAULTS, RESOLUTION_ORDER, type CollisionConstants, type MarkingDefaults } from "./collisionConstants";
 import { BENIGN_PAIRS, overlapsOf, trimOf, TRIM_TOLERANCE_MM, type Box, type PageGeometry, type StaffLines } from "./geometry";
 
@@ -175,20 +175,16 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
   }
 
   /** Candidate shifts for a marking, in a fixed order (the current position first). */
-  function candidates(box: Box, fingeringTier?: "vertical" | "sideways"): Shift[] {
+  function candidates(box: Box): Shift[] {
     const ys = Math.round(constants.maxDySp / constants.stepSp);
-    const xs = Math.round((box.class === "fing" ? constants.fingeringMaxDxSp : constants.maxDxSp) / constants.stepSp);
+    const xs = Math.round(constants.maxDxSp / constants.stepSp);
     const dys = Array.from({ length: 2 * ys + 1 }, (_, i) => (i - ys) * step);
-    let dxs = Array.from({ length: 2 * xs + 1 }, (_, i) => (i - xs) * step);
     // A volta marks its measures: it only moves up or down (or back inside the page).
-    if (fingeringTier === "vertical" || box.class === "ending") {dxs = [0];}
-    else if (fingeringTier === "sideways") {dxs = dxs.filter((dx) => dx !== 0);}
+    const dxs = box.class === "ending" ? [0] : Array.from({ length: 2 * xs + 1 }, (_, i) => (i - xs) * step);
     // The moves that bring a marking across a side back inside, with a margin.
     const margin = constants.edgeMarginMm;
-    if (box.class !== "fing") {
-      if (box.x < -tolerance) {dxs.push(-box.x + margin);}
-      if (box.x + box.w > widthMm + tolerance) {dxs.push(widthMm - box.x - box.w - margin);}
-    }
+    if (box.x < -tolerance) {dxs.push(-box.x + margin);}
+    if (box.x + box.w > widthMm + tolerance) {dxs.push(widthMm - box.x - box.w - margin);}
     if (box.y < -tolerance) {dys.push(-box.y + margin);}
     if (box.y + box.h > heightMm + tolerance) {dys.push(heightMm - box.y - box.h - margin);}
     // Classes allowed on both sides also try the other side of their staff.
@@ -338,12 +334,12 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
         continue;
       }
       for (const box of group) {
-        for (const shift of candidates(box, "vertical")) {heights.add(round(box.voltaLine!.y + shift.dy));}
+        for (const shift of candidates(box)) {heights.add(round(box.voltaLine!.y + shift.dy));}
       }
       const rows = [...heights].map((height) => group.map((box) => ({
         dx: placed.get(box)!.dx, dy: round(height - box.voltaLine!.y),
       })));
-      // `crowded`: rows whose strokes overlap other markings count too; the fingerings move off them below.
+      // `crowded`: rows whose strokes overlap other markings count too (a level row beats a clear one).
       const scoreRows = (choices: readonly Shift[][], crowded = false) => {
         const scores = group.map((box, index) => scorer(box, choices.map((row) => row[index])));
         let best: { row: Shift[]; cost: number } | undefined;
@@ -394,7 +390,7 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     }
   }
 
-  // Fingerings last: moved only when moving the markings they collide with does not clear them.
+  // Fingerings last: they never move, but the markings on them may still move off.
   for (const box of queue.filter((candidate) => candidate.class === "fing")) {
     const conflict = conflicts(box);
     if (!conflict.outside && !conflict.fixed.length && !conflict.markings.length) {continue;}
@@ -409,10 +405,6 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
       if (cleared && !conflicts(box).markings.length) {continue;}
       for (const [other, shift] of before) {placed.set(other, shift);}
     }
-    // Vertically first; sideways (at most fingeringMaxDxSp) only when no vertical move is clear.
-    const shift = cheapest(box, candidates(box, "vertical"), { clean: true })
-      ?? cheapest(box, candidates(box, "sideways"), { clean: true });
-    if (shift) {placed.set(box, shift);}
   }
 
   const moved = new Map([...placed].filter(([, shift]) => shift.dx || shift.dy));
