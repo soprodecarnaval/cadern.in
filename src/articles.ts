@@ -18,6 +18,9 @@ export type ArticleBlock =
       /** "wide" breaks out of the text column, like the lead image;
           "narrow" keeps portrait photos from filling the screen. */
       size?: "narrow" | "text" | "wide";
+      /** A light grey outline, for screenshots whose white edge would
+          otherwise run into the page. */
+      bordered?: boolean;
     };
 
 export type Article = {
@@ -42,7 +45,7 @@ export const articles: Article[] = [
   {
     slug: "novo-site",
     kicker: "Notícias",
-    title: "O novo site do Cadern.in está no ar para ajudar todo mundo a soprar na rua!",
+    title: "O novo site do Cadern.in está no ar! Monte seu caderninho e bora pra rua!",
     deck: "A plataforma gratuita e colaborativa ganhou interface responsiva, formatação de partituras direto no site e um leitor de caderninhos para acessar de qualquer dispositivo",
     author: "Equipe cadern.in",
     date: "2026-12-01",
@@ -75,7 +78,7 @@ export const articles: Article[] = [
       },
       {
         type: "paragraph",
-        text: "Durante anos, o caderninho foi construído “a várias mãos”, em grupos de internet e vaquinhas entre amigos para imprimir poucas cópias na véspera dos cortejos. E foi dessa necessidade coletiva de formar novos músicos que nasceram marcas registradas, como o famoso “Pirata”, anotações de posição e digitação junto às notas que, desde que surgiram rabiscadas à mão num caderninho de trombone em 2017, permitiram que tanta gente começasse a tocar rápido e ocupasse a rua.",
+        text: "Durante anos, o caderninho foi construído a várias mãos, em grupos de internet e vaquinhas entre amigos para imprimir poucas cópias na véspera dos cortejos. E foi dessa necessidade coletiva de formar novos músicos que nasceram marcas registradas, como o famoso “Pirata”, anotações de posição e digitação junto às notas que, desde que surgiram rabiscadas à mão num caderninho de trombone em 2017, permitiram que tanta gente começasse a tocar rápido e ocupasse a rua.",
       },
       {
         type: "paragraph",
@@ -94,6 +97,23 @@ export const articles: Article[] = [
           "**Artigos dentro do site:** um espaço novo para compartilhar histórias da cena, novidades do projeto, tutoriais e bastidores das fanfarras.",
         ],
       },
+      {
+        type: "figure",
+        src: "/assets/articles/novo-site/leitor-de-caderninhos.jpg",
+        alt: "O leitor de caderninhos num tablet na horizontal: o caderninho Carnaval 2026 aberto para trompete, com a busca no topo e as músicas numeradas em seções amarelas, como Marchinha, Beagá e Axé.",
+        caption: "Com o novo leitor você pode acessar e ler partituras direto do site.",
+        size: "text",
+        bordered: true,
+      },
+      // Hidden for now; the image stays in public/assets for when it returns.
+      // {
+      //   type: "figure",
+      //   src: "/assets/articles/novo-site/revisao-de-partitura.jpg",
+      //   alt: "A partitura de máscara negra para sax alto em revisão: um ponto amarelo numerado marca o compasso 15, e ao lado o painel de comentários mostra o comentário de Bruno sobre aquele trecho, a resposta de Ana Silva e um novo comentário sendo escrito.",
+      //   caption: "Na revisão, você comenta direto na partitura e marca o ponto exato do que precisa mudar.",
+      //   size: "text",
+      //   bordered: true,
+      // },
       { type: "heading", text: "Quem está por trás dessa nova fase?" },
       {
         type: "paragraph",
@@ -103,7 +123,7 @@ export const articles: Article[] = [
         type: "list",
         items: [
           "**Olívia:** fez todo o design thinking e o desenho da experiência de uso (UX).",
-          "**Deep e Gabriel:** fizeram todo o trabalho pesado de implementação, que vai desde a nova UI, a formatação no site (piratas e correção de layout), criação do exportador para Windows, Mac e Linux. — Vocês arrasaram demais!!!",
+          "**Deep e Gabriel:** fizeram todo o trabalho pesado de implementação, que vai desde a nova UI, a formatação no site (piratas e correção de layout), criação do exportador para Windows, Mac e Linux.",
           "**Emanuel, Xuxa e Alice:** seguraram a bronca nos testes para garantir que tudo chegasse redondo.",
         ],
       },

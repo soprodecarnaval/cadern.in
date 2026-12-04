@@ -25,6 +25,8 @@ const FEATURE_FLAG_KEYS = [
   "VITE_FEATURE_FLAG_BROWSER_UPLOAD",
   "VITE_FEATURE_FLAG_SMART_FORMATTING",
   "VITE_FEATURE_FLAG_CUSTOM_AUTH_EMAIL",
+  // Analytics providers, e.g. "firebase" or "firebase,cloudflare".
+  "VITE_ANALYTICS",
 ] as const;
 
 // `npm run dev:emulators` (VITE_USE_EMULATORS=true): the app talks to the local

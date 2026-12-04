@@ -43,6 +43,24 @@ describe("pageGeometry", () => {
     expect(elements(volta).find(({ id }) => id === "e1")).toMatchObject({ x: 33, y: 5, w: 20.1, h: 5, voltaLine: { left: 33, right: 53.1, y: 5 } });
   });
 
+  it("measures each segment of a volta broken across systems from its own strokes", () => {
+    // Verovio gives both segments the box of the last one (bbox-e1 at 711, 3573): the first
+    // segment really ends the first system at the top right.
+    const shared = box("e1", "ending", 711, 3573, 2414, 389);
+    const bracket = (x1: number, x2: number, y: number) =>
+      `<g class="voltaBracket"><text x="${x1 + 80}" y="${y + 374}">1</text><path d="M${x1} ${y} L${x2} ${y}" /><path d="M${x1} ${y} L${x1} ${y + 374}" /></g>`;
+    const voltas = `<g id="e1" class="ending systemMilestone">${shared}${bracket(7000, 9300, 115)}</g>` +
+      `<g class="ending id-e1 spanning">${shared}${bracket(719, 3118, 3580)}</g>` +
+      `<g id="e2" class="ending systemMilestone">${box("e2", "ending", 3293, 3573, 1415, 389)}${bracket(3301, 4701, 3580)}</g>`;
+    const endings = elements(voltas).filter((element) => element.class === "ending");
+    expect(endings).toEqual([
+      expect.objectContaining({ id: "e1", x: 71, y: 3.15, w: 23, h: 3.74, voltaIndex: 0 }),
+      expect.objectContaining({ id: "", x: 8.19, y: 37.8, w: 23.99, h: 3.74, voltaIndex: 1 }),
+      // A volta of its own keeps Verovio's box.
+      expect.objectContaining({ id: "e2", x: 33.93, y: 37.73, w: 14.15, h: 3.89, voltaIndex: 2 }),
+    ]);
+  });
+
   it("boxes each element of a synthetic page in mm on the page", () => {
     const geometry = geometryOf(fingering(1000, 400));
     expect(geometry.staffSpaceMm).toBe(2);

@@ -38,14 +38,16 @@ const authAction = async (action: string, body: object) => {
 };
 
 const emailedCode = (html: string, mode: string) => {
-  const link = html.match(/href="([^"]+\/nova-senha\?[^"]+)"/)?.[1];
+  const link = html.match(/href="([^"]+\/nova-senha#[^"]+)"/)?.[1];
   if (!link) {
     throw new Error("Email is missing the action link.");
   }
   const action = new URL(link.replace(/&amp;/g, "&"));
   expect(action.origin).toBe(site);
-  expect(action.searchParams.get("mode")).toBe(mode);
-  const code = action.searchParams.get("oobCode");
+  expect(action.search).toBe("");
+  const params = new URLSearchParams(action.hash.slice(1));
+  expect(params.get("mode")).toBe(mode);
+  const code = params.get("oobCode");
   expect(code).toBeTruthy();
   return code;
 };

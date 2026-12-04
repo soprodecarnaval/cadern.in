@@ -41,8 +41,10 @@ export function pageMarkings(document: Document): PageMarkings {
   }
   return {
     unitsPerMm,
+    // A volta bracket by its own place (each segment of a broken volta is one); else every bracket of its ending.
     targetsOf: (box) => box.class === "ending"
-      ? (brackets.get(box.id) ?? []).map((index) => ({ voltaIndex: index }))
+      ? (box.voltaIndex !== undefined && box.voltaIndex < voltaIndex ? [{ voltaIndex: box.voltaIndex }]
+        : (brackets.get(box.id) ?? []).map((index) => ({ voltaIndex: index })))
       : box.id && classesById.get(box.id)?.includes(box.class) ? [{ id: box.id }] : [],
   };
 }

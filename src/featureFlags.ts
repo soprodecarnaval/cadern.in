@@ -1,3 +1,11 @@
+import { parseAnalyticsProviders } from "./lib/analytics/config";
+
+/** Analytics providers for this build; never against the emulators. */
+export const ANALYTICS_PROVIDERS =
+  import.meta.env.VITE_USE_EMULATORS === "true"
+    ? []
+    : parseAnalyticsProviders(import.meta.env.VITE_ANALYTICS);
+
 export const FEATURE_FLAG_COLLAB_FLOW =
   import.meta.env.VITE_FEATURE_FLAG_COLLAB_FLOW === "true";
 

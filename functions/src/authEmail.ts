@@ -110,8 +110,9 @@ export async function sendAuthActionEmail(
     // Use only the code from Firebase. The destination is always our own
     // handler in the same environment, never a client-supplied URL.
     const link = new URL("/nova-senha", mailer.site);
-    link.searchParams.set("mode", spec.mode);
-    link.searchParams.set("oobCode", code);
+    // Keep the one-time code out of the HTTP request and referrer.
+    link.hash = new URLSearchParams({ mode: spec.mode, oobCode: code })
+      .toString();
     const displayName = user.displayName?.trim();
     const values: Record<string, string> = {
       "%LINK%": link.href,

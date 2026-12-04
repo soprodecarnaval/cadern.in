@@ -7,7 +7,8 @@
 //      the reader;
 //   2. a stale songbook link is refused and writes nothing;
 //   3. reformat that revision, then build a songbook PDF from its pages;
-//   4. verify that smart-formatting moves make it into Storage and a songbook PDF.
+//   4. send test-scores/marcha-do-remador.mscz (its voltas get moved; fingerings never
+//      do) and verify that smart-formatting moves make it into Storage and a songbook PDF.
 // Env: CHROME (a Chrome/Chromium binary; default: Playwright's Chromium),
 // E2E_PORT (default 5199). Fails when an engine asset is missing (the engine
 // cannot load) or when the staleness gate lets a stale link through.
@@ -26,6 +27,8 @@ const ADMIN = { Authorization: 'Bearer owner' };
 const partOrdinals = new Map();
 const sizedParts = [[/^Trompete/, "1.25"], [/^Tuba/, "0.65"]];
 const SCORE = resolve('test-scores/all-instruments.mscz');
+// A real arrangement whose voltas smart formatting moves (fingerings never move, 044).
+const VOLTA_SCORE = resolve('test-scores/marcha-do-remador.mscz');
 
 const run = (command, args, env = {}) => new Promise((done, fail) => {
     const child = spawn(command, args, { stdio: 'inherit', env: { ...process.env, ...env } });
@@ -130,21 +133,24 @@ async function correctFingering(page) {
 }
 
 async function sendThroughScreen(page, { file, tweak = false, metadata = null } = {}) {
-    if (file) await page.locator('input[type=file]').setInputFiles(file);
-    await page.getByRole('heading', { name: 'Partes', exact: true }).waitFor({ timeout: 180000 });
-    await page.getByRole('button', { name: 'Continuar' }).click();
-    await page.getByRole('heading', { name: 'Dados', exact: true }).waitFor();
-    assert((await page.getByLabel('Título').inputValue()).trim(), 'title read from the file');
-    if (metadata?.composer !== undefined) {
-        await page.getByLabel('Compositor').fill(metadata.composer);
-        await page.getByLabel('Tags').fill(metadata.tags);
+    if (file) {
+        await page.locator('input[type=file]').setInputFiles(file);
+        await page.getByRole('heading', { name: 'Partes', exact: true }).waitFor({ timeout: 180000 });
+        await page.getByRole('button', { name: 'Continuar' }).click();
+        await page.getByRole('heading', { name: 'Dados', exact: true }).waitFor();
+        assert((await page.getByLabel('Título').inputValue()).trim(), 'title read from the file');
+        if (metadata?.composer !== undefined) {
+            await page.getByLabel('Compositor').fill(metadata.composer);
+            await page.getByLabel('Tags').fill(metadata.tags);
+        }
+        await page.getByRole('button', { name: /^Formatar/ }).click();
+        await page.getByRole('heading', { name: 'Formatação', exact: true }).waitFor();
+    } else {
+        // A reformat keeps the stored parts and data: it opens on the formatting.
+        await page.getByRole('heading', { name: 'Formatação', exact: true }).waitFor({ timeout: 180000 });
+        assert.deepEqual(await page.getByRole('list', { name: 'Etapas do envio' }).getByRole('listitem').allInnerTexts(),
+            ['1 Formatação', '2 Enviar']);
     }
-    if (metadata?.expect) {
-        assert.equal(await page.getByLabel('Compositor').inputValue(), metadata.expect.composer);
-        assert.equal(await page.getByLabel('Tags').inputValue(), metadata.expect.tags);
-    }
-    await page.getByRole('button', { name: /^Formatar/ }).click();
-    await page.getByRole('heading', { name: 'Formatação', exact: true }).waitFor();
     const undoAuto = page.getByRole('button', { name: 'Desfazer ajuste automático' });
     if (file) {
         await undoAuto.waitFor({ timeout: 300000 });
@@ -345,7 +351,8 @@ try {
         assert(revisionId, 'needs the first case');
         const scoreId = sentScoreId;
         const page = await signedInPage(`/acervo-dev/enviar?partitura=${scoreId}&versao=${revisionId}&base=${revisionId}&modo=reformatar`);
-        await sendThroughScreen(page, { metadata: { expect: { composer: 'Compositora E2E', tags: 'marcha, frevo' } } });
+        const base = await doc(`scores/${scoreId}/scoreRevisions/${revisionId}`);
+        await sendThroughScreen(page);
         assert.match(await page.locator('.enviar-summary').innerText(), /Nova versão/);
         await page.getByRole('button', { name: 'Enviar partitura' }).click();
         await page.locator('#enviar-feito').waitFor({ timeout: 300000 });
@@ -353,6 +360,12 @@ try {
         const data = await doc(`scores/${scoreId}/scoreRevisions/${latest}`);
         assert.equal(str(data.kind), 'reformat');
         assert.equal(str(data.prevRevisionId), revisionId);
+        // Started from the base revision's MusicXML: the same parts, and the score's saved data.
+        const names = (revision) => revision.parts.arrayValue.values.map(v => str(v.mapValue.fields.name)).sort();
+        assert.deepEqual(names(data), names(base));
+        assert.equal(str(data.metadata.mapValue.fields.composer), 'Compositora E2E');
+        const musicXml = await (await fetch(str(data.musicxml.mapValue.fields.url))).text();
+        assert.match(musicXml, /<miscellaneous-field name="cadernin-part">/, 'the new MusicXML carries the part map');
         const reformatted = data.parts.arrayValue.values.map(v => v.mapValue.fields)
             .find(part => str(part.name) === savedCorrection.partName);
         const latestSvg = await (await fetch(str(reformatted.svg.arrayValue.values[0].mapValue.fields.url))).text();
@@ -381,11 +394,11 @@ try {
     });
     await step('stores smart-formatting moves and prints the adjusted page', async () => {
         const page = await signedInPage('/acervo-dev/enviar');
-        await page.locator('input[type=file]').setInputFiles(SCORE);
+        await page.locator('input[type=file]').setInputFiles(VOLTA_SCORE);
         await page.getByRole('heading', { name: 'Partes', exact: true }).waitFor({ timeout: 180000 });
-        const trumpet = page.getByRole('checkbox', { name: /^Enviar Trompete/ }).first();
+        const trumpet = page.getByRole('checkbox', { name: /^Enviar PETE/ }).first();
         const trumpetName = await trumpet.getAttribute('aria-label');
-        assert(trumpetName, 'the fixture has a trumpet part');
+        assert(trumpetName, 'the fixture has a trumpet part (PETE)');
         for (const part of await page.getByRole('checkbox', { name: /^Enviar/ }).all()) {
             if (await part.getAttribute('aria-label') !== trumpetName) await part.uncheck();
         }

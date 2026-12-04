@@ -9,8 +9,6 @@ export type CollisionConstants = {
   readonly maxDySp: number;
   /** Largest horizontal move tried, in staff spaces, each way (beyond it only to bring a marking inside the page). */
   readonly maxDxSp: number;
-  /** Largest horizontal move of a fingering, in staff spaces, each way. */
-  readonly fingeringMaxDxSp: number;
   /** Room left between a marking brought back inside the page and the page's edge, in mm. */
   readonly edgeMarginMm: number;
   /** Cost of each staff space² of overlap with a marking already placed. */
@@ -36,7 +34,6 @@ export const COLLISION_CONSTANTS: CollisionConstants = Object.freeze({
   stepSp: 0.5,
   maxDySp: 3,
   maxDxSp: 2,
-  fingeringMaxDxSp: 0.5,
   edgeMarginMm: 0.25, // placeholder (045)
   wOverlap: COST.W_OVERLAP,
   wTouch: 2, // placeholder (045)

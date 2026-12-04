@@ -3,26 +3,16 @@ import { Button } from "../../../atoms/Button";
 import { Link } from "../../../atoms/Link";
 import { useScoreSvg } from "../../../../lib/useSvgUrl";
 import { PartTabs } from "../PartTabs";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Card, Modal, Placeholder } from "react-bootstrap";
 import { Badge } from "../../../atoms/Badge";
 import type { CommentAnchor } from "../../../../../types/docs";
-import { zScorePlaybackTiming, type PlaybackFrame } from "../../../../../types/scorePlayback";
-import { notesAtTime } from "../../../../lib/browserScore/playbackNotes";
 import type { MidiPlayerProps } from "../../audio/MidiPlayer";
 import { ScoreSvgFrame } from "../ScoreSvgFrame";
-import { cursorAnchors, cursorAt, type CursorSystem, type CursorTarget } from "../../../../lib/browserScore/playbackCursor";
 import { PlaybackBand } from "../PlaybackBand";
-import { measureCursorGeometry, type PageCursorGeometry } from "../cursorGeometry";
+import { usePartPlayback, type PageCursor } from "../usePartPlayback";
 import { DownloadIcon } from "./DownloadIcon";
 import "./ScoreDisplayView.css";
-
-/** Where the playback band is drawn on one page, in the page's pixels. */
-interface PageCursor {
-  x: number;
-  top: number;
-  bottom: number;
-}
 
 /** A numbered comment pin on one page of one part. */
 export interface ScorePin {
@@ -189,26 +179,6 @@ function SvgImage({
   );
 }
 
-/**
- * The part's systems in reading order across its pages, and each note's
- * position in that order, so one cursor timeline runs through every page.
- */
-function partCursorGeometry(pages: readonly (PageCursorGeometry | undefined)[]) {
-  const systems: (CursorSystem & { page: number })[] = [];
-  const targets = new Map<string, CursorTarget>();
-  let measures = 0;
-  pages.forEach((geometry, page) => {
-    if (!geometry) {return;}
-    const offset = systems.length;
-    systems.push(...geometry.systems.map((system) => ({ ...system, page })));
-    for (const [id, target] of geometry.targets) {
-      targets.set(id, { ...target, system: offset + target.system, measure: target.measure === undefined ? undefined : measures + target.measure });
-    }
-    measures += geometry.measures;
-  });
-  return { systems, targets };
-}
-
 export interface ScoreDisplayPart {
   name: string;
   instrument: string;
@@ -243,63 +213,30 @@ function PartPages({ part, partLabel = part.name, MidiPlayer, pinsProps, playerA
   MidiPlayer: Props["MidiPlayer"];
   pinsProps?: ScorePinsProps;
 }) {
-  const timingUrl = part.playback?.midiUrl ? part.playback.timingUrl : undefined;
-  const [frames, setFrames] = useState<readonly PlaybackFrame[] | null | undefined>(timingUrl ? null : undefined);
-  const [notes, setNotes] = useState<readonly string[]>([]);
-  const [playbackMs, setPlaybackMs] = useState<number | null>(null);
-  const [pageGeometry, setPageGeometry] = useState<readonly (PageCursorGeometry | undefined)[]>([]);
+  const playback = usePartPlayback(part);
   const pageByNote = useRef(new Map<string, HTMLDivElement>());
   const followedPage = useRef<HTMLDivElement | null>(null);
   const registerPage = (index: number, doc: Document, page: HTMLDivElement) => {
     for (const note of doc.querySelectorAll("g.note[id]")) {
       pageByNote.current.set(note.id, page);
     }
-    const geometry = measureCursorGeometry(doc);
-    setPageGeometry((current) => {
-      const next = [...current];
-      next[index] = geometry;
-      return next;
-    });
+    playback.measurePage?.(index, doc);
   };
-  const geometry = useMemo(() => partCursorGeometry(pageGeometry), [pageGeometry]);
-  const anchors = useMemo(
-    () => (frames ? cursorAnchors(frames, (id) => geometry.targets.get(id), geometry.systems) : []),
-    [frames, geometry],
-  );
-  const cursor = playbackMs === null ? null : cursorAt(anchors, geometry.systems, playbackMs);
-  const cursorSystem = cursor ? geometry.systems[cursor.system] : undefined;
   const follow = (active: readonly string[]) => {
     const page = active.map((id) => pageByNote.current.get(id)).find((element) => element?.isConnected);
     if (!page || page === followedPage.current) {return;}
     followedPage.current = page;
     page.scrollIntoView({ block: "nearest" });
   };
-  useEffect(() => {
-    if (!timingUrl) {return;}
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const response = await fetch(timingUrl, { signal: controller.signal });
-        if (!response.ok) {throw new Error(`Timing HTTP ${response.status}`);}
-        const timing = zScorePlaybackTiming.parse(await response.json());
-        if (!controller.signal.aborted) {setFrames(timing.frames);}
-      } catch {
-        if (!controller.signal.aborted) {setFrames(undefined);}
-      }
-    })();
-    return () => controller.abort();
-  }, [timingUrl]);
 
-  const playerUrl = frames ? part.playback?.midiUrl : part.midiUrl;
-  const player = frames === null ? <p role="status">Carregando áudio…</p> : playerUrl && (
+  const { playerUrl, onPlaybackTime } = playback;
+  const player = playback.loading ? <p role="status">Carregando áudio…</p> : playerUrl && (
     <div className={`part-player ${playerAction ? "has-action" : ""}`}>
       <MidiPlayer
         key={playerUrl}
         src={playerUrl}
-        onPlaybackTime={frames ? (seconds) => {
-          const active = notesAtTime(frames, seconds);
-          setNotes(active);
-          setPlaybackMs(seconds === null ? null : seconds * 1000);
+        onPlaybackTime={onPlaybackTime ? (seconds) => {
+          const active = onPlaybackTime(seconds);
           if (followPages && seconds !== null) {follow(active);}
           if (seconds === null) {followedPage.current = null;}
         } : undefined}
@@ -313,9 +250,9 @@ function PartPages({ part, partLabel = part.name, MidiPlayer, pinsProps, playerA
       <div className="d-flex flex-column gap-2">
         {part.svgUrls.map((url, i) => (
           <SvgImage key={`${i}:${url}`} url={url} partName={part.name} partLabel={partLabel} page={i + 1}
-            pinsProps={pinsProps} activeNotes={timingUrl ? notes : undefined}
-            cursor={cursor && cursorSystem?.page === i ? { x: cursor.x, top: cursorSystem.top, bottom: cursorSystem.bottom } : undefined}
-            onPageReady={timingUrl ? (doc, page) => registerPage(i, doc, page) : undefined} />
+            pinsProps={pinsProps} activeNotes={playback.activeNotes}
+            cursor={playback.cursorOnPage(i)}
+            onPageReady={playback.timed ? (doc, page) => registerPage(i, doc, page) : undefined} />
         ))}
       </div>
       {playerBelow && player}

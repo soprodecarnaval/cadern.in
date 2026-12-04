@@ -266,6 +266,51 @@ function scoreParts(score: any): ScorePartInfo[] {
     }));
 }
 
+/** The public partwise DOCTYPE MusicXML writers add; an internal subset is never accepted. */
+const musicXmlDoctype = /<!DOCTYPE\s+score-partwise\s+PUBLIC\s+"[^"<>[\]]*"\s+"[^"<>[\]]*"\s*>/;
+
+/**
+ * Partwise MusicXML: its score parts (id, part name, instruments by sound) and the meta tags
+ * MuseScore writes into it, named as in MSCX. It has no saved parts: the engine generates them.
+ */
+function inspectMusicXml(bytes: Uint8Array) {
+    const text = decode(bytes).replace(musicXmlDoctype, '');
+    const root = parse(new TextEncoder().encode(text))['score-partwise'];
+    const version = root?.['@_version'] ?? '1.0';
+    if (!root || typeof root !== 'object' || typeof version !== 'string' || !/^\d+\.\d+$/.test(version)) {
+        invalid('Missing partwise MusicXML score');
+    }
+    const scoreParts: ScorePartInfo[] = list(root['part-list']?.['score-part']).map((part: any) => {
+        const longName = textOf(part?.['part-name']);
+        const shortName = textOf(part?.['part-abbreviation']);
+        return {
+            partId: typeof part?.['@_id'] === 'string' ? part['@_id'] : '',
+            trackName: longName,
+            instruments: list(part?.['score-instrument']).map((instrument: any) => ({
+                id: '', soundId: textOf(instrument?.['instrument-sound']) || null, longName, shortName
+            })).filter(instrument => instrument.soundId)
+        };
+    });
+    if (!scoreParts.length || scoreParts.some(part => !part.partId)) {invalid('MusicXML without score parts');}
+    const metaTags: Record<string, string> = Object.create(null);
+    const tag = (name: string, value: unknown) => { const text = textOf(value); if (text) {metaTags[name] = text;} };
+    tag('workTitle', root.work?.['work-title']);
+    tag('workNumber', root.work?.['work-number']);
+    tag('movementTitle', root['movement-title']);
+    tag('movementNumber', root['movement-number']);
+    tag('source', root.identification?.source);
+    for (const creator of list(root.identification?.creator)) {
+        const type = creator?.['@_type'];
+        if (['composer', 'lyricist', 'arranger', 'translator'].includes(type)) {tag(type, creator);}
+    }
+    return {
+        fileVersion: version, xml: bytes, bytes: new TextEncoder().encode(text),
+        warnings: [{ code: 'UNVERIFIED_INPUT', message: 'Version/feature fidelity is unverified; import success does not certify preservation.' }] as Warning[],
+        savedPartNames: Object.create(null) as Record<string, string>, savedPartIds: Object.create(null) as Record<string, string[]>,
+        scoreParts, inlineExcerpts: [] as InlineExcerpt[], metaTags, entryName: ''
+    };
+}
+
 function inspectInput(bytes: Uint8Array, format: Format, overrides: Partial<Limits> = {}) {
     const limits = { ...defaultLimits, ...overrides };
     if (!(bytes instanceof Uint8Array) || !bytes.length) {
@@ -274,6 +319,7 @@ function inspectInput(bytes: Uint8Array, format: Format, overrides: Partial<Limi
     if (bytes.length > limits.inputBytes) {
         resource('Input byte limit exceeded');
     }
+    if (format === 'musicxml') {return inspectMusicXml(bytes);}
     let xml = bytes;
     let entryName = '';
     let files: Record<string, Uint8Array> | undefined;
@@ -309,7 +355,7 @@ function inspectInput(bytes: Uint8Array, format: Format, overrides: Partial<Limi
             if (typeof partName === 'string' && partName.trim()) {savedPartNames[match[1]] = partName.trim();}
         }
     } else if (format !== 'mscx') {
-        throw new ScoreError('UNSUPPORTED_FORMAT', 'open', 'Expected mscx or mscz');
+        throw new ScoreError('UNSUPPORTED_FORMAT', 'open', 'Expected mscx, mscz or musicxml');
     }
     const doc = parse(xml);
     const version = doc.museScore?.['@_version'];

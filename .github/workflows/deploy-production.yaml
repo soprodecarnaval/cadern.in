@@ -29,6 +29,9 @@ jobs:
       VITE_FEATURE_FLAG_BROWSER_UPLOAD: ${{ vars.FEATURE_FLAG_BROWSER_UPLOAD }}
       VITE_FEATURE_FLAG_SMART_FORMATTING: ${{ vars.FEATURE_FLAG_SMART_FORMATTING }}
       VITE_FEATURE_FLAG_CUSTOM_AUTH_EMAIL: ${{ vars.FEATURE_FLAG_CUSTOM_AUTH_EMAIL }}
+      # Firebase and Cloudflare Web Analytics unless the ANALYTICS variable
+      # says otherwise (e.g. "firebase"); staging leaves it unset.
+      VITE_ANALYTICS: ${{ vars.ANALYTICS || 'firebase,cloudflare' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

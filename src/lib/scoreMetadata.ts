@@ -1,6 +1,6 @@
 import type { ScoreData, ScoreMetadata } from "../../types/docs";
 
-type ScoreMetadataSource = Pick<
+export type ScoreMetadataSource = Pick<
   ScoreData,
   "title" | "composer" | "sub" | "tags" | "cachedMetadata" | "metadataOverride"
 >;

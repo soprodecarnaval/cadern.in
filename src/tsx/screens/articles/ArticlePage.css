@@ -122,6 +122,11 @@
   background: var(--landing-muted);
 }
 
+/* A screenshot's white edge would run into the page. */
+.article-figure.is-bordered img {
+  border: 1px solid var(--landing-muted);
+}
+
 .article-figure figcaption {
   margin-top: 10px;
   font-size: 15px;

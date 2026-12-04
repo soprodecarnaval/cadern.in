@@ -70,6 +70,28 @@ describe("resolveCollisions", () => {
     expect(resolution.unresolved).toEqual([]);
   });
 
+  it("levels neighboring voltas even when no height is clear of every fingering", () => {
+    // A column of fingerings crosses every height the first volta may take.
+    const geometry = page(...BARS,
+      ["ending", "e1", 15, 11, 28, 4, { voltaLine: { left: 15, right: 43, y: 12 } }],
+      ["ending", "e2", 44, 12, 28, 4, { voltaLine: { left: 44, right: 72, y: 13 } }],
+      ["fing", "f1", 20, 4, 2, 15]);
+    const [first, second] = resolveCollisions(geometry).geometry.systems[0].elements.filter((box) => box.voltaLine);
+    expect(first.voltaLine!.y).toBe(second.voltaLine!.y);
+  });
+
+  it("levels a first and second ending across the repeat barline between them, moving them only up or down", () => {
+    // 1 and 2 apart by 3.3 mm (a repeat barline); the second sits on fingerings.
+    const geometry = page(...BARS,
+      ["ending", "e1", 15, 11, 28, 4, { voltaLine: { left: 15, right: 43, y: 11 } }],
+      ["ending", "e2", 46.3, 11, 20, 4, { voltaLine: { left: 46.3, right: 66.3, y: 11 } }],
+      ["fing", "f1", 50, 12, 2, 3]);
+    const resolution = resolveCollisions(geometry);
+    const [first, second] = resolution.geometry.systems[0].elements.filter((box) => box.voltaLine);
+    expect(first.voltaLine!.y).toBe(second.voltaLine!.y);
+    expect(resolution.shifts.filter(({ box }) => box.class === "ending").every(({ dx }) => dx === 0)).toBe(true);
+  });
+
   it("raises neighboring voltas together and lowers the rehearsal mark at their right edge", () => {
     const geometry = page(...BARS,
       ["ending", "e1", 15, 11, 28, 4, { voltaLine: { left: 15, right: 43, y: 11 } }],
@@ -84,37 +106,33 @@ describe("resolveCollisions", () => {
     expect(result.unresolved).toEqual([]);
   });
 
-  it("moves a fingering, vertically, when nothing else can clear it", () => {
-    // A fermata (fixed) over the fingering: only the fingering can move.
+  it("never moves a fingering, even when nothing else can clear it", () => {
+    // A fermata (fixed) over the fingering: the collision is left for the person to see.
     const geometry = page(...BARS, NOTE, ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["fermata", "x1", 39, 16, 4, 2]);
     const resolution = resolveCollisions(geometry);
-    expect(shifts(resolution)).toEqual([["f1", 0, -2]]);
-    expect(resolution.unresolved).toEqual([]);
+    expect(resolution.shifts).toEqual([]);
+    expect(resolution.unresolved.map(({ box: { id }, reason }) => [id, reason])).toEqual([["f1", "fixed"]]);
+    expect(resolution.fingeringsUnresolved).toBe(1);
   });
 
-  it("moves a fingering when the marking on it is held in place", () => {
-    // The direction is boxed in by fixed elements: it cannot move, so the fingering does (down the
-    // narrow gap below it, which the wider direction does not fit).
+  it("never moves a fingering when the marking on it is held in place", () => {
+    // The direction is boxed in by fixed elements: neither it nor the fingering moves.
     const geometry = page(...BARS, NOTE,
       ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["dir", "d1", 39, 13.5, 4, 2.5],
       ["symbol", "w1", 20, 6, 60, 7.4], ["symbol", "w2", 33, 13.5, 5.9, 6], ["symbol", "w3", 43.1, 13.5, 6, 6],
       ["symbol", "w4", 20, 28.5, 60, 10], ["symbol", "g1", 38.9, 16, 1.2, 4], ["symbol", "g2", 41.9, 16, 1.2, 4]);
     const resolution = resolveCollisions(geometry);
-    expect(shifts(resolution)).toEqual([["f1", 0, 1]]);
-    expect(resolution.unresolved).toEqual([]);
+    expect(resolution.shifts.filter(({ box }) => box.class === "fing")).toEqual([]);
+    expect(resolution.fingeringsUnresolved).toBe(1);
   });
 
-  it("moves a fingering sideways at most ½ staff space, and keeps it nearer its own note", () => {
-    // Blocked above and below; a gap on the left only, ½ staff space away.
+  it("never moves a fingering sideways either", () => {
+    // Blocked above and below, with a gap on the left only.
     const blocks: Spec[] = [["symbol", "up", 38, 5, 8, 9.9], ["symbol", "right", 41.2, 14, 4, 6], ["symbol", "low", 38, 17.5, 8, 2.5]];
     const geometry = page(...BARS, NOTE, ["note", "n2", 36, 22, 2, 2], ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ...blocks);
     const resolution = resolveCollisions(geometry);
-    expect(shifts(resolution)).toEqual([["f1", -1, expect.any(Number)]]);
-    // n2 is 4 mm to the left: a 2 mm move would put the fingering halfway; it may not go there.
-    const nearer = page(...BARS, NOTE, ["note", "n2", 38, 22, 2, 2], ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ...blocks);
-    const blocked = resolveCollisions(nearer);
-    expect(blocked.shifts).toEqual([]);
-    expect(blocked.fingeringsUnresolved).toBe(1);
+    expect(resolution.shifts).toEqual([]);
+    expect(resolution.fingeringsUnresolved).toBe(1);
   });
 
   it("brings D.S. text across the right side back inside", () => {
@@ -160,13 +178,13 @@ describe("resolveCollisions", () => {
     const first = resolveCollisions(geometry());
     expect(shifts(resolveCollisions(geometry()))).toEqual(shifts(first));
     // The renderer's page: repeat mark, volta and direction moved off their fingerings; the
-    // fingering under the fermata moved last.
+    // fingering under the fermata stays where it is, a collision left for the person to see.
     expect(first.before).toBe(4);
     expect(first.after).toBeLessThan(first.before);
-    expect(first.shifts.map(({ box }) => box.class)).toEqual(["ending", "ending", "repeatMark", "dir", "fing"]);
+    expect(first.shifts.map(({ box }) => box.class)).toEqual(["ending", "ending", "repeatMark", "dir"]);
     const endingHeights = first.geometry.systems.flatMap(({ elements }) => elements.flatMap(({ voltaLine }) => voltaLine ? [voltaLine.y] : []));
     expect(new Set(endingHeights).size).toBe(1);
-    expect(first.unresolved).toEqual([]);
+    expect(first.unresolved.map(({ box: { class: name }, reason }) => [name, reason])).toEqual([["fing", "fixed"]]);
   });
 
   it("weighs a learned preference when given", () => {

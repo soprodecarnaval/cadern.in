@@ -37,6 +37,8 @@ import instagram from "../../../assets/brand/instagram.svg";
 import logoWhite from "../../../assets/brand/logo-white.svg";
 import logo from "../../../assets/brand/logo.svg";
 import search from "../../../assets/brand/search.svg";
+import { ANALYTICS_PROVIDERS } from "../../../featureFlags";
+import { requestConsentPrompt } from "../../../lib/analytics/consent";
 import "./LandingPage.css";
 
 export type LandingArticle = ArticleCard;
@@ -150,6 +152,46 @@ export function LandingPageView({
         )}
 
         <section className="landing-section">
+          <SectionTitle>O que você vai fazer hoje?</SectionTitle>
+          <div className="landing-actions">
+            <ActionCard
+              to={libraryPath()}
+              title="Explorar a biblioteca"
+              text="Encontre, consulte e baixe caderninhos prontos."
+            />
+            <ActionCard
+              to={builderSearchPath()}
+              title="Pesquisar músicas"
+              text="Consulte, ouça, baixe ou estude partituras da nossa musicoteca."
+            />
+            <ActionCard
+              to="/montar"
+              title="Criar um novo caderninho"
+              text="Crie um caderninho a partir das partituras existentes."
+            />
+            {collabEnabled &&
+              (currentUser ? (
+                <ActionCard
+                  to={projectsPath()}
+                  title="Colaborar em um projeto"
+                  text="Colabore com outros musicistas na criação e revisão de novas partituras ou cadernos."
+                />
+              ) : (
+                <ActionCard
+                  onClick={() => onOpenUserModal()}
+                  title="Colaborar em um projeto"
+                  text="Colabore com outros musicistas na criação e revisão de novas partituras ou cadernos."
+                />
+              ))}
+            <ActionCard
+              to={contributePath()}
+              title="Apoiar"
+              text="Ajude o projeto cadern.in a colocar os blocos na rua!"
+            />
+          </div>
+        </section>
+
+        <section className="landing-section">
           <SectionTitle>Encontre ferramentas</SectionTitle>
           <Accordion
             className="landing-tools"
@@ -189,46 +231,6 @@ export function LandingPageView({
               </Accordion.Body>
             </Accordion.Item>
           </Accordion>
-        </section>
-
-        <section className="landing-section">
-          <SectionTitle>O que você vai fazer hoje?</SectionTitle>
-          <div className="landing-actions">
-            <ActionCard
-              to={libraryPath()}
-              title="Explorar a biblioteca"
-              text="Encontre, consulte e baixe caderninhos prontos."
-            />
-            <ActionCard
-              to={builderSearchPath()}
-              title="Pesquisar músicas"
-              text="Consulte, ouça, baixe ou estude partituras da nossa musicoteca."
-            />
-            <ActionCard
-              to="/montar"
-              title="Criar um novo caderninho"
-              text="Crie um caderninho a partir das partituras existentes."
-            />
-            {collabEnabled &&
-              (currentUser ? (
-                <ActionCard
-                  to={projectsPath()}
-                  title="Colaborar em um projeto"
-                  text="Colabore com outros musicistas na criação e revisão de novas partituras ou cadernos."
-                />
-              ) : (
-                <ActionCard
-                  onClick={() => onOpenUserModal()}
-                  title="Colaborar em um projeto"
-                  text="Colabore com outros musicistas na criação e revisão de novas partituras ou cadernos."
-                />
-              ))}
-            <ActionCard
-              to={contributePath()}
-              title="Contribuir"
-              text="Ajude o projeto cadern.in a colocar os blocos na rua!"
-            />
-          </div>
         </section>
 
         {articles.length > 0 && (
@@ -278,7 +280,7 @@ export function LandingHeader({
           <Link to={projectsPath()} className="landing-header-projects">Meus projetos</Link>
         )}
         <Link to={aboutPath()}>Sobre</Link>
-        <Link to={contributePath()}>Contribua</Link>
+        <Link to={contributePath()}>Apoie</Link>
         <Link to={helpPath()}>Ajuda</Link>
         {collabEnabled && (
           // Fixed height, so logging in doesn't move the page down.
@@ -320,7 +322,12 @@ function AccountMenu({
   const name = user.displayName ?? user.email ?? "Minha conta";
   return (
     <Dropdown align="end" className="landing-account">
-      <Dropdown.Toggle as="button" className="landing-account-toggle">
+      <Dropdown.Toggle
+        as="button"
+        className="landing-account-toggle"
+        // The toggle shows the user's name: report it as "Conta".
+        data-analytics-label="Conta"
+      >
         <span className="landing-avatar" aria-hidden="true">
           {user.photoURL ? <img src={user.photoURL} alt="" /> : initialsOf(user)}
         </span>
@@ -569,9 +576,16 @@ export function LandingFooter({
           </ul>
           <ul>
             <li><Link to={aboutPath()}>Sobre</Link></li>
-            <li><Link to={contributePath()}>Contribua</Link></li>
+            <li><Link to={contributePath()}>Apoie</Link></li>
             <li><Link to={helpPath()}>Ajuda</Link></li>
             <li><Link to={ARTICLES_PATH}>Artigos</Link></li>
+            {ANALYTICS_PROVIDERS.length > 0 && (
+              <li>
+                <button type="button" onClick={requestConsentPrompt}>
+                  Privacidade
+                </button>
+              </li>
+            )}
           </ul>
         </nav>
         <div className="landing-footer-row">

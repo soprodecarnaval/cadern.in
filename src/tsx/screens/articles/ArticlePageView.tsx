@@ -156,17 +156,19 @@ function Figure({
   alt,
   caption,
   size = "text",
+  bordered,
   className,
 }: {
   src: string;
   alt: string;
   caption?: string;
   size?: "narrow" | "text" | "wide";
+  bordered?: boolean;
   className?: string;
 }) {
   return (
     <figure
-      className={["article-figure", `is-${size}`, className]
+      className={["article-figure", `is-${size}`, bordered && "is-bordered", className]
         .filter(Boolean)
         .join(" ")}
     >

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { inspect, defaultLimits } from './input';
 import { strToU8, zipSync } from 'fflate';
-import { ScoreError, hasOwn, capabilities, type Warning, type PartId, type LibraryOptions, type ScoreLibrary, type ScoreSession, type SongbookInfo, type Part, type PartCatalog, type Operation, type View, type MusicXmlPart, type MusicXmlExport, type MidiExport, type ArrangementRender, type PlaybackFrame, type RendererInfo, type PartTransform, type SheetLayout, type SheetLayoutResult, type SheetPageBoxes, type SheetMeasure } from './types';
+import { ScoreError, hasOwn, capabilities, type Warning, type PartId, type LibraryOptions, type ScoreLibrary, type ScoreSession, type SongbookInfo, type Part, type PartCatalog, type Operation, type View, type MusicXmlPart, type MusicXmlExport, type MidiExport, type ArrangementRender, type PlaybackFrame, type RendererInfo, type PartTransform, type PartLabel, type PartRelabel, type SheetLayout, type SheetLayoutResult, type SheetPageBoxes, type SheetMeasure } from './types';
 import { arrangementMusicXml, partMusicXml } from './parts';
 import { excerptInstruments, instrumentIdsOf } from './partInstruments';
 import { excerptMasterParts, musicXmlTargets as matchMusicXmlTargets, type NativePart } from './excerptLinks';
@@ -122,6 +122,17 @@ function staffCounts(xml: string): Map<string, number> {
 
 function fileStem(value: string, fallback: string): string {
     return value.normalize('NFKD').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48).replace(/-+$/, '').toLowerCase() || fallback;
+}
+
+/** `parts` with the caller's names and ordinals (open's relabelParts). */
+function relabeled(parts: Part[], relabel: PartRelabel): Part[] {
+    let labels: readonly PartLabel[];
+    try { labels = relabel(parts.map(({ name, ordinal }) => ({ name, ordinal }))); } catch { throw new ScoreError('INVALID_INPUT', 'listParts', 'relabelParts failed'); }
+    const valid = Array.isArray(labels) && labels.length === parts.length
+        && labels.every(label => typeof label?.name === 'string' && label.name.trim() && Number.isSafeInteger(label.ordinal) && label.ordinal > 0)
+        && new Set(labels.map(label => label.ordinal)).size === labels.length;
+    if (!valid) {throw new ScoreError('INVALID_INPUT', 'listParts', 'relabelParts must give one name and distinct ordinal per part');}
+    return parts.map((part, index) => ({ ...part, name: labels[index].name, ordinal: labels[index].ordinal }));
 }
 
 /** Read the part list of engine MusicXML; reject anything that is not a coherent partwise score. */
@@ -425,6 +436,8 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                 const partLayout = operation.partLayout;
                 if (partLayout !== undefined && typeof partLayout !== 'function') {throw new ScoreError('INVALID_INPUT', 'open', 'partLayout must be a function');}
                 if (partTransform !== undefined && typeof partTransform !== 'function') {throw new ScoreError('INVALID_INPUT', 'open', 'partTransform must be a function');}
+                const relabelParts = operation.relabelParts;
+                if (relabelParts !== undefined && typeof relabelParts !== 'function') {throw new ScoreError('INVALID_INPUT', 'open', 'relabelParts must be a function');}
                 const songbook: SongbookInfo = {};
                 if (operation.songbook !== undefined) {
                     if (!operation.songbook || typeof operation.songbook !== 'object') {throw new ScoreError('INVALID_INPUT', 'open', 'songbook must be an object');}
@@ -466,6 +479,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                                 staffCount: null, instruments, instrumentIds: instrumentIdsOf(instruments)
                             };
                         });
+                        if (relabelParts) {parts = relabeled(parts, relabelParts);}
                     }
                     return { revision, parts: parts.map(part => ({ ...part, instrumentNames: [...part.instrumentNames],
                         instruments: part.instruments.map(instrument => ({ ...instrument })), instrumentIds: [...part.instrumentIds] })),
@@ -568,7 +582,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                 const sheetHeader = (credits: { title: string; composer: string; lyricist: string }, part: Part) => {
                     const tag = (name: string) => info.metaTags[name] ?? '';
                     const source = /:\/\//.test(tag('source')) ? '' : tag('source');
-                    const fileTitle = (info.entryName || input.name.replace(/\.(mscx|mscz)$/i, '')).replace(/[_]+/g, ' ');
+                    const fileTitle = (info.entryName || input.name.replace(/\.(mscx|mscz|musicxml)$/i, '')).replace(/[_]+/g, ' ');
                     return {
                         title: songbook.title ?? (tag('workTitle') || credits.title || tag('movementTitle') || fileTitle),
                         subtitle: songbook.subtitle ?? (tag('subtitle') || source),
@@ -739,7 +753,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             root.setAttribute('height', `${heightMm}mm`);
                             const svg = new XMLSerializer().serializeToString(doc);
                             const stem = fileStem;
-                            const scoreStem = stem(input.name.replace(/\.(mscx|mscz)$/i, ''), 'score');
+                            const scoreStem = stem(input.name.replace(/\.(mscx|mscz|musicxml)$/i, ''), 'score');
                             const part = index < 0 ? undefined : parts[index];
                             const pageWarnings = drawn ? drawn.warnings : [{ code: 'SOURCE_COMPLETENESS_UNVERIFIED', message: 'The engine cannot report every font substitution, missing glyph, or imported element loss.' }, { code: 'PART_FIDELITY_UNVERIFIED', message: 'Imported notation and layout fidelity are not established for this file.' }];
                             const target = part ? `part-${String(part.ordinal).padStart(3, '0')}-${stem(part.name, 'part')}` : 'score';
@@ -846,7 +860,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             const { index, metadata } = await viewIndex(view, operation.signal);
                             const { bytes, midiWarnings } = await viewMidi(index, metadata, operation.signal);
                             const part = index < 0 ? undefined : parts[index];
-                            const scoreStem = fileStem(input.name.replace(/\.(mscx|mscz)$/i, ''), 'score');
+                            const scoreStem = fileStem(input.name.replace(/\.(mscx|mscz|musicxml)$/i, ''), 'score');
                             const target = part ? `part-${String(part.ordinal).padStart(3, '0')}-${fileStem(part.name, 'part')}` : 'score';
                             return { view: part ? { kind: 'part' as const, partId: part.id } : { kind: 'score' as const }, revision, midi: bytes.slice(), filename: `${scoreStem}--${target}.midi`,
                                 warnings: [{ code: 'MIDI_FIDELITY_UNVERIFIED', message: 'Exported by the MuseScore 4.0 engine (webmscore 1.2.1); equivalence with desktop MuseScore output is not established for this file.' }, ...midiWarnings] };
@@ -878,7 +892,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             if (parts.length && origin === 'existing') {warnings.push({ code: 'MUSICXML_FROM_FULL_SCORE', message: 'The file has saved parts; MusicXML is exported from the full score, so part-only content and part layout are not included.' });}
                             if (parts.length && partMapping !== 'complete') {warnings.push({ code: 'PART_MAPPING_INCOMPLETE', message: 'Some parts could not be matched to exactly one MusicXML part.' });}
                             return Object.freeze({ revision, musicXml, partMapping, parts: Object.freeze(result),
-                                filename: `${fileStem(input.name.replace(/\.(mscx|mscz)$/i, ''), 'score')}--score.musicxml`,
+                                filename: `${fileStem(input.name.replace(/\.(mscx|mscz|musicxml)$/i, ''), 'score')}--score.musicxml`,
                                 warnings: Object.freeze(warnings.map(warning => Object.freeze(warning))) });
                         });
                     },

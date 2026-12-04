@@ -11,6 +11,15 @@ vi.mock("firebase/storage", () => ({
   uploadBytes: vi.fn().mockResolvedValue({}),
   getDownloadURL: vi.fn().mockResolvedValue("https://example.com/new-cover"),
 }));
+vi.mock("./coverImages", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./coverImages")>(),
+  // Decoding images needs a browser: the chosen file is the print version.
+  makeCoverVersions: vi.fn((file: File) => Promise.resolve({
+    print: file,
+    web: new Blob(["w"], { type: "image/webp" }),
+    size: { width: 2126, height: 1535 },
+  })),
+}));
 vi.mock("./db", () => ({
   createSongbookRevision: vi.fn().mockResolvedValue("r2"),
   getSongbook: vi.fn().mockResolvedValue({ currentRevisionId: "r1" }),
@@ -36,13 +45,19 @@ describe("project-scoped cover uploads", () => {
       user: { uid: "owner" } as User,
     });
     const path = "projects/acervo/songbooks/acervo~carnaval/r2/covers/trompete.png";
+    const webPath = "projects/acervo/songbooks/acervo~carnaval/r2/covers/trompete-web.webp";
     expect(ref).toHaveBeenCalledWith(expect.anything(), path);
-    expect(uploadBytes).toHaveBeenCalledTimes(1);
+    expect(ref).toHaveBeenCalledWith(expect.anything(), webPath);
+    expect(uploadBytes).toHaveBeenCalledTimes(2);
     const [songbookId, content, revision] = vi.mocked(createSongbookRevision).mock.calls[0];
     expect(songbookId).toBe("acervo~carnaval");
     expect(content.pins).toEqual(current.pins);
     expect(content.covers.trombone).toEqual(oldCover);
-    expect(content.covers.trompete).toEqual({ path, url: "https://example.com/new-cover" });
+    expect(content.covers.trompete).toEqual({
+      path,
+      url: "https://example.com/new-cover",
+      web: { path: webPath, url: "https://example.com/new-cover" },
+    });
     expect(revision.revisionId).toBe("r2");
     expect(saved).toEqual(content.covers);
   });
@@ -120,6 +135,12 @@ describe("representativeCoverUrl", () => {
     expect(
       representativeCoverUrl({ tuba: file("tuba"), flauta: file("flauta") }),
     ).toBe("flauta");
+  });
+
+  it("prefers the web copy to the print file", () => {
+    expect(
+      representativeCoverUrl({ flauta: { ...file("flauta"), web: file("flauta-web") } }),
+    ).toBe("flauta-web");
   });
 
   it("skips covers without a url", () => {

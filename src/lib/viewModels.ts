@@ -17,10 +17,11 @@ export function toScoreRevisionViewModel(
     mscz: revision.mscz.url,
     metajson: revision.metajson.url,
     midi: revision.midi.url,
-    parts: revision.parts.map((p) => ({
+    parts: revision.parts.map(({ playback, ...p }) => ({
       ...p,
       svg: p.svg.map((f) => f.url),
       midi: p.midi.url,
+      ...(playback ? { playback: { midi: playback.midi.url, timing: playback.timing.url } } : {}),
     })),
     ...(revision.arrangement ? { arrangementSvg: revision.arrangement.svg.map(({ url }) => url) } : {}),
     notes: revision.notes,

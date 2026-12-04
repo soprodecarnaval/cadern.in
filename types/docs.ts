@@ -215,6 +215,13 @@ export const zSongbookPrintSettings = z.object({
 });
 export type SongbookPrintSettings = z.infer<typeof zSongbookPrintSettings>;
 
+// A cover as uploaded for print, at most A4 at 300 dpi, with `web`, a small
+// copy for pages to show. Covers saved before the copy existed lack `web`.
+export const zCoverFile = zStorageFile.extend({
+  web: zStorageFile.optional(),
+});
+export type CoverFile = z.infer<typeof zCoverFile>;
+
 export const zSongbookRevisionContent = z.object({
   // Structure: which scores, in what order, under which sections. Admin-only.
   entries: z.array(zSongbookEntry),
@@ -222,7 +229,7 @@ export const zSongbookRevisionContent = z.object({
   // change only this (collab-flow §5.5), which is why it isn't in `entries`.
   pins: z.record(z.string()),
   // Per-instrument cover image. Admin-only.
-  covers: z.record(zInstrument, zStorageFile),
+  covers: z.record(zInstrument, zCoverFile),
   // Print settings. Admin-only; carried over by every other write.
   print: zSongbookPrintSettings.optional(),
 });

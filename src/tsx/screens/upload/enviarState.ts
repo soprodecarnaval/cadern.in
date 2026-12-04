@@ -2,7 +2,7 @@
 // pirata instrument rule, and the choices handed to renderForUpload.
 import type { FormattingProfile, PartFormatting } from "../../../../types/formattingProfile";
 import type { Instrument } from "../../../../types/instrument";
-import type { Part, PlaybackFrame } from "../../../lib/browserScore/types";
+import type { Part, PartLabel, PlaybackFrame } from "../../../lib/browserScore/types";
 import { chosenFamily, guessInstrument, mapInstrumentId, pirataInstrument, sameInstrumentFamily } from "../../../lib/instruments";
 import type { SheetLayoutResult, Warning } from "../../../lib/browserScore/types";
 import type { RenderProgress } from "../../../lib/scoreRender/renderForUpload";
@@ -10,6 +10,7 @@ import type { PartChoice } from "../../../lib/scoreRender/renderForUpload";
 import type { ScoreIdentity } from "../../../../types/metajson";
 import type { ScoreMetadata } from "../../../../types/docs";
 import { safeFilename } from "../../../lib/partFiles";
+import { resolveScoreMetadata, type ScoreMetadataSource } from "../../../lib/scoreMetadata";
 import { partKey, partOverride, resolvePartFormatting, type PartRef } from "../../../lib/scoreRender/profile";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../../types/formattingProfile";
 import type { RepinOutcome, UploadChecks } from "../../../lib/uploadFlow";
@@ -17,6 +18,7 @@ import type { UploadProgress } from "../../../lib/uploadScore";
 import type { UploadTarget } from "../../../lib/uploadTarget";
 import type { SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import { applyManualOffsets, manualOffsetsFromMoves } from "../../../lib/scoreRender/collisionSvg";
+import type { PartMap } from "../../../lib/scoreRender/musicXmlPartMap";
 
 export type Step = "arquivo" | "partes" | "dados" | "formatacao" | "enviar" | "feito";
 export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] = [
@@ -26,6 +28,33 @@ export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] =
   { step: "formatacao", label: "Formatação" },
   { step: "enviar", label: "Enviar" },
 ];
+
+/**
+ * The steps a flow shows. A reformat keeps the stored revision's data. When it starts from the
+ * revision's MusicXML it keeps the stored parts too and opens on the formatting; when it starts
+ * from the .mscz it shows the parts first, so they can be remapped.
+ */
+export function stepsFor(reformat: boolean, partsFromRevision: boolean): typeof STEPS {
+  if (!reformat) {return STEPS;}
+  return STEPS.filter(({ step }) => step === "formatacao" || step === "enviar" || (step === "partes" && !partsFromRevision));
+}
+
+/**
+ * A reformat's part names and ordinals when it starts from the revision's MusicXML (`map`, see
+ * musicXmlPartMap): the engine generates one part per score part, in part-list order and named
+ * after it. Each mapped part takes its stored name and ordinal, so the stored rows and settings
+ * find it; the others get ordinals after them and are not offered, as they were not uploaded. Null
+ * when the generated parts don't line up with the file's score parts: the reformat then starts
+ * from the .mscz.
+ */
+export function partLabels(parts: readonly PartLabel[], map: PartMap): PartLabel[] | null {
+  if (parts.length !== map.scoreParts.length || parts.some((part, index) => part.name !== map.scoreParts[index].name)) {return null;}
+  const last = Math.max(...map.parts.map(({ ordinal }) => ordinal));
+  return map.scoreParts.map(({ id }, index) => {
+    const entry = map.parts.find(({ musicXmlParts }) => musicXmlParts[0] === id);
+    return entry ? { name: entry.name, ordinal: entry.ordinal } : { name: parts[index].name, ordinal: last + index + 1 };
+  });
+}
 
 export type PartRow = {
   ordinal: number;
@@ -245,6 +274,8 @@ export type EnviarState = {
   checks: UploadChecks | null;
   result: { identity: ScoreIdentity; target: UploadTarget; repin: RepinOutcome } | null;
   smartFormatting: SmartFormattingState;
+  /** A reformat whose parts come from the revision's MusicXML: the parts step is skipped. */
+  partsFromRevision: boolean;
 };
 
 export const initialState = (): EnviarState => ({
@@ -262,6 +293,7 @@ export const initialState = (): EnviarState => ({
   checks: null,
   result: null,
   smartFormatting: initialSmartFormatting(),
+  partsFromRevision: false,
 });
 
 /** A part as a stored revision lists it (its .metajson). */
@@ -296,6 +328,24 @@ export function metadataFromTags(tags: Readonly<Record<string, string>>, fileNam
     composer: tags.composer?.trim() ?? "",
     sub: tags.source?.trim() ?? "",
     tags: tagsFromText(tags.lyricist ?? ""),
+  };
+}
+
+/**
+ * What a reformat opens with: the score's saved metadata (admin corrections
+ * included), not the .mscz tags; the base revision's when the score is gone.
+ */
+export function reformatMetadata(
+  score: ScoreMetadataSource | null,
+  revisionMetadata: ScoreMetadata | undefined,
+  scoreId: string,
+): ScoreMetadata {
+  const saved = score ? resolveScoreMetadata(score) : revisionMetadata;
+  return {
+    title: safeFilename(saved?.title || scoreId),
+    composer: saved?.composer ?? "",
+    sub: saved?.sub ?? "",
+    tags: saved?.tags ?? [],
   };
 }
 
@@ -353,10 +403,8 @@ export function applySmartFormatting(state: EnviarState, result: SmartFormatting
         delete collisions[part.ordinal];
       }
     }
-    const reasons: SmartFormattingReason[] = [...part.warnings];
-    if (part.unresolved.length && !reasons.some((reason) => reason.kind === "unresolved-collision")) {
-      reasons.push({ kind: "unresolved-collision", count: part.unresolved.length });
-    }
+    // Leftover collisions are not flagged: the person sees them in the preview.
+    const reasons = part.warnings.filter((reason) => reason.kind !== "unresolved-collision");
     if (reasons.length) {review[part.ordinal] = reasons;}
     else {delete review[part.ordinal];}
   }
