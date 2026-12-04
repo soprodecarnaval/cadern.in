@@ -7,7 +7,8 @@
 //      the reader;
 //   2. a stale songbook link is refused and writes nothing;
 //   3. reformat that revision, then build a songbook PDF from its pages;
-//   4. verify that smart-formatting moves make it into Storage and a songbook PDF.
+//   4. send test-scores/marcha-do-remador.mscz (its voltas get moved; fingerings never
+//      do) and verify that smart-formatting moves make it into Storage and a songbook PDF.
 // Env: CHROME (a Chrome/Chromium binary; default: Playwright's Chromium),
 // E2E_PORT (default 5199). Fails when an engine asset is missing (the engine
 // cannot load) or when the staleness gate lets a stale link through.
@@ -26,6 +27,8 @@ const ADMIN = { Authorization: 'Bearer owner' };
 const partOrdinals = new Map();
 const sizedParts = [[/^Trompete/, "1.25"], [/^Tuba/, "0.65"]];
 const SCORE = resolve('test-scores/all-instruments.mscz');
+// A real arrangement whose voltas smart formatting moves (fingerings never move, 044).
+const VOLTA_SCORE = resolve('test-scores/marcha-do-remador.mscz');
 
 const run = (command, args, env = {}) => new Promise((done, fail) => {
     const child = spawn(command, args, { stdio: 'inherit', env: { ...process.env, ...env } });
@@ -391,11 +394,11 @@ try {
     });
     await step('stores smart-formatting moves and prints the adjusted page', async () => {
         const page = await signedInPage('/acervo-dev/enviar');
-        await page.locator('input[type=file]').setInputFiles(SCORE);
+        await page.locator('input[type=file]').setInputFiles(VOLTA_SCORE);
         await page.getByRole('heading', { name: 'Partes', exact: true }).waitFor({ timeout: 180000 });
-        const trumpet = page.getByRole('checkbox', { name: /^Enviar Trompete/ }).first();
+        const trumpet = page.getByRole('checkbox', { name: /^Enviar PETE/ }).first();
         const trumpetName = await trumpet.getAttribute('aria-label');
-        assert(trumpetName, 'the fixture has a trumpet part');
+        assert(trumpetName, 'the fixture has a trumpet part (PETE)');
         for (const part of await page.getByRole('checkbox', { name: /^Enviar/ }).all()) {
             if (await part.getAttribute('aria-label') !== trumpetName) await part.uncheck();
         }
