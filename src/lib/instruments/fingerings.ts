@@ -67,16 +67,16 @@ export const EUPHONIUM_VALVES = table(42, [
 
 /** griff_trombone: one slide position per pitch. */
 export const TROMBONE_POSITIONS: SlideTable = Object.freeze({
-  43: 6, 44: 5, 45: 4, 46: 3, 47: 2, 48: 1, 49: 7,
+  42: 7, 43: 6, 44: 5, 45: 4, 46: 3, 47: 2, 48: 1, 49: 7,
   50: 6, 51: 5, 52: 4, 53: 3, 54: 2, 55: 1, 56: 5,
   57: 4, 58: 3, 59: 2, 60: 1, 61: 4, 62: 3, 63: 2,
-  64: 1, 65: 3, 66: 2, 67: 1, 68: 3, 69: 2, 70: 3,
-  71: 1,
+  64: 1, 65: 3, 66: 2, 67: 1, 68: 3, 69: 4, 70: 3,
+  71: 2, 72: 1,
 });
 
 /** trombonePositions: the positions the dynamic trombone picker chooses from. */
 export const TROMBONE_ALTERNATIVES: SlideAlternatives = Object.freeze({
-  43: [6], 44: [5], 45: [4], 46: [3], 47: [2], 48: [1], 49: [7],
+  42: [7], 43: [6], 44: [5], 45: [4], 46: [3], 47: [2], 48: [1], 49: [7],
   50: [6], 51: [5], 52: [4], 53: [3], 54: [2, 7], 55: [1, 6],
   56: [5], 57: [4], 58: [3, 7], 59: [2, 6], 60: [1, 5], 61: [4, 7],
   62: [3, 6], 63: [2, 5], 64: [1, 4], 65: [3], 66: [2, 7], 67: [1, 6],

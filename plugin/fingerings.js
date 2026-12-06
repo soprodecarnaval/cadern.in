@@ -50,6 +50,7 @@ function griff_trumpet(midi, breakLine) {
 
 function griff_trombone(midi) {
     switch (midi) {
+    case 42: return "7";
     case 43: return "6";
     case 44: return "5";
     case 45: return "4";
@@ -76,15 +77,16 @@ function griff_trombone(midi) {
     case 66: return "2";
     case 67: return "1";
     case 68: return "3";
-    case 69: return "2";
+    case 69: return "4";
     case 70: return "3";
-    case 71: return "1";
+    case 71: return "2";
+    case 72: return "1";
     default: return "";
     }
 }
 
 var trombonePositions = {
-    43: [6], 44: [5], 45: [4], 46: [3], 47: [2], 48: [1], 49: [7],
+    42: [7], 43: [6], 44: [5], 45: [4], 46: [3], 47: [2], 48: [1], 49: [7],
     50: [6], 51: [5], 52: [4], 53: [3], 54: [2, 7], 55: [1, 6],
     56: [5], 57: [4], 58: [3, 7], 59: [2, 6], 60: [1, 5], 61: [4, 7],
     62: [3, 6], 63: [2, 5], 64: [1, 4], 65: [3], 66: [2, 7], 67: [1, 6],
