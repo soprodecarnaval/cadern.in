@@ -415,20 +415,24 @@ MuseScore {
         var style = score.style;
         var current = style.value("fingeringFontSize");
         var min = 7;
+        var max = 24;
+        var maxIterations = 40;
+        var iterations = 0;
         var step = 1;
         if (score.npages > 1) {
-            while (score.npages > 1 && current >= min) {
+            while (score.npages > 1 && current - step >= min && iterations < maxIterations) {
                 setFingeringFontSize(score, current - step);
                 current -= step;
+                iterations++;
             }
         } else {
-            while (score.npages <= 1) {
+            while (score.npages <= 1 && current + step <= max && iterations < maxIterations) {
                 setFingeringFontSize(score, current + step);
                 current += step;
+                iterations++;
             }
-            setFingeringFontSize(score, current + step);
             if (score.npages > 1)
-                setFingeringFontSize(score, current - 2 * step);
+                setFingeringFontSize(score, Math.max(min, current - step));
         }
         fingeringFontSizeVal.value = style.value("fingeringFontSize");
     }
@@ -441,18 +445,25 @@ MuseScore {
 
     function adjustSpatium(score) {
         var current = score.style.value("spatium");
+        var min = 0.5;
+        var max = 5.0;
+        var maxIterations = 60;
+        var iterations = 0;
         var step = 0.1;
         if (score.npages > 1) {
-            while (score.npages > 1) {
+            while (score.npages > 1 && current - step >= min && iterations < maxIterations) {
                 setSpatium(score, current - step);
                 current -= step;
+                iterations++;
             }
         } else {
-            while (score.npages <= 1) {
+            while (score.npages <= 1 && current + step <= max && iterations < maxIterations) {
                 setSpatium(score, current + step);
                 current += step;
+                iterations++;
             }
-            setSpatium(score, current - step);
+            if (score.npages > 1)
+                setSpatium(score, Math.max(min, current - step));
         }
     }
 
@@ -468,19 +479,26 @@ MuseScore {
 
     function adjustLeadingSpace(score) {
         var current = 0.5;
+        var min = -1.0;
+        var max = 3.0;
+        var maxIterations = 100;
+        var iterations = 0;
         var step = 0.05;
         setLeadingSpace(score, current);
         if (score.npages > 1) {
-            while (score.npages > 1) {
+            while (score.npages > 1 && current - step >= min && iterations < maxIterations) {
                 setLeadingSpace(score, current - step);
                 current -= step;
+                iterations++;
             }
         } else {
-            while (score.npages <= 1) {
+            while (score.npages <= 1 && current + step <= max && iterations < maxIterations) {
                 setLeadingSpace(score, current + step);
                 current += step;
+                iterations++;
             }
-            setLeadingSpace(score, current - step);
+            if (score.npages > 1)
+                setLeadingSpace(score, Math.max(min, current - step));
         }
     }
 
@@ -516,13 +534,6 @@ MuseScore {
                 for (var i = 0; i < elements.length; i++) {
                     if (elements[i].type == Element.FINGERING)
                         removeElement(elements[i]);
-                }
-            }
-            if (cursor.segment.annotations) {
-                for (var i = 0; i < cursor.segment.annotations.length; i++) {
-                    var annotation = cursor.segment.annotations[i];
-                    if (annotation.type === Element.STAFF_TEXT)
-                        removeElement(annotation);
                 }
             }
             cursor.next();
