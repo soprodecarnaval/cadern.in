@@ -309,6 +309,15 @@ MuseScore {
         }
 
         CheckBox {
+            id: woodwindNotesCheckbox
+            checked: false
+            text: t("woodwindNotes")
+            ToolTip.visible: hovered
+            ToolTip.text: t("woodwindNotesTooltip")
+            ToolTip.delay: 1000
+        }
+
+        CheckBox {
             id: debugModeCheckbox
             checked: debugMode
             onCheckedChanged: {
@@ -554,10 +563,16 @@ MuseScore {
             for (var j = 0; j < (endTrack - startTrack) / 4; j++) {
                 var staffIdx = startTrack / 4 + j;
                 var fn = MsInstruments.getGriffFn(instrumentId, part, useValveFingerings, breakLine, dynamicTromboneCheckbox.checked);
-                if (!fn)
+                var noteFn = MsInstruments.getNoteNameFn(instrumentId, woodwindNotesCheckbox.checked);
+                if (!fn && !noteFn)
                     continue;
-                log("instrumentId: " + instrumentId + "; useValveFingerings: " + useValveFingerings);
-                griffStaff(score, staffIdx, fn);
+                if (fn) {
+                    log("instrumentId: " + instrumentId + "; useValveFingerings: " + useValveFingerings);
+                    griffStaff(score, staffIdx, fn, false);
+                } else {
+                    log("instrumentId: " + instrumentId + "; woodwindNotes: true");
+                    griffStaff(score, staffIdx, noteFn, true);
+                }
             }
         }
     }
@@ -584,7 +599,7 @@ MuseScore {
         return minOffset + (cursor.element.notes.length - 1) * multiNoteOffset + rangeOffset;
     }
 
-    function griffStaff(score, staffIdx, griffFn) {
+    function griffStaff(score, staffIdx, griffFn, passNote) {
         var cursor = score.newCursor();
         var staff = staffIdx != null ? staffIdx : cursor.score.selection.startStaff;
         var extremes = scoreExtremes(score, staffIdx);
@@ -603,7 +618,7 @@ MuseScore {
                 if (note.tieBack == null) {
                     var fingering = newElement(Element.FINGERING);
                     var pitchOffset = getNotePitchOffset(cursor, note.pitch, minPitch, maxPitch);
-                    fingering.text = griffFn(note.pitch);
+                    fingering.text = griffFn(passNote ? note : note.pitch);
                     fingering.offsetY = pitchOffset;
                     if (fingering.text != "")
                         cursor.add(fingering);

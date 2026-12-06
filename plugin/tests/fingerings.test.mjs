@@ -135,3 +135,27 @@ test('Eb concert and treble IDs use Eb sounding-pitch fingerings', () => {
     assert.equal(valves(90), '');
   }
 });
+
+test('woodwind Portuguese note names are opt-in and prefer written tpc2 over tpc', () => {
+  assert.equal(instruments.getNoteNameFn('flute', false), null);
+  assert.equal(instruments.getNoteNameFn('bb-trumpet', true), null);
+
+  const fluteFn = instruments.getNoteNameFn('flute', true);
+  assert.equal(fluteFn({ tpc2: -1, tpc: 12 }), 'Sib'); // concert flute fallback to tpc
+  assert.equal(fluteFn({ tpc2: 20, tpc: 20 }), 'Fá#');
+  assert.equal(fluteFn({ tpc2: 8, tpc: 8 }), 'Solb');
+
+  const tenorFn = instruments.getNoteNameFn('tenor-saxophone', true);
+  assert.equal(tenorFn({ tpc2: 14, tpc: 12 }), 'Dó'); // Bb tenor written C (14) vs sounding Bb (12)
+
+  const altoFn = instruments.getNoteNameFn('alto-saxophone', true);
+  assert.equal(altoFn({ tpc2: 15, tpc: 12 }), 'Sol'); // Eb alto written G (15) vs sounding Bb (12)
+
+  for (const id of ['bb-clarinet', 'baritone-saxophone']) {
+    const fn = instruments.getNoteNameFn(id, true);
+    assert.equal(fn(14), 'Dó');
+  }
+
+  assert.equal(Fingerings.tpcToPortugueseNote(-2), '');
+  assert.equal(Fingerings.tpcToPortugueseNote(34), '');
+});

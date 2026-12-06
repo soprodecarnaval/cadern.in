@@ -330,4 +330,19 @@ export function chosenInstrumentSettings(chosen: Instrument, source: InstrumentS
   }
   return { fingering: TUBA, transpositionForTable };
 }
+export const WOODWIND_NOTE_INSTRUMENTS: readonly Instrument[] = Object.freeze([
+  "flauta",
+  "clarinete",
+  "sax alto",
+  "sax tenor",
+  "sax baritono",
+]);
+
+const WOODWIND_NOTE_SET = new Set<Instrument>(WOODWIND_NOTE_INSTRUMENTS);
+
+/** Whether `instrument` supports opt-in Portuguese written note names. */
+export const isWoodwindNoteInstrument = (
+  instrument: Instrument | null | undefined,
+): instrument is Instrument => !!instrument && WOODWIND_NOTE_SET.has(baseInstrument(instrument));
+
 export * from "./notation";

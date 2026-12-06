@@ -17,9 +17,10 @@ export const zFingering = z.object({
   enabled: z.boolean().optional(),
   /**
    * Positions 1–7 (default) or valves; valves work for any part, valve trombone included.
+   * "notes": written note names in Portuguese solfège for woodwinds.
    * "file": the fingerings the arranger wrote in the file, kept as they are; none are generated.
    */
-  notation: z.enum(["positions", "valves", "file"]).optional(),
+  notation: z.enum(["positions", "valves", "notes", "file"]).optional(),
   /** Trombone in positions mode: choose among alternative positions. */
   dynamicTrombone: z.boolean().optional(),
   /** Fingering text size: "auto" fits with the staff, or a Verovio fingering scale. */

@@ -9,6 +9,9 @@ import {
   fingeringFunction,
   instrumentSettings,
   pirataInstrument,
+  portugueseNoteFromStepAlter,
+  portugueseNoteFromTpc,
+  woodwindNoteFunction,
   type FingeringNotation,
 } from ".";
 
@@ -131,5 +134,49 @@ describe("pirataInstrument", () => {
     expect(pirataInstrument("tuba", true)).toBe("tuba");
     expect(pirataInstrument("bombardino", true)).toBe("bombardino");
     expect(pirataInstrument("flauta", false)).toBe("flauta");
+  });
+});
+
+describe("woodwind Portuguese note names", () => {
+  it("maps MusicXML step and alter to Portuguese solfège, distinguishing enharmonics", () => {
+    expect(portugueseNoteFromStepAlter("C", 0)).toBe("Dó");
+    expect(portugueseNoteFromStepAlter("D", 0)).toBe("Ré");
+    expect(portugueseNoteFromStepAlter("E", 0)).toBe("Mi");
+    expect(portugueseNoteFromStepAlter("F", 0)).toBe("Fá");
+    expect(portugueseNoteFromStepAlter("G", 0)).toBe("Sol");
+    expect(portugueseNoteFromStepAlter("A", 0)).toBe("Lá");
+    expect(portugueseNoteFromStepAlter("B", 0)).toBe("Si");
+    expect(portugueseNoteFromStepAlter("B", -1)).toBe("Sib");
+    expect(portugueseNoteFromStepAlter("F", 1)).toBe("Fá#");
+    expect(portugueseNoteFromStepAlter("G", -1)).toBe("Solb");
+    expect(portugueseNoteFromStepAlter("C", 2)).toBe("Dó##");
+    expect(portugueseNoteFromStepAlter("E", -2)).toBe("Mibb");
+    expect(portugueseNoteFromStepAlter("H", 0)).toBe("");
+    expect(portugueseNoteFromStepAlter("C", 0.5)).toBe("");
+  });
+
+  it("maps MuseScore TPC -1..33 identically to the plugin", () => {
+    const pluginTpc = Fingerings.tpcToPortugueseNote as (tpc: number) => string;
+    expect(portugueseNoteFromTpc(12)).toBe("Sib");
+    expect(portugueseNoteFromTpc(14)).toBe("Dó");
+    expect(portugueseNoteFromTpc(15)).toBe("Sol");
+    expect(portugueseNoteFromTpc(20)).toBe("Fá#");
+    expect(portugueseNoteFromTpc(8)).toBe("Solb");
+    for (let tpc = -2; tpc <= 34; tpc++) {
+      expect(portugueseNoteFromTpc(tpc), `tpc=${tpc}`).toBe(pluginTpc(tpc));
+    }
+  });
+
+  it("enables woodwindNoteFunction only for the 5 woodwinds when notation is notes", () => {
+    for (const inst of ["flauta", "clarinete", "sax alto", "sax tenor", "sax baritono"] as const) {
+      const fn = woodwindNoteFunction(inst, { notation: "notes" });
+      expect(fn).not.toBeNull();
+      expect(fn!({ step: "B", alter: -1 })).toBe("Sib");
+      expect(woodwindNoteFunction(inst, { notation: "positions" })).toBeNull();
+    }
+    expect(woodwindNoteFunction("trompete", { notation: "notes" })).toBeNull();
+    expect(woodwindNoteFunction("trombone", { notation: "notes" })).toBeNull();
+    expect(woodwindNoteFunction("sax soprano", { notation: "notes" })).toBeNull();
+    expect(fingeringFunction(instrumentSettings("bb-trumpet"), { notation: "notes", dynamicTrombone: false })).toBeNull();
   });
 });

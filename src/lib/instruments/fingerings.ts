@@ -125,3 +125,36 @@ export const newTrombonePicker = (
     return String(choice);
   };
 };
+
+const PORTUGUESE_STEPS: Readonly<Record<string, string>> = Object.freeze({
+  C: "Dó",
+  D: "Ré",
+  E: "Mi",
+  F: "Fá",
+  G: "Sol",
+  A: "Lá",
+  B: "Si",
+});
+
+const PORTUGUESE_FIFTHS = ["Fá", "Dó", "Sol", "Ré", "Lá", "Mi", "Si"] as const;
+
+const formatAccidental = (base: string, alter: number): string => {
+  if (alter > 0) {return `${base}${"#".repeat(alter)}`;}
+  if (alter < 0) {return `${base}${"b".repeat(-alter)}`;}
+  return base;
+};
+
+/** Portuguese solfège note name from MusicXML written `<step>` and `<alter>`. */
+export const portugueseNoteFromStepAlter = (step: string, alter = 0): string => {
+  const base = PORTUGUESE_STEPS[step.trim().toUpperCase()];
+  if (!base || !Number.isInteger(alter)) {return "";}
+  return formatAccidental(base, alter);
+};
+
+/** Portuguese solfège note name from a MuseScore Tonal Pitch Class (`-1..33`). */
+export const portugueseNoteFromTpc = (tpc: number): string => {
+  if (!Number.isInteger(tpc) || tpc < -1 || tpc > 33) {return "";}
+  const base = PORTUGUESE_FIFTHS[(tpc + 1) % 7];
+  const alter = Math.floor((tpc + 1) / 7) - 2;
+  return formatAccidental(base, alter);
+};

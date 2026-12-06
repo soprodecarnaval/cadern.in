@@ -3,10 +3,18 @@
 // under (025), tuba notation (009), fingerings (008), as the FormattingProfile asks.
 import type { FormattingProfile } from "../../../types/formattingProfile";
 import type { Part, PartTransform, Warning } from "../browserScore/types";
-import { chosenInstrumentSettings, fingeringFunction, instrumentSettings, type InstrumentSettings } from "../instruments";
+import {
+  baseInstrument,
+  chosenInstrumentSettings,
+  fingeringFunction,
+  instrumentSettings,
+  mapInstrumentId,
+  woodwindNoteFunction,
+  type InstrumentSettings,
+} from "../instruments";
 import type { Instrument } from "../../../types/instrument";
 import { cleanupMusicXml, type CleanupReport } from "./cleanup";
-import { fingerPart, type FingeringReport } from "./fingering";
+import { fingerPart, fingerPartNotes, type FingeringReport } from "./fingering";
 import { applyTubaNotation, type TubaNotationReport } from "./tubaNotation";
 import { narrowRestMeasures, type RestMeasuresReport } from "./restMeasures";
 import { resolvePartFormatting, type ResolvedPartFormatting } from "./profile";
@@ -63,6 +71,21 @@ export function partSettings(part: Pick<Part, "instruments" | "name">, chosen?: 
   return chosen ? { instrumentId: source.instrumentId, settings: chosenInstrumentSettings(chosen, source.settings) } : source;
 }
 
+function partNoteInstrument(
+  part: Pick<Part, "instruments" | "name">,
+  chosen?: Instrument | null,
+): Instrument | null {
+  if (chosen) {return baseInstrument(chosen);}
+  const instrument = part.instruments[0];
+  if (!instrument) {return null;}
+  const names = [part.name, instrument.longName, instrument.shortName];
+  for (const id of [instrument.id, instrument.soundId]) {
+    const mapped = id ? mapInstrumentId(id, names) : null;
+    if (mapped) {return mapped;}
+  }
+  return null;
+}
+
 /** Whether a resolved part gets fingerings: by its own setting, else by instrument. */
 export const fingeringsOn = (
   formatting: ResolvedPartFormatting,
@@ -108,7 +131,12 @@ export function transformPartMusicXml(
   const fingerings: FingeringReport[] = [];
   const notation = formatting.fingering.notation;
   // "file": the arranger's own fingerings, kept by the clean-up; none are generated.
-  if (notation !== "file" && fingeringsOn(formatting, settings)) {
+  if (notation === "notes") {
+    const noteFor = woodwindNoteFunction(partNoteInstrument(part, chosen), { notation });
+    if (noteFor && formatting.fingering.enabled !== false) {
+      for (const element of parts) {fingerings.push(fingerPartNotes(element, noteFor));}
+    }
+  } else if (notation !== "file" && fingeringsOn(formatting, settings)) {
     for (const element of parts) {
       const fingeringFor = fingeringFunction(settings, { ...formatting.fingering, notation });
       if (fingeringFor) {fingerings.push(fingerPart(element, fingeringFor));}

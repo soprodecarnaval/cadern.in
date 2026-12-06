@@ -82,3 +82,46 @@ function getGriffFn(instrumentId, part, useValveFingerings, breakLine, dynamicTr
         return usePositions ? Fingerings.valvePosition(fingering) : fingering;
     };
 }
+
+function isWoodwindNoteInstrument(instrumentId) {
+    switch (instrumentId) {
+    case "flute":
+    case "wind.flutes.flute":
+    case "bb-clarinet":
+    case "eb-clarinet":
+    case "clarinet":
+    case "clarinet.bflat":
+    case "wind.reed.clarinet":
+    case "wind.reed.clarinet.bflat":
+    case "alto-saxophone":
+    case "alto-sax":
+    case "saxophone.alto":
+    case "wind.reed.saxophone.alto":
+    case "tenor-saxophone":
+    case "tenor-sax":
+    case "saxophone.tenor":
+    case "wind.reed.saxophone.tenor":
+    case "baritone-saxophone":
+    case "baritone-sax":
+    case "saxophone.baritone":
+    case "wind.reed.saxophone.baritone":
+        return true;
+    default:
+        return false;
+    }
+}
+
+function getNoteNameFn(instrumentId, woodwindNotes) {
+    if (!woodwindNotes || !isWoodwindNoteInstrument(instrumentId))
+        return null;
+    return function(noteOrTpc) {
+        if (noteOrTpc == null)
+            return "";
+        if (typeof noteOrTpc === "number")
+            return Fingerings.tpcToPortugueseNote(noteOrTpc);
+        var tpc = typeof noteOrTpc.tpc2 === "number" && noteOrTpc.tpc2 >= 0 && noteOrTpc.tpc2 <= 33
+            ? noteOrTpc.tpc2
+            : noteOrTpc.tpc;
+        return Fingerings.tpcToPortugueseNote(tpc);
+    };
+}
