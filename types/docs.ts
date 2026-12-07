@@ -294,3 +294,9 @@ export const zUserProjectInvitationDoc = zUserProjectInvitationData.extend({
   deletedAt: zTimestamp.nullable(),
 });
 export type UserProjectInvitationDoc = z.infer<typeof zUserProjectInvitationDoc>;
+
+export const zSignupProjectInvitationDoc = z.object({
+  email: z.string(),
+  role: zInvitableRole,
+  createdAt: zTimestamp,
+});

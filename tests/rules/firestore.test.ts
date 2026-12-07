@@ -1203,6 +1203,29 @@ describe("invitations", () => {
   });
 });
 
+describe("signup invitations", () => {
+  const ref = (db: Firestore) => doc(db, "projects", PROJECT, "signupInvitations", "address-key");
+  const invite = { email: "invitee@example.com", role: "admin" };
+
+  it("keeps signup addresses private to the project's administrators", async () => {
+    await seedProject(testEnv());
+    await seed((db) => setDoc(ref(db), invite));
+    await assertSucceeds(getDocs(collection(as(ADMIN), "projects", PROJECT, "signupInvitations")));
+    await assertFails(getDoc(ref(as(EDITOR))));
+    await assertFails(getDoc(ref(as(OUTSIDER))));
+    await assertFails(getDocs(collectionGroup(as(ADMIN), "signupInvitations")));
+  });
+
+  it("requires the server to issue signup invites; only owners can cancel an admin invite", async () => {
+    await seedProject(testEnv());
+    await assertFails(setDoc(ref(as(OWNER)), invite));
+    await seed((db) => setDoc(ref(db), invite));
+    await assertFails(updateDoc(ref(as(OWNER)), { role: "reviewer" }));
+    await assertFails(deleteDoc(ref(as(ADMIN))));
+    await assertSucceeds(deleteDoc(ref(as(OWNER))));
+  });
+});
+
 describe("score review requests", () => {
   it("allows members to query requests, but forbids direct client writes and public reads", async () => {
     await seedProject(testEnv());

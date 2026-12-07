@@ -10,6 +10,9 @@ milestone: collab-flow
 **On `main`:** [PR #435](https://github.com/soprodecarnaval/cadern.in/pull/435)
 merged as `a8107ea6`. Live UI invitation validation is still unrecorded.
 
+O fluxo para pessoas sem conta e convites de administrador é tratado na
+[tarefa 026](../026-project-administration/TASK.md).
+
 ## Objective
 
 Project invitations use email instead of Firebase displayName.

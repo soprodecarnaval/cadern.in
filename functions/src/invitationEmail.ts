@@ -28,6 +28,51 @@ const roles = {
 export const isInvitationRole = (role: unknown): role is keyof typeof roles =>
   role === "reviewer" || role === "editor" || role === "admin";
 
+/**
+ * @param {string} site Public origin of this environment.
+ * @param {object} details Invitation and recipient details.
+ * @return {object} Branded email for SMTP.
+ */
+export function invitationMessage(site: string, details: {
+  email: string;
+  fromDisplayName: string;
+  projectTitle: string;
+  role: keyof typeof roles;
+  recipientName?: string;
+  signup?: boolean;
+}): Parameters<Mailer["send"]>[0] {
+  const { email, fromDisplayName, projectTitle, role, recipientName, signup } =
+    details;
+  const values: Record<string, string> = {
+    fromDisplayName,
+    greeting: recipientName ? `Olá, ${recipientName}!` : "Olá!",
+    projectTitle,
+    toEmail: email,
+    roleLabel: roles[role].label,
+    roleDescription: roles[role].description,
+    accountAction: signup ? "crie e confirme uma conta com" : "entre com",
+    buttonLabel: signup ? "Criar conta" : "Ver convite",
+    inviteUrl: new URL("/", site).href,
+    logoUrl: new URL("/email/logo.png", site).href,
+  };
+  const subject =
+    `${fromDisplayName} convidou você para o projeto ${projectTitle}`
+      .replace(/[\r\n]+/g, " ");
+  return {
+    to: email,
+    subject,
+    html: template.replace(/\{\{(\w+)\}\}/g, (_match, name) =>
+      escapeHtml(values[name])),
+    text: [
+      subject,
+      `${values.roleLabel}: ${values.roleDescription}`,
+      `Para aceitar ou recusar, ${values.accountAction} ${email} ` +
+        "no cadern.in e abra Caixa de entrada no menu da conta:",
+      values.inviteUrl,
+    ].join("\n\n"),
+  };
+}
+
 const isPending = (snapshot: DocumentSnapshot | undefined) =>
   snapshot?.get("accepted") === null && snapshot.get("deletedAt") === null;
 
@@ -92,31 +137,11 @@ export async function deliverInvitationEmail(
     return;
   }
 
-  const recipientName = recipient.displayName?.trim();
-  const values: Record<string, string> = {
+  await send(invitationMessage(site, {
+    email: recipient.email,
     fromDisplayName: sender.displayName?.trim() || "Uma pessoa do cadern.in",
-    greeting: recipientName ? `Olá, ${recipientName}!` : "Olá!",
     projectTitle,
-    toEmail: recipient.email,
-    roleLabel: roles[role].label,
-    roleDescription: roles[role].description,
-    inviteUrl: new URL("/", site).href,
-    logoUrl: new URL("/email/logo.png", site).href,
-  };
-  const subject =
-    `${values.fromDisplayName} convidou você para o projeto ${projectTitle}`
-      .replace(/[\r\n]+/g, " ");
-
-  await send({
-    to: recipient.email,
-    subject,
-    html: template.replace(/\{\{(\w+)\}\}/g, (_match, name) =>
-      escapeHtml(values[name])),
-    text: [
-      subject,
-      `${values.roleLabel}: ${values.roleDescription}`,
-      `Entre com ${recipient.email} e abra Convites para aceitar ou recusar:`,
-      values.inviteUrl,
-    ].join("\n\n"),
-  });
+    recipientName: recipient.displayName?.trim(),
+    role,
+  }));
 }

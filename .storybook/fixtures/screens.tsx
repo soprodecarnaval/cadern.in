@@ -244,6 +244,7 @@ export const services = {
     ]),
   getProjectPendingInvitations: (): Promise<ProjectPendingInvitation[]> => Promise.resolve([{
     id: invitation.toUserId,
+    kind: "account",
     recipient: invitation.toDisplayName,
     createdAt: invitation.createdAt,
     role: invitation.role,

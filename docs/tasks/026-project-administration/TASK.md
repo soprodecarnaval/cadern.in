@@ -45,3 +45,14 @@ para quem ainda não tem uma conta verificada.
   [SMTP](../../email-templates/README.md) e testar em uma caixa real de staging.
   Clientes com a tela antiga de convites aberta precisam recarregá-la, pois a
   criação de convites agora passa pela função `inviteProjectMember`.
+
+### Resultado local
+
+- 777 testes unitários, 44 testes de Functions e 125 testes de regras passaram.
+- Nos emuladores, um convite enviado antes do cadastro apareceu após a
+  verificação do endereço. A pessoa aceitou como admin, recebeu o projeto
+  do dono e passou a ter as permissões exclusivas de dono.
+- As histórias de Configurações e Caixa de entrada passaram em Chromium.
+  A suíte completa passou 319 de 320 histórias; a história de impressão da
+  página pública falhou na verificação de visibilidade de uma caixa de seleção.
+- Envio SMTP para caixa real e deploy ainda não foram validados.

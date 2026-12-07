@@ -194,14 +194,25 @@ export function ProjectSettingsPageView({
         case "invited":
           setInviteMessage({ ok: true, text: `Convite enviado para ${result.displayName}!` });
           break;
-        case "not-found":
-          setInviteMessage({ ok: false, text: "Nenhuma conta verificada encontrada para este e-mail." });
-          return;
+        case "awaiting-signup":
+          setInviteMessage({
+            ok: result.emailSent,
+            text: result.emailSent
+              ? "Convite por e-mail enviado. O convite ficará disponível após a confirmação da conta."
+              : "Convite salvo, mas não foi possível confirmar o envio do e-mail. Para tentar de novo, cancele e reenvie.",
+          });
+          break;
       }
       refreshInvitations();
       setInviteEmail("");
-    } catch {
-      setInviteMessage({ ok: false, text: "Não foi possível enviar o convite. Tente novamente." });
+    } catch (error) {
+      setInviteMessage({
+        ok: false,
+        text: error && typeof error === "object" && "code" in error &&
+          error.code === "functions/resource-exhausted"
+          ? "Limite diário de convites para novas contas atingido. Tente amanhã."
+          : "Não foi possível enviar o convite. Tente novamente.",
+      });
     } finally {
       setInvitePending(false);
     }
@@ -263,7 +274,7 @@ export function ProjectSettingsPageView({
     }
   };
 
-  const invitationKey = (inv: ProjectPendingInvitation) => inv.id;
+  const invitationKey = (inv: ProjectPendingInvitation) => `${inv.kind}:${inv.id}`;
   const handleCancelInvitation = async (inv: ProjectPendingInvitation) => {
     if (!slug || cancellingInvite || !confirm("Cancelar este convite?")) {
       return;
@@ -499,6 +510,7 @@ export function ProjectSettingsPageView({
                 <tr key={invitationKey(inv)}>
                   <td className="text-break">
                     {inv.recipient}
+                    {inv.kind === "signup" && <div className="text-muted">Aguardando confirmação da conta</div>}
                   </td>
                   <td>
                     <Badge variant="strong">

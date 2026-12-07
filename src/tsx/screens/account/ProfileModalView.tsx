@@ -64,6 +64,7 @@ export function ProfileModalView({
     WithId<UserProjectInvitationDoc>[]
   >([]);
   const [inboxLoading, setInboxLoading] = useState(false);
+  const [inboxError, setInboxError] = useState(false);
   const [respondingTo, setRespondingTo] = useState<string | null>(null);
   const [reviewRequests, setReviewRequests] = useState<ScoreReviewRequest[] | null>(null);
   const [reviewError, setReviewError] = useState(false);
@@ -81,17 +82,28 @@ export function ProfileModalView({
   }, [show, currentUser, tab, services]);
 
   useEffect(() => {
-    if (!currentUser || tab !== "inbox") {
+    if (!show || !currentUser || tab !== "inbox") {
       return;
     }
+    let active = true;
     setInboxLoading(true);
-    void services
-      .getPendingUserProjectInvitations(currentUser.uid)
-      .then((invs) => {
-        setInvitations(invs);
-        setInboxLoading(false);
-      });
-  }, [currentUser, tab, services]);
+    setInboxError(false);
+    void services.getPendingUserProjectInvitations(currentUser.uid).then(
+      (invs) => {
+        if (active) {
+          setInvitations(invs);
+          setInboxLoading(false);
+        }
+      },
+      () => {
+        if (active) {
+          setInboxError(true);
+          setInboxLoading(false);
+        }
+      },
+    );
+    return () => { active = false; };
+  }, [show, currentUser, tab, services]);
 
   // Invitations are keyed by invitee, so within one user's inbox the project
   // is what tells them apart.
@@ -284,6 +296,8 @@ export function ProfileModalView({
           >
             {inboxLoading ? (
               <Spinner animation="border" size="sm" />
+            ) : inboxError ? (
+              <p role="alert">Não foi possível carregar os convites. Abra a caixa de entrada novamente para tentar de novo.</p>
             ) : invitations.length === 0 ? (
               <p className="mb-0">Nenhum convite pendente.</p>
             ) : (

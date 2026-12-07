@@ -3,6 +3,7 @@ import { expect, fn, userEvent, within, waitFor } from "@storybook/test";
 import { ProjectSettingsPageView } from "./ProjectSettingsPageView";
 import { fail, members, services, user } from "../../../../../.storybook/fixtures/screens";
 import type { ProjectMemberDoc } from "../../../../../types/docs";
+import type { ProjectPendingInvitation } from "../../../../lib/db";
 
 const otherMember = members[1];
 const membersAs = (role: ProjectMemberDoc["role"]) =>
@@ -117,5 +118,33 @@ export const TransferError: Story = {
     const dialog = within(await body.findByRole("dialog"));
     await userEvent.click(dialog.getByRole("button", { name: /confirmar transferência/i }));
     await expect(await dialog.findByRole("alert")).toHaveTextContent("Não foi possível transferir o projeto.");
+  },
+};
+
+let signupInvitations: ProjectPendingInvitation[] = [];
+const signupInvite = fn((_slug: string, email: string, role: ProjectPendingInvitation["role"]) => {
+  signupInvitations = [{
+    id: "signup", kind: "signup", recipient: email, role, createdAt: otherMember.addedAt,
+  }];
+  return Promise.resolve({ status: "awaiting-signup" as const, emailSent: true });
+});
+
+export const InviteNewAdmin: Story = {
+  args: {
+    services: {
+      ...services,
+      inviteProjectMember: signupInvite,
+      getProjectPendingInvitations: () => Promise.resolve(signupInvitations),
+    },
+  },
+  beforeEach: () => { signupInvitations = []; },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText("E-mail"), "carla@example.com");
+    await userEvent.selectOptions(canvas.getByLabelText("Papel", { exact: true }), "admin");
+    await userEvent.click(canvas.getByRole("button", { name: "Convidar" }));
+    await expect(signupInvite).toHaveBeenCalledWith("bloco-exemplo", "carla@example.com", "admin");
+    await expect(await canvas.findByRole("status")).toHaveTextContent("Convite por e-mail enviado.");
+    await expect(await canvas.findByText("Aguardando confirmação da conta")).toBeVisible();
   },
 };

@@ -4,6 +4,7 @@ import {
   arrayUnion,
   collection,
   collectionGroup,
+  deleteDoc,
   deleteField,
   doc,
   getCountFromServer,
@@ -42,6 +43,7 @@ import {
   zProjectMemberData,
   zProjectMemberDoc,
   zUserProjectInvitationDoc,
+  zSignupProjectInvitationDoc,
   type ScoreData,
   type ScoreDoc,
   type CommentAnchor,
@@ -356,7 +358,11 @@ export async function softDeleteProject(slug: string): Promise<void> {
   const batch = writeBatch(db);
   batch.update(projectRef(slug), { deletedAt: serverTimestamp() });
   for (const inv of pending) {
-    batch.update(invitationRef(slug, inv.id), cancelledInvitation());
+    if (inv.kind === "signup") {
+      batch.delete(signupInvitationRef(slug, inv.id));
+    } else {
+      batch.update(invitationRef(slug, inv.id), cancelledInvitation());
+    }
   }
   await batch.commit();
 }
@@ -430,6 +436,7 @@ function parseInvitation(snap: {
 export async function getPendingUserProjectInvitations(
   toUserId: string,
 ): Promise<WithId<UserProjectInvitationDoc>[]> {
+  await httpsCallable<void, null>(functions, "claimProjectInvitations")();
   const snap = await getDocs(
     query(
       collectionGroup(db, "invitations"),
@@ -443,23 +450,37 @@ export async function getPendingUserProjectInvitations(
 
 export type ProjectPendingInvitation = {
   id: string;
+  kind: "account" | "signup";
   recipient: string;
   role: InvitableRole;
   createdAt: UserProjectInvitationDoc["createdAt"];
 };
 
+function signupInvitationRef(projectId: string, id: string) {
+  return doc(db, "projects", projectId, "signupInvitations", id);
+}
+
 export async function getProjectPendingInvitations(
   projectId: string,
 ): Promise<ProjectPendingInvitation[]> {
-  const snap = await getDocs(query(
-    collection(db, "projects", projectId, "invitations"),
-    where("accepted", "==", null),
-    where("deletedAt", "==", null),
-  ));
-  return snap.docs.map((doc) => {
-    const { id, toDisplayName, role, createdAt } = parseInvitation(doc);
-    return { id, recipient: toDisplayName, role, createdAt };
-  });
+  const [accountInvites, signupInvites] = await Promise.all([
+    getDocs(query(
+      collection(db, "projects", projectId, "invitations"),
+      where("accepted", "==", null),
+      where("deletedAt", "==", null),
+    )),
+    getDocs(collection(db, "projects", projectId, "signupInvitations")),
+  ]);
+  return [
+    ...accountInvites.docs.map((snap): ProjectPendingInvitation => {
+      const { id, toDisplayName, role, createdAt } = parseInvitation(snap);
+      return { id, kind: "account", recipient: toDisplayName, role, createdAt };
+    }),
+    ...signupInvites.docs.map((snap): ProjectPendingInvitation => {
+      const { email, role, createdAt } = zSignupProjectInvitationDoc.parse(snap.data());
+      return { id: snap.id, kind: "signup", recipient: email, role, createdAt };
+    }),
+  ];
 }
 
 /**
@@ -510,13 +531,17 @@ export async function cancelProjectInvitation(
   projectId: string,
   invitation: ProjectPendingInvitation,
 ): Promise<void> {
-  await updateDoc(invitationRef(projectId, invitation.id), cancelledInvitation());
+  if (invitation.kind === "signup") {
+    await deleteDoc(signupInvitationRef(projectId, invitation.id));
+  } else {
+    await updateDoc(invitationRef(projectId, invitation.id), cancelledInvitation());
+  }
 }
 
 /** Mirrors the inviteProjectMember callable in functions/src/projectInvitations.ts. */
 type InviteProjectMemberResult =
   | { status: "invited" | "already-member"; displayName: string }
-  | { status: "not-found" }
+  | { status: "awaiting-signup"; emailSent: boolean }
   | { status: "already-invited" };
 
 export async function inviteProjectMember(

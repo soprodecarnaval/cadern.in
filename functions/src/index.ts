@@ -7,7 +7,10 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { sendAuthActionEmail } from "./authEmail";
 import { deliverInvitationEmail } from "./invitationEmail";
 import { transferProjectOwnershipHandler } from "./projectAdministration";
-import { inviteProjectMemberHandler } from "./projectInvitations";
+import {
+  claimProjectInvitationsHandler,
+  inviteProjectMemberHandler,
+} from "./projectInvitations";
 import { transactionalMailer, transactionalSmtp } from "./transactionalSmtp";
 import {
   onProjectWritten,
@@ -30,9 +33,15 @@ export const transferProjectOwnership = onCall(async ({ auth, data }) => {
   return null;
 });
 
-export const inviteProjectMember = onCall(({ auth, data }) =>
-  inviteProjectMemberHandler(auth?.uid, data),
+export const inviteProjectMember = onCall({ secrets: [transactionalSmtp] },
+  ({ auth, data }) =>
+    inviteProjectMemberHandler(auth?.uid, data, transactionalMailer),
 );
+
+export const claimProjectInvitations = onCall(async ({ auth }) => {
+  await claimProjectInvitationsHandler(auth?.uid);
+  return null;
+});
 
 export const sendAuthEmail = onCall({ secrets: [transactionalSmtp] },
   async (request) => {

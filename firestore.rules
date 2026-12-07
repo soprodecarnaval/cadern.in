@@ -177,6 +177,14 @@ service cloud.firestore {
           onlyUpdatingFields(['deletedAt', 'updatedAt']);
         allow delete: if false;
       }
+
+      // Only the server issues signup invites. Project admins can see the
+      // pending addresses and cancel invitations at roles they can grant.
+      match /signupInvitations/{emailKey} {
+        allow read: if isAdmin(projectId);
+        allow delete: if isAdmin(projectId) &&
+          (resource.data.role != 'admin' || isOwner(projectId));
+      }
     }
 
     // "My pending invitations" across projects.

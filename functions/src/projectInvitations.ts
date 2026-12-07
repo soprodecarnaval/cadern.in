@@ -1,17 +1,22 @@
+import { createHash } from "node:crypto";
 import { getAuth, type UserRecord } from "firebase-admin/auth";
 import { FieldValue, getFirestore, type DocumentSnapshot } from
   "firebase-admin/firestore";
+import { error } from "firebase-functions/logger";
 import { HttpsError } from "firebase-functions/v2/https";
-import { isInvitationRole } from "./invitationEmail";
+import { invitationMessage, isInvitationRole } from "./invitationEmail";
 import { isDocumentId } from "./projectAdministration";
+import type { Mailer } from "./transactionalSmtp";
 
+const SIGNUP_INVITATIONS = "signupInvitations";
+const SIGNUP_INVITES_PER_DAY = 20;
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 const displayName = (user: UserRecord) =>
   user.displayName?.trim() || "Usuário sem nome";
 
 type InviteResult =
   | { status: "invited" | "already-member"; displayName: string }
-  | { status: "not-found" }
+  | { status: "awaiting-signup"; emailSent: boolean }
   | { status: "already-invited" };
 
 const mayInvite = (actor: unknown, role: string) =>
@@ -38,11 +43,13 @@ async function findRecipient(email: string): Promise<UserRecord | undefined> {
 /**
  * @param {string | undefined} callerUid The authenticated inviter.
  * @param {unknown} data Project, destination email and role.
+ * @param {Function} getMailer The environment's SMTP transport.
  * @return {Promise<InviteResult>} Outcome for the settings page.
  */
 export async function inviteProjectMemberHandler(
   callerUid: string | undefined,
   data: unknown,
+  getMailer: () => Mailer | undefined,
 ): Promise<InviteResult> {
   if (!callerUid) {
     throw new HttpsError("unauthenticated", "Sign in to invite members.");
@@ -76,9 +83,17 @@ export async function inviteProjectMemberHandler(
   }
 
   const recipient = await findRecipient(address);
+  const signupId = createHash("sha256").update(address).digest("hex");
+  const signup = project.collection(SIGNUP_INVITATIONS).doc(signupId);
+  const budget = db.collection("_signupInvitationLimits").doc(callerUid);
+  const day = Math.floor(Date.now() / 86_400_000);
   const fromDisplayName = displayName(sender);
-  return db.runTransaction(async (tx): Promise<InviteResult> => {
-    const [projectSnap, senderMember] = await tx.getAll(project, inviter);
+  const result = await db.runTransaction(async (tx): Promise<
+    Exclude<InviteResult, { status: "awaiting-signup" }> |
+    { status: "send-signup"; projectTitle: string }
+  > => {
+    const [projectSnap, senderMember, pendingSignup] =
+      await tx.getAll(project, inviter, signup);
     const projectTitle = projectSnap.get("title");
     if (typeof projectTitle !== "string" || projectSnap.get("deletedAt") ||
         !mayInvite(senderMember.get("role"), role)) {
@@ -88,31 +103,121 @@ export async function inviteProjectMemberHandler(
       throw new HttpsError("failed-precondition", "Account unavailable.");
     }
 
-    if (!recipient?.emailVerified) {
-      return { status: "not-found" };
-    }
     const details = { fromUserId: callerUid, fromDisplayName, role };
-    const invitation = project.collection("invitations").doc(recipient.uid);
-    const toDisplayName = displayName(recipient);
-    const [member, pending] =
-      await tx.getAll(members.doc(recipient.uid), invitation);
-    if (member.exists) {
-      return { status: "already-member", displayName: toDisplayName };
+    if (recipient?.emailVerified) {
+      const invitation = project.collection("invitations").doc(recipient.uid);
+      const toDisplayName = displayName(recipient);
+      const [member, pending] =
+        await tx.getAll(members.doc(recipient.uid), invitation);
+      if (member.exists) {
+        return { status: "already-member", displayName: toDisplayName };
+      }
+      if (isPending(pending) || pendingSignup.exists) {
+        return { status: "already-invited" };
+      }
+      tx.set(invitation, {
+        ...details,
+        projectId,
+        projectTitle,
+        toUserId: recipient.uid,
+        toDisplayName,
+        accepted: null,
+        deletedAt: null,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return { status: "invited", displayName: toDisplayName };
     }
-    if (isPending(pending)) {
+
+    if (pendingSignup.exists) {
       return { status: "already-invited" };
     }
-    tx.set(invitation, {
+    const limit = await tx.get(budget);
+    const used = limit.get("day") === day ? limit.get("used") : 0;
+    if (used >= SIGNUP_INVITES_PER_DAY) {
+      throw new HttpsError("resource-exhausted", "Signup invitation limit.");
+    }
+    tx.set(budget, { day, used: used + 1 });
+    tx.create(signup, {
       ...details,
-      projectId,
-      projectTitle,
-      toUserId: recipient.uid,
-      toDisplayName,
-      accepted: null,
-      deletedAt: null,
+      email: address,
       createdAt: FieldValue.serverTimestamp(),
-      updatedAt: FieldValue.serverTimestamp(),
     });
-    return { status: "invited", displayName: toDisplayName };
+    return { status: "send-signup", projectTitle };
   });
+  if (result.status !== "send-signup") {
+    return result;
+  }
+
+  try {
+    const mailer = getMailer();
+    if (mailer) {
+      await mailer.send(invitationMessage(mailer.site, {
+        email: address, fromDisplayName, projectTitle: result.projectTitle,
+        role, signup: true,
+      }));
+      return { status: "awaiting-signup", emailSent: true };
+    }
+  } catch {
+    // Do not retry an ambiguous send or expose addresses or provider details.
+    error("Signup invitation email handoff failed", { projectId });
+  }
+  return { status: "awaiting-signup", emailSent: false };
+}
+
+/**
+ * Materialize invitations for the caller's verified address, never an
+ * address supplied by the client. Accepting still uses the normal inbox.
+ * @param {string | undefined} callerUid The authenticated recipient.
+ */
+export async function claimProjectInvitationsHandler(
+  callerUid: string | undefined,
+): Promise<void> {
+  if (!callerUid) {
+    throw new HttpsError("unauthenticated", "Sign in to load invitations.");
+  }
+  const user = await getAuth().getUser(callerUid);
+  if (!user.email || !user.emailVerified || user.disabled) {
+    return;
+  }
+  const address = normalizeEmail(user.email);
+  const db = getFirestore();
+  const matches = await db.collectionGroup(SIGNUP_INVITATIONS)
+    .where("email", "==", address).get();
+
+  for (const { ref } of matches.docs) {
+    const project = ref.parent.parent;
+    if (!project || project.parent.path !== "projects") {
+      continue;
+    }
+    const invitation = project.collection("invitations").doc(callerUid);
+    const member = project.collection("members").doc(callerUid);
+    await db.runTransaction(async (tx) => {
+      const [signup, projectSnap, existingMember, pending] =
+        await tx.getAll(ref, project, member, invitation);
+      if (signup.get("email") !== address) {
+        return;
+      }
+      const projectTitle = projectSnap.get("title");
+      const role = signup.get("role");
+      if (typeof projectTitle === "string" && !projectSnap.get("deletedAt") &&
+          !existingMember.exists && !isPending(pending) &&
+          isInvitationRole(role)) {
+        tx.set(invitation, {
+          fromUserId: signup.get("fromUserId"),
+          fromDisplayName: signup.get("fromDisplayName"),
+          projectId: project.id,
+          projectTitle,
+          role,
+          toUserId: callerUid,
+          toDisplayName: displayName(user),
+          accepted: null,
+          deletedAt: null,
+          createdAt: signup.get("createdAt"),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+      tx.delete(ref);
+    });
+  }
 }
