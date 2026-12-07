@@ -129,7 +129,7 @@ service cloud.firestore {
               resource.data.role in ['editor', 'reviewer'] &&
               request.resource.data.role in ['editor', 'reviewer'])
           );
-        // Owners can't remove themselves: a project always keeps its owner.
+        // Ownership changes only through the transfer callable.
         allow delete: if request.auth != null &&
           isOwner(projectId) && uid != request.auth.uid;
 

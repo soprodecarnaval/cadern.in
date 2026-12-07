@@ -38,8 +38,7 @@ export const canRenameSongbook = isOwner;
 export const canDeleteSongbook = isOwner;
 
 export const INVITABLE_ROLES: InvitableRole[] = ["reviewer", "editor"];
-// `owner` is never granted: a project has exactly one, and transferring it is
-// deferred to the admin panel (collab-flow §8).
+// Ownership is transferred separately, never granted as an ordinary role.
 const OWNER_GRANTABLE_ROLES: UserProjectRole[] = ["reviewer", "editor", "admin"];
 
 /** Roles `actor` may hand out, mirroring the `members` rule in firestore.rules. */

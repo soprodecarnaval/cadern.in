@@ -399,6 +399,15 @@ export async function updateProjectMemberRole(
   await updateDoc(memberRef(slug, uid), { role });
 }
 
+export async function transferProjectOwnership(
+  projectId: string,
+  toUid: string,
+): Promise<void> {
+  await httpsCallable<{ projectId: string; toUid: string }, null>(
+    functions, "transferProjectOwnership",
+  )({ projectId, toUid });
+}
+
 export async function removeProjectMember(
   slug: string,
   uid: string,

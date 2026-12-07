@@ -263,6 +263,7 @@ export const services = {
   updateProjectTitle: resolve,
   removeProjectMember: resolve,
   updateProjectMemberRole: resolve,
+  transferProjectOwnership: resolve,
   createUserProjectInvitation: resolve,
   cancelUserProjectInvitation: resolve,
   softDeleteProject: resolve,

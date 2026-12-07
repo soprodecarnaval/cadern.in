@@ -6,6 +6,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { sendAuthActionEmail } from "./authEmail";
 import { deliverInvitationEmail } from "./invitationEmail";
+import { transferProjectOwnershipHandler } from "./projectAdministration";
 import { transactionalMailer, transactionalSmtp } from "./transactionalSmtp";
 import {
   onProjectWritten,
@@ -23,6 +24,11 @@ export { findUserForInvite } from "./findUserForInvite";
 export { swapSongbookEntryToFork } from "./swapSongbookEntry";
 export { changeScoreReviewRequest } from "./scoreReviewRequests";
 export { saveFeaturedSongbooks } from "./saveFeaturedSongbooks";
+
+export const transferProjectOwnership = onCall(async ({ auth, data }) => {
+  await transferProjectOwnershipHandler(auth?.uid, data);
+  return null;
+});
 
 export const sendAuthEmail = onCall({ secrets: [transactionalSmtp] },
   async (request) => {

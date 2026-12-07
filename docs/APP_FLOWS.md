@@ -46,6 +46,10 @@ flowchart TD
     Upload -->|"Back to the songbook (Editar)"| Manage
 ```
 
+**Administração:** em `/:slug/config`, o dono pode promover membros a admin
+ou transferir o projeto a outro membro. Ao confirmar a transferência, o
+antigo dono permanece no projeto como admin.
+
 **Convites:** em `/:slug/config`, administradores e proprietários convidam pelo
 e-mail de uma conta existente. Quando o envio está configurado, o aviso leva
 à página inicial (`/`). A pessoa entra com a conta convidada e aceita ou
