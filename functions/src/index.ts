@@ -7,6 +7,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { sendAuthActionEmail } from "./authEmail";
 import { deliverInvitationEmail } from "./invitationEmail";
 import { transferProjectOwnershipHandler } from "./projectAdministration";
+import { inviteProjectMemberHandler } from "./projectInvitations";
 import { transactionalMailer, transactionalSmtp } from "./transactionalSmtp";
 import {
   onProjectWritten,
@@ -20,7 +21,6 @@ initializeApp();
 // unexpected traffic; override per function where needed.
 setGlobalOptions({ region: "southamerica-east1", maxInstances: 10 });
 
-export { findUserForInvite } from "./findUserForInvite";
 export { swapSongbookEntryToFork } from "./swapSongbookEntry";
 export { changeScoreReviewRequest } from "./scoreReviewRequests";
 export { saveFeaturedSongbooks } from "./saveFeaturedSongbooks";
@@ -29,6 +29,10 @@ export const transferProjectOwnership = onCall(async ({ auth, data }) => {
   await transferProjectOwnershipHandler(auth?.uid, data);
   return null;
 });
+
+export const inviteProjectMember = onCall(({ auth, data }) =>
+  inviteProjectMemberHandler(auth?.uid, data),
+);
 
 export const sendAuthEmail = onCall({ secrets: [transactionalSmtp] },
   async (request) => {

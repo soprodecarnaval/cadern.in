@@ -9,10 +9,8 @@ import { Badge } from "../../../atoms/Badge";
 import { useNavigate, useParams } from "react-router-dom";
 import { projectPath, projectsPath } from "../../../../lib/routes";
 
-import type { WithId } from "../../../../lib/db";
-import { displayNameOf } from "../../../../lib/displayName";
+import type { ProjectPendingInvitation, WithId } from "../../../../lib/db";
 import {
-  INVITABLE_ROLES,
   canDeleteProject,
   canGrantRole,
   canInvite,
@@ -26,7 +24,6 @@ import type {
   InvitableRole,
   ProjectDoc,
   ProjectMemberDoc,
-  UserProjectInvitationDoc,
   UserProjectRole,
 } from "../../../../../types/docs";
 
@@ -56,10 +53,9 @@ export type ProjectSettingsPageServices = Pick<
   | "removeProjectMember"
   | "updateProjectMemberRole"
   | "transferProjectOwnership"
-  | "createUserProjectInvitation"
-  | "getProjectUserProjectInvitations"
-  | "cancelUserProjectInvitation"
-  | "findUserForInvite"
+  | "inviteProjectMember"
+  | "getProjectPendingInvitations"
+  | "cancelProjectInvitation"
   | "softDeleteProject"
 >;
 
@@ -79,10 +75,10 @@ export function ProjectSettingsPageView({
   const [members, setMembers] = useState<ProjectMemberDoc[]>([]);
   const myRole = members.find((member) => member.uid === currentUser?.uid)?.role;
   const canManage = isAdmin(myRole);
-  const [invitations, setInvitations] = useState<
-    WithId<UserProjectInvitationDoc>[]
-  >([]);
+  const [invitations, setInvitations] = useState<ProjectPendingInvitation[]>([]);
   const [invitationsError, setInvitationsError] = useState("");
+  const [invitationsVersion, setInvitationsVersion] = useState(0);
+  const refreshInvitations = () => setInvitationsVersion((version) => version + 1);
 
   const [titleInput, setTitleInput] = useState("");
   const [titlePending, setTitlePending] = useState(false);
@@ -128,12 +124,12 @@ export function ProjectSettingsPageView({
     }
     let active = true;
     setInvitationsError("");
-    void services.getProjectUserProjectInvitations(slug).then(
+    void services.getProjectPendingInvitations(slug).then(
       (pending) => { if (active) { setInvitations(pending); } },
       () => { if (active) { setInvitationsError("Não foi possível carregar os convites."); } },
     );
     return () => { active = false; };
-  }, [slug, canManage, project, services]);
+  }, [slug, canManage, project, services, invitationsVersion]);
 
   if (project === "loading") {
     return (
@@ -186,45 +182,32 @@ export function ProjectSettingsPageView({
     setInvitePending(true);
     setInviteMessage(null);
     try {
-      const result = await services.findUserForInvite(slug, inviteEmail.trim());
-      if (result.status === "not-found") {
-        setInviteMessage({ ok: false, text: "Nenhuma conta encontrada para este e-mail." });
-        return;
+      const result = await services.inviteProjectMember(slug, inviteEmail.trim(), inviteRole);
+      switch (result.status) {
+        case "already-member":
+          setInviteMessage({ ok: false, text: `${result.displayName} já é membro do projeto.` });
+          return;
+        case "already-invited":
+          setInviteMessage({ ok: false, text: "Já existe um convite pendente para este e-mail." });
+          refreshInvitations();
+          return;
+        case "invited":
+          setInviteMessage({ ok: true, text: `Convite enviado para ${result.displayName}!` });
+          break;
+        case "not-found":
+          setInviteMessage({ ok: false, text: "Nenhuma conta verificada encontrada para este e-mail." });
+          return;
       }
-      if (members.some((m) => m.uid === result.uid)) {
-        setInviteMessage({
-          ok: false,
-          text: `${result.displayName} já é membro do projeto.`,
-        });
-        return;
-      }
-      await services.createUserProjectInvitation({
-        fromUserId: currentUser.uid,
-        toUserId: result.uid,
-        projectId: slug,
-        role: inviteRole,
-        accepted: null,
-        projectTitle: project.title,
-        fromDisplayName: displayNameOf(currentUser),
-        toDisplayName: result.displayName,
-      });
-      setInvitations(await services.getProjectUserProjectInvitations(slug));
-      setInviteMessage({
-        ok: true,
-        text: `Convite enviado para ${result.displayName}!`,
-      });
+      refreshInvitations();
       setInviteEmail("");
     } catch {
-      setInviteMessage({
-        ok: false,
-        text: "Não foi possível enviar o convite. Tente novamente.",
-      });
+      setInviteMessage({ ok: false, text: "Não foi possível enviar o convite. Tente novamente." });
     } finally {
       setInvitePending(false);
     }
   };
 
-  const handleRoleChange = async (uid: string, role: UserProjectRole) => {
+  const handleRoleChange = async (uid: string, role: InvitableRole) => {
     if (!slug || memberPending) {
       return;
     }
@@ -254,6 +237,7 @@ export function ProjectSettingsPageView({
         if (m.uid === currentUser.uid) { return { ...m, role: "admin" }; }
         return m;
       }));
+      setInviteRole((role) => role === "admin" ? "reviewer" : role);
       setTransferTarget(null);
       setMemberMessage({ ok: true, text: `Projeto transferido para ${transferTarget.displayName}.` });
     } catch {
@@ -279,21 +263,23 @@ export function ProjectSettingsPageView({
     }
   };
 
-  const handleCancelInvitation = async (toUserId: string) => {
-    if (!slug || !confirm("Cancelar este convite?")) {
+  const invitationKey = (inv: ProjectPendingInvitation) => inv.id;
+  const handleCancelInvitation = async (inv: ProjectPendingInvitation) => {
+    if (!slug || cancellingInvite || !confirm("Cancelar este convite?")) {
       return;
     }
-    setCancellingInvite(toUserId);
+    setCancellingInvite(invitationKey(inv));
     try {
-      await services.cancelUserProjectInvitation(slug, toUserId);
-      setInvitations((prev) => prev.filter((inv) => inv.toUserId !== toUserId));
+      await services.cancelProjectInvitation(slug, inv);
+      refreshInvitations();
+    } catch {
+      setInvitationsError("Não foi possível cancelar o convite. Recarregue a página e tente novamente.");
     } finally {
       setCancellingInvite(null);
     }
   };
 
   const showActions = isOwner(myRole) && members.some((m) => m.role !== "owner");
-  const pendingInvitations = invitations.filter((inv) => inv.accepted === null);
 
   return (
     <Page className="mt-4" style={{ maxWidth: 680 }}>
@@ -361,7 +347,7 @@ export function ProjectSettingsPageView({
                         onChange={(e) =>
                           void handleRoleChange(
                             uid,
-                            e.target.value as UserProjectRole,
+                            e.target.value as InvitableRole,
                           )
                         }
                         style={{ width: "auto" }}
@@ -467,7 +453,7 @@ export function ProjectSettingsPageView({
                 onChange={(e) => setInviteRole(e.target.value as InvitableRole)}
                 style={{ width: "auto" }}
               >
-                {INVITABLE_ROLES.map((r) => (
+                {grantableRoles(myRole).map((r) => (
                   <option key={r} value={r}>
                     {ROLE_LABELS[r]}
                   </option>
@@ -484,6 +470,7 @@ export function ProjectSettingsPageView({
             </Button>
             {inviteMessage && (
               <span
+                role={inviteMessage.ok ? "status" : "alert"}
                 className={`${inviteMessage.ok ? "text-success" : "text-danger"} align-self-end`}
               >
                 {inviteMessage.text}
@@ -494,11 +481,11 @@ export function ProjectSettingsPageView({
       )}
 
       {/* Pending invitations log */}
-      {invitationsError && <Alert variant="danger">{invitationsError}</Alert>}
-      {pendingInvitations.length > 0 && (
+      {(invitations.length > 0 || invitationsError) && (
         <section className="mb-5">
           <h5>Convites pendentes</h5>
-          <Table bordered size="sm" className="align-middle">
+          {invitationsError && <Alert variant="danger">{invitationsError}</Alert>}
+          {invitations.length > 0 && <Table bordered responsive size="sm" className="align-middle">
             <thead>
               <tr>
                 <th>Para</th>
@@ -508,9 +495,11 @@ export function ProjectSettingsPageView({
               </tr>
             </thead>
             <tbody>
-              {pendingInvitations.map((inv) => (
-                <tr key={inv.toUserId}>
-                  <td>{inv.toDisplayName}</td>
+              {invitations.map((inv) => (
+                <tr key={invitationKey(inv)}>
+                  <td className="text-break">
+                    {inv.recipient}
+                  </td>
                   <td>
                     <Badge variant="strong">
                       {ROLE_LABELS[inv.role]}
@@ -518,23 +507,22 @@ export function ProjectSettingsPageView({
                   </td>
                   <td>{formatDate(inv.createdAt)}</td>
                   <td>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={cancellingInvite === inv.toUserId}
-                      onClick={() => void handleCancelInvitation(inv.toUserId)}
-                    >
-                      {cancellingInvite === inv.toUserId ? (
-                        <Spinner animation="border" size="sm" />
-                      ) : (
-                        "Cancelar"
-                      )}
-                    </Button>
+                    {grantableRoles(myRole).includes(inv.role) && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={cancellingInvite !== null}
+                        aria-label={`Cancelar convite para ${inv.recipient}`}
+                        onClick={() => void handleCancelInvitation(inv)}
+                      >
+                        {cancellingInvite === invitationKey(inv) ? "Cancelando…" : "Cancelar"}
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </Table>
+          </Table>}
         </section>
       )}
 

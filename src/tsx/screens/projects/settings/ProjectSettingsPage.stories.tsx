@@ -28,6 +28,8 @@ export const Admin: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole("heading", { name: "Membros" });
     await expect(canvas.queryByRole("button", { name: /transferir projeto/i })).not.toBeInTheDocument();
+    const roles = within(canvas.getByLabelText("Papel", { exact: true }));
+    await expect(roles.queryByRole("option", { name: "Admin" })).not.toBeInTheDocument();
   },
 };
 export const Forbidden: Story = {
@@ -51,7 +53,7 @@ export const NoInvitations: Story = {
   args: {
     services: {
       ...services,
-      getProjectUserProjectInvitations: () => Promise.resolve([]),
+      getProjectPendingInvitations: () => Promise.resolve([]),
     },
   },
 };
@@ -71,6 +73,17 @@ export const SaveError: Story = {
 };
 
 const transfer = fn(services.transferProjectOwnership);
+const promote = fn(services.updateProjectMemberRole);
+export const PromoteMember: Story = {
+  args: { services: { ...services, updateProjectMemberRole: promote } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const select = await canvas.findByLabelText(`Papel de ${otherMember.displayName}`);
+    await userEvent.selectOptions(select, "admin");
+    await expect(promote).toHaveBeenCalledWith("bloco-exemplo", otherMember.uid, "admin");
+    await expect(select).toHaveValue("admin");
+  },
+};
 export const TransferOwnership: Story = {
   args: { services: { ...services, transferProjectOwnership: transfer } },
   play: async ({ canvasElement }) => {

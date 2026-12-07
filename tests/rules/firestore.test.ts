@@ -121,7 +121,7 @@ describe("users", () => {
     await assertFails(getDoc(doc(as(EDITOR), "users", OWNER)));
   });
 
-  it("denies querying users by email (lookups run in findUserForInvite)", async () => {
+  it("denies querying users by email (lookups run in inviteProjectMember)", async () => {
     await seed((db) =>
       setDoc(doc(db, "users", OUTSIDER), {
         displayName: "O",
@@ -1071,28 +1071,19 @@ describe("invitations", () => {
     return batch;
   }
 
-  it("lets an admin invite as editor or reviewer only", async () => {
+  it("requires the invite callable even for owners and admins", async () => {
     await seedProject(testEnv());
-    await assertSucceeds(setDoc(ref(as(ADMIN)), invitation("reviewer")));
+    await assertFails(setDoc(ref(as(ADMIN)), invitation("reviewer")));
     await assertFails(setDoc(ref(as(ADMIN)), invitation("admin")));
+    await assertFails(setDoc(ref(as(OWNER)), {
+      ...invitation("admin"), fromUserId: OWNER,
+    }));
   });
 
-  it("lets an admin re-invite, overwriting the earlier invitation", async () => {
+  it("denies overwriting an invitation to change the role", async () => {
     await seedProject(testEnv());
-    await seedInvitation("reviewer");
-    await assertSucceeds(setDoc(ref(as(ADMIN)), invitation("editor")));
-  });
-
-  it("denies inviting at a path that doesn't match the invitee", async () => {
-    await seedProject(testEnv());
-    await assertFails(setDoc(ref(as(ADMIN), "someone-else"), invitation()));
-  });
-
-  it("denies an editor inviting", async () => {
-    await seedProject(testEnv());
-    await assertFails(
-      setDoc(ref(as(EDITOR)), { ...invitation(), fromUserId: EDITOR }),
-    );
+    await seedInvitation("admin");
+    await assertFails(setDoc(ref(as(ADMIN)), invitation("editor")));
   });
 
   it("lets the invitee and admins read it, nobody else", async () => {
@@ -1123,6 +1114,13 @@ describe("invitations", () => {
     await seedProject(testEnv());
     await seedInvitation();
     await assertSucceeds(acceptBatch(as(OUTSIDER)).commit());
+  });
+
+  it("lets the invitee accept a server-issued admin invitation at that role", async () => {
+    await seedProject(testEnv());
+    await seedInvitation("admin");
+    await assertFails(acceptBatch(as(OUTSIDER), "owner").commit());
+    await assertSucceeds(acceptBatch(as(OUTSIDER), "admin").commit());
   });
 
   it("denies accepting at a different role than invited", async () => {
@@ -1182,6 +1180,13 @@ describe("invitations", () => {
     await assertSucceeds(
       updateDoc(ref(as(ADMIN)), { deletedAt: serverTimestamp() }),
     );
+  });
+
+  it("lets only the owner cancel an admin invitation", async () => {
+    await seedProject(testEnv());
+    await seedInvitation("admin");
+    await assertFails(updateDoc(ref(as(ADMIN)), { deletedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref(as(OWNER)), { deletedAt: serverTimestamp() }));
   });
 
   it("denies the invitee changing the role", async () => {

@@ -51,7 +51,7 @@ ou transferir o projeto a outro membro. Ao confirmar a transferência, o
 antigo dono permanece no projeto como admin.
 
 **Convites:** em `/:slug/config`, administradores e proprietários convidam pelo
-e-mail de uma conta existente. Quando o envio está configurado, o aviso leva
+e-mail de uma conta verificada. Só o dono pode convidar como admin. Quando o envio está configurado, o aviso leva
 à página inicial (`/`). A pessoa entra com a conta convidada e aceita ou
 recusa na aba **Convites** do menu da conta. O convite aparece nessa aba
 mesmo se o e-mail não for entregue.

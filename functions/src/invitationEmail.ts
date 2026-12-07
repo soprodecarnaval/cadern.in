@@ -19,7 +19,14 @@ const roles = {
     description: "Pode enviar partituras e atualizar os cadernos do projeto" +
       " para as versões novas.",
   },
+  admin: {
+    label: "Admin",
+    description: "Pode administrar o projeto e convidar editores e revisores.",
+  },
 };
+
+export const isInvitationRole = (role: unknown): role is keyof typeof roles =>
+  role === "reviewer" || role === "editor" || role === "admin";
 
 const isPending = (snapshot: DocumentSnapshot | undefined) =>
   snapshot?.get("accepted") === null && snapshot.get("deletedAt") === null;
@@ -47,7 +54,7 @@ export async function deliverInvitationEmail(
   if (!project || after.get("projectId") !== project.id ||
       after.get("toUserId") !== toUid ||
       typeof fromUid !== "string" || !fromUid || fromUid.includes("/") ||
-      fromUid === toUid || (role !== "reviewer" && role !== "editor")) {
+      fromUid === toUid || !isInvitationRole(role)) {
     return;
   }
 

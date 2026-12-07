@@ -37,17 +37,17 @@ export const canPublishSongbook = isOwner;
 export const canRenameSongbook = isOwner;
 export const canDeleteSongbook = isOwner;
 
-export const INVITABLE_ROLES: InvitableRole[] = ["reviewer", "editor"];
+const ADMIN_GRANTABLE_ROLES: InvitableRole[] = ["reviewer", "editor"];
 // Ownership is transferred separately, never granted as an ordinary role.
-const OWNER_GRANTABLE_ROLES: UserProjectRole[] = ["reviewer", "editor", "admin"];
+const OWNER_GRANTABLE_ROLES: InvitableRole[] = ["reviewer", "editor", "admin"];
 
 /** Roles `actor` may hand out, mirroring the `members` rule in firestore.rules. */
-export function grantableRoles(actor: Role): UserProjectRole[] {
+export function grantableRoles(actor: Role): InvitableRole[] {
   if (isOwner(actor)) {
     return OWNER_GRANTABLE_ROLES;
   }
   if (isAdmin(actor)) {
-    return INVITABLE_ROLES;
+    return ADMIN_GRANTABLE_ROLES;
   }
   return [];
 }
@@ -68,8 +68,8 @@ export function canGrantRole(
   }
   if (isAdmin(actor)) {
     return (
-      INVITABLE_ROLES.includes(current as InvitableRole) &&
-      INVITABLE_ROLES.includes(next as InvitableRole)
+      (current === "editor" || current === "reviewer") &&
+      (next === "editor" || next === "reviewer")
     );
   }
   return false;

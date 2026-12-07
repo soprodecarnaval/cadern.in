@@ -31,7 +31,7 @@ export type UserDoc = z.infer<typeof zUserDoc>;
 export const zUserProjectRole = z.enum(["owner", "admin", "editor", "reviewer"]);
 export type UserProjectRole = z.infer<typeof zUserProjectRole>;
 
-export const zInvitableRole = z.enum(["editor", "reviewer"]);
+export const zInvitableRole = z.enum(["admin", "editor", "reviewer"]);
 export type InvitableRole = z.infer<typeof zInvitableRole>;
 
 export const zProjectCreateData = z.object({

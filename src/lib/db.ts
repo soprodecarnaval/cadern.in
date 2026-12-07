@@ -42,7 +42,6 @@ import {
   zProjectMemberData,
   zProjectMemberDoc,
   zUserProjectInvitationDoc,
-  zUserProjectInvitationData,
   type ScoreData,
   type ScoreDoc,
   type CommentAnchor,
@@ -57,12 +56,10 @@ import {
   type ProjectDoc,
   type ProjectCreateData,
   type ProjectMemberDoc,
+  type InvitableRole,
   type UserProjectRole,
   type UserProjectInvitationDoc,
 } from "../../types/docs";
-import type z from "zod";
-
-type UserProjectInvitationData = z.infer<typeof zUserProjectInvitationData>;
 
 export type WithId<T> = T & { id: string };
 
@@ -355,14 +352,11 @@ export async function createProject(
  * under a deleted project can be written any more (firestore.rules `alive`).
  */
 export async function softDeleteProject(slug: string): Promise<void> {
-  const pending = await getProjectUserProjectInvitations(slug);
+  const pending = await getProjectPendingInvitations(slug);
   const batch = writeBatch(db);
   batch.update(projectRef(slug), { deletedAt: serverTimestamp() });
   for (const inv of pending) {
-    batch.update(invitationRef(slug, inv.toUserId), {
-      deletedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    batch.update(invitationRef(slug, inv.id), cancelledInvitation());
   }
   await batch.commit();
 }
@@ -394,7 +388,7 @@ export async function getMemberRole(
 export async function updateProjectMemberRole(
   slug: string,
   uid: string,
-  role: UserProjectRole,
+  role: InvitableRole,
 ): Promise<void> {
   await updateDoc(memberRef(slug, uid), { role });
 }
@@ -433,18 +427,6 @@ function parseInvitation(snap: {
   return { id: snap.id, ...zUserProjectInvitationDoc.parse(snap.data()) };
 }
 
-/** Re-inviting overwrites any earlier invitation to the same user. */
-export async function createUserProjectInvitation(
-  data: UserProjectInvitationData,
-): Promise<void> {
-  await setDoc(invitationRef(data.projectId, data.toUserId), {
-    ...zUserProjectInvitationData.parse(data),
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    deletedAt: null,
-  });
-}
-
 export async function getPendingUserProjectInvitations(
   toUserId: string,
 ): Promise<WithId<UserProjectInvitationDoc>[]> {
@@ -459,16 +441,25 @@ export async function getPendingUserProjectInvitations(
   return snap.docs.map(parseInvitation);
 }
 
-export async function getProjectUserProjectInvitations(
+export type ProjectPendingInvitation = {
+  id: string;
+  recipient: string;
+  role: InvitableRole;
+  createdAt: UserProjectInvitationDoc["createdAt"];
+};
+
+export async function getProjectPendingInvitations(
   projectId: string,
-): Promise<WithId<UserProjectInvitationDoc>[]> {
-  const snap = await getDocs(
-    query(
-      collection(db, "projects", projectId, "invitations"),
-      where("deletedAt", "==", null),
-    ),
-  );
-  return snap.docs.map(parseInvitation);
+): Promise<ProjectPendingInvitation[]> {
+  const snap = await getDocs(query(
+    collection(db, "projects", projectId, "invitations"),
+    where("accepted", "==", null),
+    where("deletedAt", "==", null),
+  ));
+  return snap.docs.map((doc) => {
+    const { id, toDisplayName, role, createdAt } = parseInvitation(doc);
+    return { id, recipient: toDisplayName, role, createdAt };
+  });
 }
 
 /**
@@ -510,34 +501,34 @@ export async function denyUserProjectInvitation(
   });
 }
 
-export async function cancelUserProjectInvitation(
+const cancelledInvitation = () => ({
+  deletedAt: serverTimestamp(),
+  updatedAt: serverTimestamp(),
+});
+
+export async function cancelProjectInvitation(
   projectId: string,
-  toUserId: string,
+  invitation: ProjectPendingInvitation,
 ): Promise<void> {
-  await updateDoc(invitationRef(projectId, toUserId), {
-    deletedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+  await updateDoc(invitationRef(projectId, invitation.id), cancelledInvitation());
 }
 
-/** Mirrors `FindUserForInviteResult` in functions/src/findUserForInvite.ts. */
-export type FindUserForInviteResult =
-  | { status: "found"; uid: string; displayName: string }
-  | { status: "not-found" };
+/** Mirrors the inviteProjectMember callable in functions/src/projectInvitations.ts. */
+type InviteProjectMemberResult =
+  | { status: "invited" | "already-member"; displayName: string }
+  | { status: "not-found" }
+  | { status: "already-invited" };
 
-/**
- * Looks an existing user up by email. Runs server-side: `users` is not readable
- * by other users, and display names live in Firebase Auth.
- */
-export async function findUserForInvite(
+export async function inviteProjectMember(
   projectId: string,
   email: string,
-): Promise<FindUserForInviteResult> {
+  role: InvitableRole,
+): Promise<InviteProjectMemberResult> {
   const call = httpsCallable<
-    { projectId: string; email: string },
-    FindUserForInviteResult
-  >(functions, "findUserForInvite");
-  return (await call({ projectId, email })).data;
+    { projectId: string; email: string; role: InvitableRole },
+    InviteProjectMemberResult
+  >(functions, "inviteProjectMember");
+  return (await call({ projectId, email, role })).data;
 }
 
 // -- Songbooks --
