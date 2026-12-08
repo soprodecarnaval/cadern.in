@@ -31,7 +31,7 @@ export type UserDoc = z.infer<typeof zUserDoc>;
 export const zUserProjectRole = z.enum(["owner", "admin", "editor", "reviewer"]);
 export type UserProjectRole = z.infer<typeof zUserProjectRole>;
 
-export const zInvitableRole = z.enum(["editor", "reviewer"]);
+export const zInvitableRole = z.enum(["admin", "editor", "reviewer"]);
 export type InvitableRole = z.infer<typeof zInvitableRole>;
 
 export const zProjectCreateData = z.object({
@@ -294,3 +294,9 @@ export const zUserProjectInvitationDoc = zUserProjectInvitationData.extend({
   deletedAt: zTimestamp.nullable(),
 });
 export type UserProjectInvitationDoc = z.infer<typeof zUserProjectInvitationDoc>;
+
+export const zSignupProjectInvitationDoc = z.object({
+  email: z.string(),
+  role: zInvitableRole,
+  createdAt: zTimestamp,
+});

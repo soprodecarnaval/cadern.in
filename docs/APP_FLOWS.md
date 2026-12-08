@@ -46,11 +46,16 @@ flowchart TD
     Upload -->|"Back to the songbook (Editar)"| Manage
 ```
 
-**Convites:** em `/:slug/config`, administradores e proprietários convidam pelo
-e-mail de uma conta existente. Quando o envio está configurado, o aviso leva
-à página inicial (`/`). A pessoa entra com a conta convidada e aceita ou
-recusa na aba **Convites** do menu da conta. O convite aparece nessa aba
-mesmo se o e-mail não for entregue.
+**Administração:** em `/:slug/config`, o dono pode promover membros a admin
+ou transferir o projeto a outro membro. Ao confirmar a transferência, o
+antigo dono permanece no projeto como admin.
+
+**Convites:** admins e donos convidam por e-mail; só o dono pode convidar
+como admin. O aviso leva à página inicial (`/`). Quem ainda não tem conta
+recebe instruções de cadastro e confirmação para o endereço convidado.
+Ao entrar com esse endereço verificado, a pessoa aceita ou recusa o
+convite na **Caixa de entrada** do menu da conta. O convite pode aparecer
+nessa aba mesmo se o e-mail não for entregue.
 
 ## Password recovery
 

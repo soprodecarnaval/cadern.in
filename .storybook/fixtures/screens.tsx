@@ -12,7 +12,7 @@ import type {
   SongbookRevisionDoc,
   UserProjectInvitationDoc,
 } from "../../types/docs";
-import type { WithId } from "../../src/lib/db";
+import type { ProjectPendingInvitation, WithId } from "../../src/lib/db";
 import type { LoadedScore } from "../../src/lib/loadScore";
 import {
   numberSongbookItems,
@@ -242,7 +242,13 @@ export const services = {
       bookRevision,
       { ...bookRevision, id: "book-revision-1", revisionNumber: 1 },
     ]),
-  getProjectUserProjectInvitations: () => Promise.resolve([invitation]),
+  getProjectPendingInvitations: (): Promise<ProjectPendingInvitation[]> => Promise.resolve([{
+    id: invitation.toUserId,
+    kind: "account",
+    recipient: invitation.toDisplayName,
+    createdAt: invitation.createdAt,
+    role: invitation.role,
+  }]),
   getPendingUserProjectInvitations: () => Promise.resolve([invitation]),
   getComments: () => Promise.resolve([comment]),
   countComments: () => Promise.resolve(1),
@@ -253,18 +259,17 @@ export const services = {
         [score.id, { score, deleted: false, latestRevisionId: revisionDoc.id }],
       ]),
     ),
-  findUserForInvite: () =>
+  inviteProjectMember: (_slug: string, _email: string, _role: UserProjectInvitationDoc["role"]) =>
     Promise.resolve({
-      status: "found" as const,
-      uid: "new-member",
+      status: "invited" as const,
       displayName: "Carla Souza",
     }),
   createProject: resolve,
   updateProjectTitle: resolve,
   removeProjectMember: resolve,
   updateProjectMemberRole: resolve,
-  createUserProjectInvitation: resolve,
-  cancelUserProjectInvitation: resolve,
+  transferProjectOwnership: resolve,
+  cancelProjectInvitation: resolve,
   softDeleteProject: resolve,
   softDeleteScore: resolve,
   setSongbookPublished: resolve,

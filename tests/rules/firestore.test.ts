@@ -121,7 +121,7 @@ describe("users", () => {
     await assertFails(getDoc(doc(as(EDITOR), "users", OWNER)));
   });
 
-  it("denies querying users by email (lookups run in findUserForInvite)", async () => {
+  it("denies querying users by email (lookups run in inviteProjectMember)", async () => {
     await seed((db) =>
       setDoc(doc(db, "users", OUTSIDER), {
         displayName: "O",
@@ -1071,28 +1071,19 @@ describe("invitations", () => {
     return batch;
   }
 
-  it("lets an admin invite as editor or reviewer only", async () => {
+  it("requires the invite callable even for owners and admins", async () => {
     await seedProject(testEnv());
-    await assertSucceeds(setDoc(ref(as(ADMIN)), invitation("reviewer")));
+    await assertFails(setDoc(ref(as(ADMIN)), invitation("reviewer")));
     await assertFails(setDoc(ref(as(ADMIN)), invitation("admin")));
+    await assertFails(setDoc(ref(as(OWNER)), {
+      ...invitation("admin"), fromUserId: OWNER,
+    }));
   });
 
-  it("lets an admin re-invite, overwriting the earlier invitation", async () => {
+  it("denies overwriting an invitation to change the role", async () => {
     await seedProject(testEnv());
-    await seedInvitation("reviewer");
-    await assertSucceeds(setDoc(ref(as(ADMIN)), invitation("editor")));
-  });
-
-  it("denies inviting at a path that doesn't match the invitee", async () => {
-    await seedProject(testEnv());
-    await assertFails(setDoc(ref(as(ADMIN), "someone-else"), invitation()));
-  });
-
-  it("denies an editor inviting", async () => {
-    await seedProject(testEnv());
-    await assertFails(
-      setDoc(ref(as(EDITOR)), { ...invitation(), fromUserId: EDITOR }),
-    );
+    await seedInvitation("admin");
+    await assertFails(setDoc(ref(as(ADMIN)), invitation("editor")));
   });
 
   it("lets the invitee and admins read it, nobody else", async () => {
@@ -1123,6 +1114,13 @@ describe("invitations", () => {
     await seedProject(testEnv());
     await seedInvitation();
     await assertSucceeds(acceptBatch(as(OUTSIDER)).commit());
+  });
+
+  it("lets the invitee accept a server-issued admin invitation at that role", async () => {
+    await seedProject(testEnv());
+    await seedInvitation("admin");
+    await assertFails(acceptBatch(as(OUTSIDER), "owner").commit());
+    await assertSucceeds(acceptBatch(as(OUTSIDER), "admin").commit());
   });
 
   it("denies accepting at a different role than invited", async () => {
@@ -1184,6 +1182,13 @@ describe("invitations", () => {
     );
   });
 
+  it("lets only the owner cancel an admin invitation", async () => {
+    await seedProject(testEnv());
+    await seedInvitation("admin");
+    await assertFails(updateDoc(ref(as(ADMIN)), { deletedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref(as(OWNER)), { deletedAt: serverTimestamp() }));
+  });
+
   it("denies the invitee changing the role", async () => {
     await seedProject(testEnv());
     await seedInvitation("reviewer");
@@ -1195,6 +1200,29 @@ describe("invitations", () => {
     await assertFails(
       setDoc(doc(as(ADMIN), "invitations", "inv"), invitation()),
     );
+  });
+});
+
+describe("signup invitations", () => {
+  const ref = (db: Firestore) => doc(db, "projects", PROJECT, "signupInvitations", "address-key");
+  const invite = { email: "invitee@example.com", role: "admin" };
+
+  it("keeps signup addresses private to the project's administrators", async () => {
+    await seedProject(testEnv());
+    await seed((db) => setDoc(ref(db), invite));
+    await assertSucceeds(getDocs(collection(as(ADMIN), "projects", PROJECT, "signupInvitations")));
+    await assertFails(getDoc(ref(as(EDITOR))));
+    await assertFails(getDoc(ref(as(OUTSIDER))));
+    await assertFails(getDocs(collectionGroup(as(ADMIN), "signupInvitations")));
+  });
+
+  it("requires the server to issue signup invites; only owners can cancel an admin invite", async () => {
+    await seedProject(testEnv());
+    await assertFails(setDoc(ref(as(OWNER)), invite));
+    await seed((db) => setDoc(ref(db), invite));
+    await assertFails(updateDoc(ref(as(OWNER)), { role: "reviewer" }));
+    await assertFails(deleteDoc(ref(as(ADMIN))));
+    await assertSucceeds(deleteDoc(ref(as(OWNER))));
   });
 });
 

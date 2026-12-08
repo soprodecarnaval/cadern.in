@@ -59,19 +59,19 @@ Os limites são separados para que a recuperação não esgote a cota de confirm
 
 ## Convites para projetos
 
-A função `sendProjectInvitationEmail` usa o
-[modelo de convite](../../functions/templates/convite-projeto.html). Ela
-notifica contas existentes quando um convite se torna pendente. Aceitar,
-recusar ou cancelar continua sendo feito dentro do site. Editar um convite
-pendente não reenvia o e-mail. Para pedir outro envio, cancele e convide de novo.
+O [modelo de convite](../../functions/templates/convite-projeto.html) é
+compartilhado. `sendProjectInvitationEmail` notifica contas verificadas quando
+o convite se torna pendente. Para endereços sem conta verificada,
+`inviteProjectMember` salva o convite privado e envia instruções de cadastro.
+Há um limite de 20 convites desse tipo por remetente por dia (UTC).
 
-Para validar, convide uma conta de teste que ainda não seja membro do projeto,
-abra o convite recebido e aceite pela aba **Convites**. Confira também o
-cancelamento e um novo convite. O e-mail é uma notificação assíncrona: uma
-falha de entrega não cancela o convite. O log `Invitation email handoff
-failed` registra falhas de envio sem expor endereços. A função não repete uma
-tentativa SMTP já iniciada, pois o provedor pode ter aceitado a mensagem antes
-de a conexão falhar.
+Para validar, convide uma conta de teste que ainda não seja membro e um
+endereço novo. Confira as instruções na caixa de e-mail, crie e confirme a
+conta nova com o mesmo endereço e aceite pela **Caixa de entrada**. Confira
+também o cancelamento antes do cadastro. Falhas de SMTP não cancelam o
+convite. Para pedir outro envio, cancele e convide de novo. Os logs de falha
+(`Invitation email handoff failed` e `Signup invitation email handoff failed`)
+não registram endereços nem a resposta do provedor.
 
 ## Configuração do SMTP
 

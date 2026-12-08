@@ -84,6 +84,15 @@ it("skips a recipient who joined the project before delivery", async () => {
   expect(send).not.toHaveBeenCalled();
 });
 
+it("notifies someone invited as a project admin", async () => {
+  const send = vi.fn();
+  await invite().set({ ...pending, role: "admin" });
+  await deliverInvitationEmail(undefined, await invite().get(), site, send);
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({
+    text: expect.stringContaining("Admin"),
+  }));
+});
+
 it("does not email a disabled account", async () => {
   const send = vi.fn();
   await invite().set(pending);

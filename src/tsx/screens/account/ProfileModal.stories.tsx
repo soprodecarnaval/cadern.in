@@ -2,7 +2,7 @@ import { DialogStory } from "../../../../.storybook/fixtures/screens";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, userEvent, within, waitFor } from "@storybook/test";
 import { ProfileModalView } from "./ProfileModalView";
-import { pending, services, user } from "../../../../.storybook/fixtures/screens";
+import { fail, pending, services, user } from "../../../../.storybook/fixtures/screens";
 import { noop } from "../../../../.storybook/fixtures/components";
 
 const meta = {
@@ -75,10 +75,22 @@ export const ReviewRequestInbox: Story = {
   },
   play: async () => {
     const modal = within(document.body);
-    await expect(await modal.findByRole("tab", { name: "Caixa de entrada (1)" })).toBeVisible();
+    const tab = await modal.findByRole("tab", { name: "Caixa de entrada (1)" });
+    await waitFor(() => expect(tab).toBeVisible());
     await expect(await modal.findByText("Nenhum convite pendente.")).toBeVisible();
     const link = await modal.findByRole("link", { name: /Revisar partitura/ });
     await expect(link).toHaveAttribute("href", "/partituras/fixture-score/versoes/older-version");
+  },
+};
+export const InboxError: Story = {
+  args: {
+    initialTab: "inbox",
+    services: { ...services, getPendingUserProjectInvitations: fail },
+  },
+  play: async () => {
+    const modal = within(document.body);
+    await waitFor(() => expect(modal.getByRole("alert")).toBeVisible());
+    await expect(modal.getByRole("alert")).toHaveTextContent("Não foi possível carregar os convites.");
   },
 };
 export const LoadingInbox: Story = {

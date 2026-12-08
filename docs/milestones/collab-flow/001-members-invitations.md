@@ -1,6 +1,7 @@
 # 001 — Members & invitations
 
 > Invitation lookup by username described below is superseded by [task 007](../../tasks/007-email-project-invitations/TASK.md): existing accounts are found by email via the authorized backend.
+> A [tarefa 026](../../tasks/026-project-administration/TASK.md) cobre a transferência de propriedade e estende os convites para novas contas e para o papel de admin.
 
 **Goal:** Membership as `projects/{pid}/members/{uid}` documents and invitations at
 `projects/{pid}/invitations/{uid}`, with the role restrictions enforced in rules.

@@ -129,7 +129,7 @@ service cloud.firestore {
               resource.data.role in ['editor', 'reviewer'] &&
               request.resource.data.role in ['editor', 'reviewer'])
           );
-        // Owners can't remove themselves: a project always keeps its owner.
+        // Ownership changes only through the transfer callable.
         allow delete: if request.auth != null &&
           isOwner(projectId) && uid != request.auth.uid;
 
@@ -151,6 +151,7 @@ service cloud.firestore {
             exists(invitation) &&
             get(invitation).data.accepted == null &&
             get(invitation).data.deletedAt == null &&
+            request.resource.data.role in ['admin', 'editor', 'reviewer'] &&
             get(invitation).data.role == request.resource.data.role &&
             getAfter(invitation).data.accepted == true;
         }
@@ -160,26 +161,29 @@ service cloud.firestore {
       match /invitations/{uid} {
         allow read: if request.auth != null &&
           (uid == request.auth.uid || isAdmin(projectId));
-        // (Re-)invite: overwrites any earlier invitation to the same user.
-        allow create, update: if request.auth != null &&
-          isAdmin(projectId) &&
-          request.resource.data.role in ['editor', 'reviewer'] &&
-          request.resource.data.toUserId == uid &&
-          request.resource.data.projectId == projectId &&
-          request.resource.data.fromUserId == request.auth.uid &&
-          request.resource.data.accepted == null &&
-          request.resource.data.deletedAt == null;
+        // Only the invitation callable issues new invitations.
         // Invitee accepts or declines, once.
         allow update: if request.auth != null &&
           uid == request.auth.uid &&
           resource.data.accepted == null &&
+          resource.data.deletedAt == null &&
           request.resource.data.accepted is bool &&
           onlyUpdatingFields(['accepted', 'updatedAt', 'deletedAt']);
-        // Admin cancels.
+        // Admins cancel only roles they can invite.
         allow update: if request.auth != null &&
           isAdmin(projectId) &&
+          (resource.data.role != 'admin' || isOwner(projectId)) &&
+          request.resource.data.deletedAt == request.time &&
           onlyUpdatingFields(['deletedAt', 'updatedAt']);
         allow delete: if false;
+      }
+
+      // Only the server issues signup invites. Project admins can see the
+      // pending addresses and cancel invitations at roles they can grant.
+      match /signupInvitations/{emailKey} {
+        allow read: if isAdmin(projectId);
+        allow delete: if isAdmin(projectId) &&
+          (resource.data.role != 'admin' || isOwner(projectId));
       }
     }
 
