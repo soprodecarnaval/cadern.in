@@ -4,6 +4,7 @@ import { mapInstrumentId } from "./scoreInstrument";
 import { withIsolatedMscoreEnvironment } from "./mscoreEnvironment";
 import { assertSupportedMscz } from "./msczArchive";
 import { ExportError } from "./exportError";
+import { readMetaTag } from "./msczMeta";
 
 export interface ScorePart {
   id: string;
@@ -16,6 +17,8 @@ export interface ScorePart {
 export interface ScoreMeta {
   title: string;
   composer: string;
+  /** "Arranjador", read from the file: MuseScore's --score-meta leaves it out. */
+  arranger: string;
   previousSource: string;
   poet: string;
   subtitle: string;
@@ -112,6 +115,7 @@ export const readScoreMeta = (
   return {
     title: m.title ?? "",
     composer: m.composer ?? "",
+    arranger: readMetaTag(msczPath, "arranger"),
     previousSource: m.previousSource ?? "",
     poet: m.poet ?? "",
     subtitle: m.subtitle ?? "",

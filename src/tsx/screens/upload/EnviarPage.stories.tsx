@@ -20,7 +20,7 @@ const preview = (ordinal: number, extra = {}, fingeringScale = 0.9) => ({
   ordinal, svg: sheet, pageSvg: sheet, pages: 1, layout: { staffSpaceMm: 1.45, systems: 3, fillRatio: 0.82, fingeringScale },
   automaticFingeringSize: fingeringScale, warnings: [], rendering: false, ...extra,
 });
-const base: EnviarState = { ...initialState(), fileName: "Cilada.mscz", metadata: { title: "CILADA", composer: "Tim Maia", sub: "", tags: ["marcha"] }, rows };
+const base: EnviarState = { ...initialState(), fileName: "Cilada.mscz", metadata: { title: "CILADA", composer: "Tim Maia", arranger: "Ana Silva", sub: "", tags: ["marcha"] }, rows };
 const state = (change: Partial<EnviarState>): EnviarState => ({ ...base, ...change });
 
 const meta = {

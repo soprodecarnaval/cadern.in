@@ -132,25 +132,25 @@ describe("stepsFor", () => {
 });
 
 describe("reformatMetadata", () => {
-  const uploaded = { title: "Cilada", composer: "Tim Maia", sub: "", tags: ["marcha"] };
+  const uploaded = { title: "Cilada", composer: "Tim Maia", arranger: "Ana Silva", sub: "", tags: ["marcha"] };
   const score = { ...uploaded, cachedMetadata: uploaded };
   it("opens with the score's saved metadata, corrections included", () => {
     expect(reformatMetadata({ ...score, metadataOverride: { title: "Cilada (Ensaio)", tags: [] } }, { ...uploaded, title: "Old" }, "s1"))
-      .toEqual({ title: "Cilada (Ensaio)", composer: "Tim Maia", sub: "", tags: [] });
+      .toEqual({ title: "Cilada (Ensaio)", composer: "Tim Maia", arranger: "Ana Silva", sub: "", tags: [] });
   });
   it("falls back to the base revision, then to the score id", () => {
     expect(reformatMetadata(null, uploaded, "s1")).toEqual(uploaded);
-    expect(reformatMetadata(null, undefined, "s1")).toEqual({ title: "s1", composer: "", sub: "", tags: [] });
+    expect(reformatMetadata(null, undefined, "s1")).toEqual({ title: "s1", composer: "", arranger: "", sub: "", tags: [] });
   });
 });
 
 describe("metadataFromTags", () => {
-  it("reads title, composer, source as Trecho and lyricist as tags", () => {
-    expect(metadataFromTags({ workTitle: " Cilada ", composer: "Tim Maia", source: "Refrão", lyricist: "marcha, , frevo" }, "x.mscz"))
-      .toEqual({ title: "Cilada", composer: "Tim Maia", sub: "Refrão", tags: ["marcha", "frevo"] });
+  it("reads title, composer, arranger, source as Letra and lyricist as tags", () => {
+    expect(metadataFromTags({ workTitle: " Cilada ", composer: "Tim Maia", arranger: " Ana Silva ", source: "Refrão", lyricist: "marcha, , frevo" }, "x.mscz"))
+      .toEqual({ title: "Cilada", composer: "Tim Maia", arranger: "Ana Silva", sub: "Refrão", tags: ["marcha", "frevo"] });
   });
   it("falls back to the file name, with empty fields", () => {
-    expect(metadataFromTags({}, "Eva.mscz")).toEqual({ title: "Eva", composer: "", sub: "", tags: [] });
+    expect(metadataFromTags({}, "Eva.mscz")).toEqual({ title: "Eva", composer: "", arranger: "", sub: "", tags: [] });
   });
   it("splits typed tags and needs a title", () => {
     expect(tagsFromText(" a,b ,, ")).toEqual(["a", "b"]);

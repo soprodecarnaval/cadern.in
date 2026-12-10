@@ -83,6 +83,7 @@ export function ScoreDetailModalView({
             <components.ScoreDisplay
               title={score.title}
               composer={score.composer}
+              arranger={score.arranger}
               sub={score.sub}
               tags={score.tags}
               arrangementMidiUrl={score.arrangementMidiUrl}

@@ -198,6 +198,7 @@ function ExportApp({
       setMetadata({
         title: result.title,
         composer: result.composer,
+        arranger: result.arranger,
         previousSource: result.previousSource,
         poet: result.poet,
       });

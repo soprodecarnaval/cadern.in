@@ -27,6 +27,7 @@ export type ScoreViewModel = {
   id: string;
   title: string;
   composer: string;
+  arranger?: string;
   sub: string;
   tags: string[];
   projectId: string;

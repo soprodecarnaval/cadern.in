@@ -38,6 +38,19 @@ export const Playing: Story = {
     const download = await canvas.findByRole("link", { name: "Baixar MIDI de Flauta" }, { timeout: 5000 });
     await expect(download).toHaveAttribute("target", "_blank");
     await expect(canvas.queryByText("sem MIDI")).toBeNull();
+    // No arranger or lyrics: those lines are left out.
+    await expect(canvas.queryByText("Arranjador:")).toBeNull();
+    await expect(canvas.queryByText("Letra:")).toBeNull();
+  },
+};
+
+// An arranger and lyrics: shown after the composer.
+export const WithArrangerAndLyrics: Story = {
+  args: { arranger: "Arranjador de exemplo", sub: "Ô abre alas" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("Arranjador:").parentElement).toHaveTextContent("Arranjador de exemplo");
+    await expect(canvas.getByText("Letra:").parentElement).toHaveTextContent("Ô abre alas");
   },
 };
 

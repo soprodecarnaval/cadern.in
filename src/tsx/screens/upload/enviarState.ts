@@ -282,7 +282,7 @@ export const initialState = (): EnviarState => ({
   step: "arquivo",
   status: { kind: "idle" },
   fileName: null,
-  metadata: { title: "", composer: "", sub: "", tags: [] },
+  metadata: { title: "", composer: "", arranger: "", sub: "", tags: [] },
   rows: [],
   profile: DEFAULT_FORMATTING_PROFILE,
   editing: null,
@@ -319,13 +319,14 @@ export function rowsFromStored(rows: readonly PartRow[], stored: readonly Stored
 
 /**
  * The metadata a MuseScore file carries, as the plugin reads it: work title (or
- * the file name), composer, source as the excerpt ("Trecho"), and the lyricist
+ * the file name), composer, arranger, source as the lyrics excerpt ("Letra"), and the lyricist
  * field as comma-separated tags.
  */
 export function metadataFromTags(tags: Readonly<Record<string, string>>, fileName: string): ScoreMetadata {
   return {
     title: safeFilename(tags.workTitle?.trim() || fileName.replace(/\.(mscz|mscx)$/i, "")),
     composer: tags.composer?.trim() ?? "",
+    arranger: tags.arranger?.trim() ?? "",
     sub: tags.source?.trim() ?? "",
     tags: tagsFromText(tags.lyricist ?? ""),
   };
@@ -344,6 +345,7 @@ export function reformatMetadata(
   return {
     title: safeFilename(saved?.title || scoreId),
     composer: saved?.composer ?? "",
+    arranger: saved?.arranger ?? "",
     sub: saved?.sub ?? "",
     tags: saved?.tags ?? [],
   };

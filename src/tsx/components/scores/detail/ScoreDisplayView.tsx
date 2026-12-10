@@ -194,6 +194,8 @@ interface Props {
   MidiPlayer: import("react").ComponentType<MidiPlayerProps>;
   title: string;
   composer: string;
+  /** "Arranjador"; the line is left out when empty. */
+  arranger?: string;
   sub: string;
   tags: string[];
   arrangementMidiUrl?: string | null;
@@ -313,6 +315,7 @@ export function ScoreDisplayView({
   MidiPlayer,
   title,
   composer,
+  arranger,
   sub,
   tags,
   arrangementMidiUrl,
@@ -342,9 +345,17 @@ export function ScoreDisplayView({
               <p>
                 <strong>Compositor:</strong> {composer || <em>não detectado</em>}
               </p>
-              <p>
-                <strong>Sub:</strong> {sub || <em>não detectado</em>}
-              </p>
+              {arranger && (
+                <p>
+                  <strong>Arranjador:</strong> {arranger}
+                </p>
+              )}
+              {/* Most scores have no lyrics: show the line only when there are. */}
+              {sub && (
+                <p>
+                  <strong>Letra:</strong> {sub}
+                </p>
+              )}
               <p className="mb-0">
                 <strong>Tags:</strong>{" "}
                 {tags.length > 0 ? tags.join(", ") : <em>nenhuma</em>}

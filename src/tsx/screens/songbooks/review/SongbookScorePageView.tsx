@@ -42,6 +42,7 @@ interface LoadedScoreThread {
   latestRevisionId: string;
   title: string;
   composer: string;
+  arranger?: string;
   sub: string;
   tags: string[];
   arrangementMidiUrl: string | null;
@@ -310,6 +311,7 @@ export function SongbookScorePageView({
           <components.ScoreDisplay
             title={loaded.title}
             composer={loaded.composer}
+            arranger={loaded.arranger}
             sub={loaded.sub}
             tags={loaded.tags}
             arrangementMidiUrl={loaded.arrangementMidiUrl}
