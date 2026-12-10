@@ -7,6 +7,8 @@ milestone: browser-score-upload
 
 # 016 — Adapt the tuba part for bombardino and tuba E♭
 
+Issue: [#512](https://github.com/soprodecarnaval/cadern.in/issues/512)
+
 ## Request (2026-12-10)
 
 > When someone is importing a score (or reformatting) a score there should be an option to adapt the
@@ -105,9 +107,8 @@ Per note (sounding pitch = written + the part's `<transpose>`):
 - PR with screenshots: the option on Partes, the option on reformat, an adapted part's preview with
   the moved notes, and the stored parts on the score page.
 
-## Open questions
+## Decisions (2026-12-10)
 
-1. **Range:** 3-valve tables, or allow the 4th-valve notes (tuba E♭ down to E1)? Default: 3 valves.
-   A brass player should confirm, as for the 008 tables.
-2. **Notation:** the bombardino in bass clef at concert pitch, as the euphonium today. The tuba E♭
-   with the tuba notation (009, F 8vb). Default as stated.
+1. **Range:** 3-valve tables only. No 4th-valve notes.
+2. **Notation:** the bombardino in bass clef at concert pitch. The tuba E♭ with the existing tuba
+   notation (009).
