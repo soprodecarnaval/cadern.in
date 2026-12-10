@@ -4,7 +4,7 @@ import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import { describe, expect, it } from "vitest";
 import tubas from "./fixtures/allInstrumentsTubas.json";
 import { writtenMidi } from "./fingering";
-import { adaptLowBrass, soundingRange, type LowBrassTarget } from "./lowBrassAdaptation";
+import { adaptLowBrass, soundingRange, withAdaptedParts, type LowBrassTarget } from "./lowBrassAdaptation";
 import type { XmlCodec } from "./partTransform";
 
 const codec: XmlCodec = {
@@ -231,5 +231,32 @@ describe("adaptLowBrass on all-instruments.mscz", () => {
   it("refuses to add a part twice", () => {
     const once = adaptLowBrass(tubas["bb-tuba"].musicXml, "P15", "bombardino", codec);
     expect(() => adaptLowBrass(once.musicXml, "P15", "bombardino", codec)).toThrow(/P-adapt-bombardino/);
+  });
+});
+
+describe("withAdaptedParts", () => {
+  const source = score([[{ midi: 30 }, { midi: 50 }]]);
+  const both = adaptLowBrass(adaptLowBrass(source, "P1", "bombardino", codec).musicXml, "P1", "tuba eb", codec).musicXml;
+  const ids = (xml: string, name: string) => Array.from(root(xml).getElementsByTagName(name)).map((element) => element.getAttribute("id"));
+
+  it("copies the adapted parts after their source, leaving the rest as it was", () => {
+    // The stored score as the exporter wrote it again: same parts, different text.
+    const stored = source.replace("<part-name>Trompete</part-name>", "<part-name>Trompete B♭</part-name>");
+    const merged = withAdaptedParts(stored, both, codec);
+    expect(ids(merged, "score-part")).toEqual(ids(both, "score-part"));
+    expect(ids(merged, "part")).toEqual(["P1", "P-adapt-bombardino", "P-adapt-tuba-eb", "P2"]);
+    expect(merged).toContain("Trompete B♭");
+    expect(codec.serialize(part(merged, "P-adapt-tuba-eb") as never as Document)).toBe(codec.serialize(part(both, "P-adapt-tuba-eb") as never as Document));
+  });
+
+  it("is the same text without adapted parts, and replaces parts copied before", () => {
+    expect(withAdaptedParts(source, source, codec)).toBe(source);
+    const once = withAdaptedParts(source, both, codec);
+    expect(ids(withAdaptedParts(once, both, codec), "part")).toEqual(["P1", "P-adapt-bombardino", "P-adapt-tuba-eb", "P2"]);
+  });
+
+  it("puts a part whose source is missing last", () => {
+    const other = source.replace(/id="P1"/g, 'id="P9"').replace(/id="P1-I1"/g, 'id="P9-I1"');
+    expect(ids(withAdaptedParts(other, both, codec), "part")).toEqual(["P9", "P2", "P-adapt-bombardino", "P-adapt-tuba-eb"]);
   });
 });

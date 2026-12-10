@@ -265,3 +265,44 @@ export function adaptLowBrass(
   const report = adaptPartElement(newBody, target, 0);
   return { musicXml: codec.serialize(document), partId, report };
 }
+
+/** Whether a MusicXML part id is an adapted part's (`adaptedPartId`). */
+export const isAdaptedPartId = (id: string | null | undefined): boolean => !!id?.startsWith("P-adapt-");
+
+/**
+ * The adapted parts of `adaptedXml` (made by `adaptLowBrass` from the same score) copied into
+ * `fullScoreXml`, each after the part it was adapted from, as in `adaptedXml`. A part whose
+ * source is not in `fullScoreXml` goes last. Parts with the same id are replaced.
+ */
+export function withAdaptedParts(fullScoreXml: string, adaptedXml: string, codec: XmlCodec = browserCodec): string {
+  const from = codec.parse(adaptedXml).documentElement;
+  const adapted = (parent: Element | null, name: string) =>
+    parent ? named(parent, name).filter((element) => isAdaptedPartId(element.getAttribute("id"))) : [];
+  const fromList = child(from, "part-list");
+  if (!adapted(fromList, "score-part").length) {return fullScoreXml;}
+  const document = codec.parse(fullScoreXml);
+  const root = document.documentElement;
+  const list = child(root, "part-list");
+  if (!list) {return fullScoreXml;}
+  const copy = (source: Element, parent: Element, name: string) => {
+    const id = source.getAttribute("id");
+    for (const existing of named(parent, name).filter((element) => element.getAttribute("id") === id)) {parent.removeChild(existing);}
+    // The source part: the closest earlier sibling that is not an adapted part.
+    let previous = source.previousSibling;
+    while (previous && (previous.nodeType !== 1 || (previous as Element).localName !== name || isAdaptedPartId((previous as Element).getAttribute("id")))) {
+      previous = previous.previousSibling;
+    }
+    const anchorId = (previous as Element | null)?.getAttribute("id");
+    const anchor = named(parent, name).find((element) => element.getAttribute("id") === anchorId);
+    const node = document.importNode(source, true);
+    if (anchor) {insertAfterAdapted(anchor, node, name);}
+    else {
+      // Last: after the last element of its kind.
+      const last = named(parent, name).at(-1);
+      parent.insertBefore(node, last ? last.nextSibling : null);
+    }
+  };
+  for (const scorePart of adapted(fromList, "score-part")) {copy(scorePart, list, "score-part");}
+  for (const body of adapted(from, "part")) {copy(body, root, "part");}
+  return codec.serialize(document);
+}
