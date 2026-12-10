@@ -14,6 +14,7 @@ import { publicSongbookPath } from "../../../lib/routes";
 import type { CoverUrls } from "../../../lib/songbookCovers";
 import { matchesEveryWord } from "../../../utils/searchText";
 import { LandingFooter, LandingHeader } from "../landing/LandingPageView";
+import { PlaceholderCover } from "../../components/songbooks/PlaceholderCover";
 import type { ProfileTab } from "../account/ProfileModalView";
 
 import search from "../../../assets/brand/search.svg";
@@ -21,11 +22,13 @@ import "../landing/LandingPage.css";
 import "./LibraryPage.css";
 
 /** A published songbook, its project's name and, once loaded, its covers:
-    the representative one and each instrument's. */
+    the representative one and each instrument's. `coversLoaded` tells a
+    songbook without a cover from one whose cover is still loading. */
 export type LibrarySongbook = WithId<SongbookDoc> & {
   projectTitle: string;
   coverUrl?: string;
   coverUrls?: CoverUrls;
+  coversLoaded?: boolean;
 };
 
 export type LibrarySongbooks =
@@ -224,8 +227,10 @@ function LibraryCaderno({ songbook }: { songbook: LibrarySongbook }) {
         <div className="landing-caderno-cover has-image">
           <img src={songbook.coverUrl} alt="" />
         </div>
+      ) : songbook.coversLoaded ? (
+        <PlaceholderCover title={songbook.title} />
       ) : (
-        // No cover yet: a blank notebook.
+        // Cover still loading: a blank notebook.
         <div className="landing-caderno-cover" />
       )}
       <span className="library-caderno-title">{songbook.title}</span>

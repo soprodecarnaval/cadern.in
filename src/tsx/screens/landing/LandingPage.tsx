@@ -32,7 +32,13 @@ export function LandingPage(props: {
         setSongbooks({ status: "ready", items });
         const covered = await Promise.all(items.map(withCovers));
         if (!cancelled) {
-          setSongbooks({ status: "ready", items: covered });
+          setSongbooks({
+            status: "ready",
+            items: covered.map((songbook) => ({
+              ...songbook,
+              coversLoaded: true,
+            })),
+          });
         }
       })
       .catch((err: unknown) => {

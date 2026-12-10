@@ -105,6 +105,31 @@ export const ShowingInstrument: Story = {
     );
   },
 };
+/** Once covers have loaded, songbooks without one show their title as a
+    placeholder cover; while they load, the notebook stays blank. */
+export const PlaceholderCovers: Story = {
+  args: {
+    songbooks: {
+      status: "ready",
+      items: songbooks.map((songbook) =>
+        songbook.slug === "arraia" ? songbook : { ...songbook, coversLoaded: true },
+      ),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const list = within(canvasElement).getByRole("list", { name: "Cadernos" });
+    const card = (name: RegExp) => within(list).getByRole("link", { name });
+    const placeholder = (name: RegExp) =>
+      card(name).querySelector(".placeholder-cover");
+    await expect(placeholder(/Ensaios de janeiro/)).toHaveTextContent(
+      "Ensaios de janeiro",
+    );
+    await expect(card(/Marchinhas clássicas/).querySelector("img"))
+      .toHaveAttribute("src", coverUrl);
+    await expect(placeholder(/Marchinhas clássicas/)).toBeNull();
+    await expect(placeholder(/Arraiá do Pisa/)).toBeNull();
+  },
+};
 export const SortedByTitle: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

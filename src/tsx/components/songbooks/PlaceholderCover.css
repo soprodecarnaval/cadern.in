@@ -1,0 +1,47 @@
+@import "../../../styles/tokens.css";
+
+/* A songbook without a cover: its title as big lettering, like the real
+   covers. Sits in the notebook frame of LandingPage.css
+   (.landing-caderno-cover), in the home carousel and the Biblioteca; the
+   doubled class wins over that frame's padding and background. */
+.landing-caderno-cover.placeholder-cover {
+  container-type: inline-size;
+  align-items: center;
+  justify-content: center;
+  /* The top clears the spiral, which overlaps the cover's top edge. */
+  padding: 11% 5% 5%;
+  /* Keeps the cover's shape: without it, a tall title stretches it. */
+  overflow: hidden;
+  background: var(--ds-paper);
+  text-align: center;
+}
+
+.placeholder-cover > span {
+  max-width: 100%;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+/* Each line's highlight sits under its lower half, as in section titles:
+   light grey (halfway between the design system's two greys) while the
+   covers are grey, yellow on hover or keyboard focus. */
+.placeholder-cover mark {
+  --band: color-mix(in srgb, var(--ds-muted), var(--ds-surface-disabled));
+  padding: 0;
+  color: inherit;
+  background: linear-gradient(
+    transparent 52%,
+    var(--band) 52% 88%,
+    transparent 88%
+  );
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.landing-caderno:hover .placeholder-cover mark,
+.landing-caderno:focus-visible .placeholder-cover mark {
+  --band: var(--ds-yellow);
+}
