@@ -274,10 +274,17 @@ export const isAdaptedPartId = (id: string | null | undefined): boolean => !!id?
  * `fullScoreXml`, each after the part it was adapted from, as in `adaptedXml`. A part whose
  * source is not in `fullScoreXml` goes last. Parts with the same id are replaced.
  */
-export function withAdaptedParts(fullScoreXml: string, adaptedXml: string, codec: XmlCodec = browserCodec): string {
+export function withAdaptedParts(
+  fullScoreXml: string,
+  adaptedXml: string,
+  codec: XmlCodec = browserCodec,
+  /** Only these adapted parts (by MusicXML part id); all of them when left out. */
+  only?: readonly string[],
+): string {
   const from = codec.parse(adaptedXml).documentElement;
   const adapted = (parent: Element | null, name: string) =>
-    parent ? named(parent, name).filter((element) => isAdaptedPartId(element.getAttribute("id"))) : [];
+    parent ? named(parent, name).filter((element) => isAdaptedPartId(element.getAttribute("id")) &&
+      (!only || only.includes(element.getAttribute("id") ?? ""))) : [];
   const fromList = child(from, "part-list");
   if (!adapted(fromList, "score-part").length) {return fullScoreXml;}
   const document = codec.parse(fullScoreXml);

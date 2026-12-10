@@ -24,6 +24,9 @@ import { applyManualOffsets, manualOffsetsFor, moveMarking, readManualOffsets, r
 import type { Instrument } from "../../../../types/instrument";
 import type { RunSmartFormatting, SmartFormattingTarget } from "../../../lib/smartFormatting/types";
 import { readPartMap, type PartMap } from "../../../lib/scoreRender/musicXmlPartMap";
+import { adaptLowBrass } from "../../../lib/scoreRender/lowBrassAdaptation";
+import type { PartInstrument } from "../../../lib/browserScore/types";
+import { LOW_BRASS_LABELS, LOW_BRASS_TARGETS, effectiveLowBrass, lowBrassOffer, withAdaptedRows, type LowBrassChoice, type LowBrassTarget } from "./lowBrassState";
 
 export { initialState, MAX_SCORE_BYTES, type EnviarState } from "./enviarState";
 export type { Preview, Status } from "./enviarState";
@@ -39,7 +42,17 @@ export type EnviarDeps = {
    * confirms the dialog. Left out, nothing of it is offered or loaded.
    */
   smartFormatting?: { load: () => Promise<RunSmartFormatting> };
+  /** Tuba adaptation (016), only with its flag on. */
+  lowBrass?: boolean;
 };
+
+/** How an adapted part is listed: the MuseScore instrument its settings (fingerings, tuba notation) come from. */
+const ADAPTED_INSTRUMENT: Readonly<Record<LowBrassTarget, PartInstrument>> = {
+  bombardino: { id: "euphonium", soundId: "brass.euphonium", longName: "Bombardino", shortName: "Bomb." },
+  "tuba eb": { id: "eb-tuba", soundId: "brass.tuba", longName: "Tuba em E♭", shortName: "Tba. E♭" },
+};
+type AdaptedSpec = { musicXmlPartId: string; name: string; instruments: PartInstrument[]; target: LowBrassTarget; moved: number };
+const ADAPTATION_FAILED = "Não foi possível adaptar a tuba. As outras partes podem ser enviadas.";
 
 
 const RERENDER_DELAY_MS = 400;
@@ -77,6 +90,9 @@ export function useEnviarFlow(deps: EnviarDeps) {
   const bytes = useRef<Uint8Array | null>(null);
   /** A reformat's stored MusicXML and part map, opened instead of the .mscz while its parts line up. */
   const musicXmlSource = useRef<{ bytes: Uint8Array; map: PartMap } | null>(null);
+  /** The adapted parts (016) and the MusicXML they are drawn from; added again when the session reopens. */
+  const adapted = useRef<{ musicXml: string; parts: AdaptedSpec[] } | null>(null);
+  const [lowBrassStatus, setLowBrassStatus] = useState<{ working: boolean; error: string | null }>({ working: false, error: null });
   const midiUrls = useRef(new Map<number, string>());
   const controller = useRef(new AbortController());
   const adjustedOnImport = useRef(false);
@@ -141,9 +157,15 @@ export function useEnviarFlow(deps: EnviarDeps) {
         const offered = musicXml
           ? { ...catalog, parts: catalog.parts.filter((part) => musicXml.map.parts.some(({ ordinal }) => ordinal === part.ordinal)) }
           : catalog;
-        parts.current = offered.parts;
-        catalogRef.current = offered;
-        return { session: open, catalog: offered, fromMusicXml: !!musicXml };
+        let listed = offered;
+        const added = adapted.current;
+        if (added && open.addMusicXmlParts) {
+          const withAdded = await open.addMusicXmlParts({ musicXml: added.musicXml, parts: added.parts.map(({ musicXmlPartId, name, instruments }) => ({ musicXmlPartId, name, instruments })) }, { signal });
+          listed = { ...offered, revision: withAdded.revision, parts: [...offered.parts, ...withAdded.parts.filter((part) => part.musicXmlPartId !== undefined)] };
+        }
+        parts.current = listed.parts;
+        catalogRef.current = listed;
+        return { session: open, catalog: listed, fromMusicXml: !!musicXml };
       }
     } catch (error) {
       if (!musicXml || signal.aborted) {throw error;}
@@ -182,6 +204,8 @@ export function useEnviarFlow(deps: EnviarDeps) {
     clearMidi();
     legacyPartPages.current = stored?.partPages ?? new Map();
     musicXmlSource.current = musicXml ?? null;
+    adapted.current = null;
+    setLowBrassStatus({ working: false, error: null });
     recoveredOffsets.current.clear();
     update({ fileName, midi: {}, previews: {}, collisions: {}, status: { kind: "opening" } });
     await closeSession();
@@ -217,11 +241,67 @@ export function useEnviarFlow(deps: EnviarDeps) {
         target: null,
         checks: null,
         result: null,
+        lowBrass: { source: null, targets: [] },
       });
     } catch (error) {
       if (!signal.aborted) {fail(error);}
     }
   }, [clearMidi, closeSession, fail, openSession, update]);
+
+  /**
+   * Makes the adapted parts the choice asks for (016) and lists them in the session and the rows:
+   * each target is adapted from the source tuba part of the session's full-score MusicXML.
+   * No targets removes them. A failure leaves the score without adapted parts.
+   */
+  const adaptTuba = useCallback(async (choice: LowBrassChoice) => {
+    const open = session.current;
+    const catalog = catalogRef.current;
+    update({ lowBrass: choice });
+    if (!open?.addMusicXmlParts || !catalog) {return;}
+    const signal = controller.current.signal;
+    const engineParts = catalog.parts.filter((part) => part.musicXmlPartId === undefined);
+    const list = async (musicXml: string, specs: AdaptedSpec[]) => {
+      const listed = await open.addMusicXmlParts!({ musicXml, parts: specs.map(({ musicXmlPartId, name, instruments }) => ({ musicXmlPartId, name, instruments })) }, { signal });
+      if (signal.aborted || session.current !== open) {return;}
+      const added = listed.parts.filter((part) => part.musicXmlPartId !== undefined);
+      adapted.current = specs.length ? { musicXml, parts: specs } : null;
+      parts.current = [...engineParts, ...added];
+      catalogRef.current = { ...catalog, revision: listed.revision, parts: parts.current };
+      for (const part of added) {rendered.current.delete(part.ordinal);}
+      update((current) => ({
+        rows: withAdaptedRows(current.rows, added.flatMap((part) => {
+          const spec = specs.find(({ musicXmlPartId }) => musicXmlPartId === part.musicXmlPartId);
+          return spec ? [{ ordinal: part.ordinal, target: spec.target, moved: spec.moved }] : [];
+        })),
+      }));
+    };
+    setLowBrassStatus({ working: true, error: null });
+    try {
+      const source = engineParts.find((part) => part.ordinal === choice.source);
+      const targets = LOW_BRASS_TARGETS.filter((target) => choice.targets.includes(target));
+      const specs: AdaptedSpec[] = [];
+      let musicXml = "";
+      if (source && targets.length) {
+        const exported = await open.exportMusicXml({ expectedRevision: catalog.revision, signal });
+        const sourceId = exported.parts.find((part) => part.catalogPart?.id === source.id)?.id;
+        if (!sourceId) {throw new Error("The tuba part is not in the full-score MusicXML.");}
+        musicXml = exported.musicXml;
+        for (const target of targets) {
+          const result = adaptLowBrass(musicXml, sourceId, target);
+          musicXml = result.musicXml;
+          specs.push({ musicXmlPartId: result.partId, name: LOW_BRASS_LABELS[target], instruments: [{ ...ADAPTED_INSTRUMENT[target] }], target, moved: result.report.moved });
+        }
+      }
+      await list(musicXml, specs);
+      if (!signal.aborted) {setLowBrassStatus({ working: false, error: null });}
+    } catch (error) {
+      if (signal.aborted || message(error) === null) {return;}
+      console.error("Tuba adaptation failed", error);
+      update({ lowBrass: { source: choice.source, targets: [] } });
+      await list("", []).catch(() => undefined);
+      setLowBrassStatus({ working: false, error: ADAPTATION_FAILED });
+    }
+  }, [update]);
 
   // Reformat (ticket 013): load the base revision's .mscz and the profile it was rendered with.
   // Revisions from before the browser upload have no profile and open with the default one.
@@ -455,6 +535,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
         metadata: state.metadata,
         arrangementRows: state.rows,
         legacyPartPages: legacyPartPages.current,
+        ...(adapted.current ? { adaptedMusicXml: adapted.current.musicXml } : {}),
         openSession: {
           session: open,
           catalog: catalogRef.current!,
@@ -664,8 +745,18 @@ export function useEnviarFlow(deps: EnviarDeps) {
       },
       onCloseNotice: () => update((current) => ({ smartFormatting: { ...current.smartFormatting, notice: null } })),
     } : undefined,
+    lowBrass: deps.lowBrass ? {
+      offer: lowBrassOffer(state.rows, parts.current),
+      working: lowBrassStatus.working,
+      error: lowBrassStatus.error,
+      onChange: (choice: LowBrassChoice) => {
+        if (smartController.current || lowBrassStatus.working) {return;}
+        void adaptTuba(effectiveLowBrass(choice, lowBrassOffer(state.rows, parts.current)));
+      },
+    } : undefined,
     reset: () => {
       adjustedOnImport.current = false;
+      adapted.current = null;
       controller.current.abort();
       smartController.current?.abort();
       smartController.current = null;

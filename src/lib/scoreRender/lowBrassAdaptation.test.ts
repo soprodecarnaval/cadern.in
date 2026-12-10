@@ -255,6 +255,11 @@ describe("withAdaptedParts", () => {
     expect(ids(withAdaptedParts(once, both, codec), "part")).toEqual(["P1", "P-adapt-bombardino", "P-adapt-tuba-eb", "P2"]);
   });
 
+  it("copies only the parts asked for", () => {
+    expect(ids(withAdaptedParts(source, both, codec, ["P-adapt-tuba-eb"]), "part")).toEqual(["P1", "P-adapt-tuba-eb", "P2"]);
+    expect(withAdaptedParts(source, both, codec, [])).toBe(source);
+  });
+
   it("puts a part whose source is missing last", () => {
     const other = source.replace(/id="P1"/g, 'id="P9"').replace(/id="P1-I1"/g, 'id="P9-I1"');
     expect(ids(withAdaptedParts(other, both, codec), "part")).toEqual(["P9", "P2", "P-adapt-bombardino", "P-adapt-tuba-eb"]);
