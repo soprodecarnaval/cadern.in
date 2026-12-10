@@ -5,8 +5,7 @@ import { getHomeSongbooks } from "../../../lib/featuredSongbooks";
 import { useCaderninUid } from "../../../lib/siteIdentity";
 import { withCovers } from "../../../lib/songbookCovers";
 import { useCollectionContext } from "../../../useCollectionContext";
-// Only articles with pages: the placeholders would lead to "not found".
-import { publishedArticleCards as articles } from "../../../articles";
+import { articleCards as articles } from "../../../articles";
 import { LandingPageView, type LandingSongbooks } from "./LandingPageView";
 import type { ProfileTab } from "../account/ProfileModalView";
 
