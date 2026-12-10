@@ -33,6 +33,15 @@ describe("score lineage", () => {
     }), () => Promise.resolve(null))).toEqual(["Caderninho indisponível"]);
   });
 
+  it("labels scores first published directly, without a songbook", async () => {
+    const getBook = vi.fn(() => Promise.resolve(null));
+    expect(await loadScoreLineage("current", () => Promise.resolve({
+      firstPublished: { songbookId: null, projectId: "p", publishedAt: null as never },
+      forkedFrom: undefined,
+    }), getBook)).toEqual(["Publicada avulsa"]);
+    expect(getBook).not.toHaveBeenCalled();
+  });
+
   it("shows at most three titles, retaining root and the two latest", () => {
     expect(compactScoreLineage(["root", "previous", "current"]))
       .toEqual(["root", "previous", "current"]);

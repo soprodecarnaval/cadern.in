@@ -91,9 +91,22 @@ export const zScoreData = z.object({
   forkedFrom: z
     .object({ scoreId: z.string(), revisionId: z.string(), projectId: z.string() })
     .optional(),
+  // The owner's own "publish this version", without a songbook (task 027).
+  // One more source of `published`; the newer of it and the songbook pins
+  // wins.
+  directPublish: z
+    .object({ revisionId: z.string(), publishedAt: zTimestamp })
+    .nullable()
+    .optional(),
   // Maintained server-side (collab-flow §2.2.1); clients never write it.
+  // `direct` is present (true) only when `directPublish` is one of the
+  // sources; `songbookIds` may then be empty.
   published: z
-    .object({ revisionId: z.string(), songbookIds: z.array(z.string()) })
+    .object({
+      revisionId: z.string(),
+      songbookIds: z.array(z.string()),
+      direct: z.literal(true).optional(),
+    })
     .nullable()
     .optional(),
   // The first songbook ever to publish this score, and when (collab-flow
@@ -101,9 +114,10 @@ export const zScoreData = z.object({
   // null to non-null; never overwritten afterwards — unlike `published`,
   // this is history, not a live cache. Optional until 008's migration
   // backfills it.
+  // `songbookId` is null when the score was first published directly.
   firstPublished: z
     .object({
-      songbookId: z.string(),
+      songbookId: z.string().nullable(),
       projectId: z.string(),
       publishedAt: zTimestamp,
     })

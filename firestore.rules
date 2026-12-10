@@ -221,6 +221,7 @@ service cloud.firestore {
         request.resource.data.uploadedBy == request.auth.uid &&
         request.resource.data.latestRevisionId == '' &&
         request.resource.data.published == null &&
+        request.resource.data.get('directPublish', null) == null &&
         request.resource.data.deletedAt == null &&
         isValidFork(request.resource.data);
       allow update: if request.auth != null && (
@@ -237,8 +238,23 @@ service cloud.firestore {
           onlyUpdatingFields(['deletedAt'])) ||
         (isAdmin(resource.data.projectId) &&
           onlyUpdatingFields(['metadataOverride'])) ||
-        (isOwner(resource.data.projectId) && onlyUpdatingFields(['deletedAt']))
+        (isOwner(resource.data.projectId) && onlyUpdatingFields(['deletedAt'])) ||
+        // The owner publishes a version without a songbook, or withdraws it
+        // (task 027). The function folds it into `published`.
+        (isOwner(resource.data.projectId) &&
+          resource.data.get('deletedAt', null) == null &&
+          onlyUpdatingFields(['directPublish']) &&
+          isValidDirectPublish(scoreId, request.resource.data.directPublish))
       );
+
+      function isValidDirectPublish(scoreId, direct) {
+        return direct == null || (
+          direct is map &&
+          direct.keys().hasOnly(['revisionId', 'publishedAt']) &&
+          direct.revisionId is string &&
+          direct.publishedAt == request.time &&
+          exists(/databases/$(database)/documents/scores/$(scoreId)/scoreRevisions/$(direct.revisionId)));
+      }
       // Soft deletes only (`deletedAt`, above).
       allow delete: if false;
 
