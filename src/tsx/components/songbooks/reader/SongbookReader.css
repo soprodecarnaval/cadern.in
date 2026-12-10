@@ -42,13 +42,14 @@
   overflow: auto;
 }
 
-/* Phones and tablets: the index scrolls with the page, not in its own box. */
-.reader.narrow:not(.immersive),
-.reader.narrow:not(.immersive) .reader-index {
+/* The index scrolls with the page, not in its own box. */
+.reader:not(.immersive),
+.reader:not(.immersive) .reader-index {
   overflow: visible;
 }
 
-/* Phones and tablets: the head scrolls away with the page instead of sticking. */
+/* Phones and tablets: the head scrolls away with the page instead of
+   sticking. On desktop it stays at the top of the window. */
 .reader.narrow:not(.immersive) .reader-index-head {
   position: static;
 }
@@ -227,6 +228,7 @@
   position: absolute;
   inset: 0;
   overflow: auto;
+  transition: top 0.2s;
   touch-action: pan-x pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -254,7 +256,7 @@
   height: 100%;
   border: none;
   background: #fff;
-  /* Taps and swipes go to the page under it. */
+  /* Taps and pinches go to the page under it. */
   pointer-events: none;
 }
 
@@ -309,6 +311,12 @@
 .reader-bar.static {
   position: relative;
   border-radius: var(--bs-modal-inner-border-radius) var(--bs-modal-inner-border-radius) 0 0;
+}
+
+/* Phones and tablets: while the bar shows, the score starts below it, so
+   the bar never covers the notes. */
+.reader-stage.bar-shown > .reader-paper {
+  top: 48px;
 }
 
 .reader-bar.hidden {
@@ -405,6 +413,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .reader-bar,
+  .reader-paper,
   .reader-section svg {
     transition: none;
   }

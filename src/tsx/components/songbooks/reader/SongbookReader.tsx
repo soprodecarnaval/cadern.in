@@ -107,7 +107,6 @@ function buildBook(items: NumberedSongbookItemViewModel[]) {
 
 const SONG_PARAM = "musica";
 const BAR_HIDE_MS = 3500;
-const SWIPE_MIN_PX = 50;
 const MAX_ZOOM = 4;
 
 // The primary pointer is a finger: phones and tablets, not laptops with a
@@ -137,8 +136,8 @@ const normalize = (s: string) =>
 /**
  * The public way to read a songbook: an index with collapsible sections is the
  * landing view; opening a song shows its score for the chosen instrument,
- * always in landscape. Swipe turns the page, a tap toggles the top bar, pinch
- * zooms. Phones show the score full screen and search through a drawer over
+ * always in landscape. The arrows change the song, a tap toggles the top bar,
+ * pinch zooms. Phones show the score full screen and search through a drawer over
  * it; wide screens open the score in a landscape modal over the index. With a
  * MIDI player, the top bar plays the part and a yellow band follows it.
  */
@@ -231,9 +230,8 @@ export function SongbookReader({
   }, []);
 
   // Desktop only: tablets get the phone layout (full-screen score, no modal)
-  // whatever their size. Measured against the height the wide reader would
-  // have (the viewport below the navbar), since the narrow index grows with
-  // its songs.
+  // whatever their size. Measured against the viewport below the navbar,
+  // since the index grows with its songs.
   const touch = useMediaQuery(TOUCH_QUERY);
   const wide =
     !touch && size.w >= 900 && size.w > Math.max(360, viewportH - top);
@@ -340,26 +338,26 @@ export function SongbookReader({
     hideSoon();
   }, [curNumber, curSection, setZoom, hideSoon]);
 
-  // Back on the index, keep the last opened song in view.
+  // Back on the index, keep the last opened song in view. The index scrolls
+  // with the page, so move it only if the song is off screen.
   useEffect(() => {
     if (curNumber === null) {
-      scrollToCurrent(indexListRef.current);
+      scrollToCurrent(indexListRef.current, true);
     }
   }, [curNumber]);
 
   // Gestures. Handlers read the latest values through a ref so the listeners
   // stay attached for as long as the score is open.
-  const lastSwipe = useRef(0);
-  const live = useRef({ go, rotated, setZoom });
-  live.current = { go, rotated, setZoom };
+  // When the last pinch ended: its lifted fingers aren't a tap.
+  const lastPinch = useRef(0);
+  const live = useRef({ rotated, setZoom });
+  live.current = { rotated, setZoom };
   const hasCur = cur !== null;
   useEffect(() => {
     const paper = paperEl;
     if (!paper) {
       return;
     }
-    let sx: number | null = null;
-    let sy = 0;
     let pinch: { d: number; z: number } | null = null;
 
     const local = (cx: number, cy: number): [number, number] => {
@@ -377,35 +375,9 @@ export function SongbookReader({
       );
     const clampZoom = (z: number) => Math.max(1, Math.min(MAX_ZOOM, z));
 
-    const start = (x: number, y: number) => {
-      sx = x;
-      sy = y;
-    };
-    const end = (x: number, y: number) => {
-      if (sx === null) {
-        return;
-      }
-      let dx = x - sx;
-      let dy = y - sy;
-      sx = null;
-      if (zoomRef.current > 1.05) {
-        return;
-      }
-      if (live.current.rotated) {
-        [dx, dy] = [dy, -dx];
-      }
-      if (Math.abs(dx) > SWIPE_MIN_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) {
-        lastSwipe.current = Date.now();
-        live.current.go(dx < 0 ? 1 : -1);
-      }
-    };
-
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
-        sx = null;
         pinch = { d: dist(e.touches), z: zoomRef.current };
-      } else if (e.touches.length === 1 && !pinch) {
-        start(e.touches[0].clientX, e.touches[0].clientY);
       }
     };
     const onTouchMove = (e: TouchEvent) => {
@@ -420,18 +392,14 @@ export function SongbookReader({
     };
     const onTouchEnd = (e: TouchEvent) => {
       if (pinch) {
-        lastSwipe.current = Date.now();
+        lastPinch.current = Date.now();
         if (e.touches.length === 0) {
           pinch = null;
         }
-        return;
       }
-      const t = e.changedTouches[0];
-      end(t.clientX, t.clientY);
     };
     const onTouchCancel = () => {
       pinch = null;
-      sx = null;
     };
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) {
@@ -443,16 +411,6 @@ export function SongbookReader({
         local(e.clientX, e.clientY),
       );
     };
-    const onMouseDown = (e: MouseEvent) => {
-      if (e.button === 0) {
-        start(e.clientX, e.clientY);
-      }
-    };
-    const onMouseUp = (e: MouseEvent) => {
-      if (e.button === 0) {
-        end(e.clientX, e.clientY);
-      }
-    };
     const onGestureStart = (e: Event) => e.preventDefault();
 
     paper.addEventListener("touchstart", onTouchStart, { passive: true });
@@ -460,8 +418,6 @@ export function SongbookReader({
     paper.addEventListener("touchend", onTouchEnd, { passive: true });
     paper.addEventListener("touchcancel", onTouchCancel);
     paper.addEventListener("wheel", onWheel, { passive: false });
-    paper.addEventListener("mousedown", onMouseDown);
-    paper.addEventListener("mouseup", onMouseUp);
     paper.addEventListener("gesturestart", onGestureStart);
     return () => {
       paper.removeEventListener("touchstart", onTouchStart);
@@ -469,8 +425,6 @@ export function SongbookReader({
       paper.removeEventListener("touchend", onTouchEnd);
       paper.removeEventListener("touchcancel", onTouchCancel);
       paper.removeEventListener("wheel", onWheel);
-      paper.removeEventListener("mousedown", onMouseDown);
-      paper.removeEventListener("mouseup", onMouseUp);
       paper.removeEventListener("gesturestart", onGestureStart);
     };
   }, [paperEl]);
@@ -497,7 +451,7 @@ export function SongbookReader({
   }, [hasCur, drawer, go]);
 
   const handlePaperClick = () => {
-    if (wide || Date.now() - lastSwipe.current < 400) {
+    if (wide || Date.now() - lastPinch.current < 400) {
       return;
     }
     const show = !bar;
@@ -764,10 +718,8 @@ export function SongbookReader({
         wide ? "wide" : "narrow",
         immersive ? "immersive" : "",
       ].join(" ")}
-      // Wide: the reader fills the viewport below the navbar, index and score
-      // side by side. Narrow: the index flows with the page, so the footer
-      // comes after the last song.
-      style={wide ? { height: `calc(100dvh - ${top}px)` } : undefined}
+      // The index flows with the page, so the footer comes after the last
+      // song; wide screens open the score in a modal over it.
     >
       {showIndex && (
         <aside className="reader-index" ref={indexListRef}>
@@ -778,7 +730,7 @@ export function SongbookReader({
         <div className="reader-main">
           <div
             ref={stageRef}
-            className="reader-stage"
+            className={`reader-stage${barShown ? " bar-shown" : ""}`}
             style={
               rotated
                 ? {
@@ -876,10 +828,18 @@ export function SongbookReader({
   );
 }
 
-function scrollToCurrent(container: HTMLElement | null) {
-  container
-    ?.querySelector('[aria-current="true"]')
-    ?.scrollIntoView({ block: "center" });
+function scrollToCurrent(container: HTMLElement | null, ifHidden = false) {
+  const row = container?.querySelector('[aria-current="true"]');
+  if (!row) {
+    return;
+  }
+  if (ifHidden) {
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top >= 0 && bottom <= window.innerHeight) {
+      return;
+    }
+  }
+  row.scrollIntoView({ block: "center" });
 }
 
 function SongIndex({
