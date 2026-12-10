@@ -230,3 +230,13 @@
 .enviar-review { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ds-space-2); margin-top: var(--ds-space-2); }
 .enviar-review ul { margin: 0; padding-left: 1.25rem; flex: 1 1 12rem; }
 .enviar-toast-action { padding: 0; white-space: nowrap; text-decoration: underline; }
+
+/* Tuba adaptation (016) */
+.enviar-low-brass {
+  margin-top: var(--ds-space-4);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border: var(--ds-border) solid var(--ds-ink);
+  border-radius: var(--ds-radius-surface);
+}
+.enviar-low-brass legend { float: none; width: auto; margin: 0 0 var(--ds-space-1); padding: 0 var(--ds-space-1); font-size: var(--ds-text); font-weight: var(--ds-weight-heading); }
+.enviar-low-brass .enviar-hint { margin: 0 0 var(--ds-space-2); }

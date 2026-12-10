@@ -6,6 +6,7 @@ import type { Part, ScoreSession } from "../../../lib/browserScore/types";
 import type { RunSmartFormatting } from "../../../lib/smartFormatting/types";
 import { applySmartFormatting, initialState, partRows, undoSmartFormatting, withInstrument, type EnviarState } from "./enviarState";
 import { EnviarPageView, type EnviarPageViewProps } from "./EnviarPageView";
+import { lowBrassOffer, withAdaptedRows, type LowBrassChoice } from "./lowBrassState";
 
 const rows = partRows([
   { ordinal: 1, name: "Flauta", instruments: [{ id: "flute", soundId: "wind.flutes.flute", longName: "Flauta", shortName: "Fl." }] },
@@ -630,5 +631,125 @@ export const SmartFormattingResult: Story = {
     await expect(body.queryByText(/partes ajustadas/)).toBeNull();
     await userEvent.click(canvas.getByRole("tab", { name: "Trompete" }));
     await expect(canvas.getByRole("spinbutton", { name: "Tamanho da pauta (mm)" })).toHaveValue("1,45");
+  },
+};
+
+// Tuba adaptation (016). The score has a B♭ tuba and no bombardino or tuba E♭.
+const lowBrassParts = [{ ordinal: 3, instruments: [{ id: "bb-tuba", soundId: "brass.tuba", longName: "Tuba B♭", shortName: "Tba." }] }];
+const lowBrassHandlers = { offer: lowBrassOffer(rows, lowBrassParts), working: false, error: null, onChange: fn() };
+// Notes moved per adapted part, as the fixture "session" reports them.
+const MOVED = { bombardino: 14, "tuba eb": 2 } as const;
+const adaptedState = (choice: LowBrassChoice, current: EnviarState): EnviarState => ({
+  ...current,
+  lowBrass: choice,
+  rows: withAdaptedRows(current.rows, choice.targets.map((target, index) => ({ ordinal: 5 + index, target, moved: MOVED[target] }))),
+  previews: current.step === "formatacao"
+    ? { ...current.previews, ...Object.fromEntries(choice.targets.map((_, index) => [5 + index, preview(5 + index)])) }
+    : current.previews,
+});
+
+function LowBrassHarness({ args }: { args: EnviarPageViewProps }) {
+  const [current, setCurrent] = useState(args.state);
+  const handlers = args.lowBrass!;
+  return <EnviarPageView {...args} state={current} onEditing={(editing) => setCurrent((value) => ({ ...value, editing }))}
+    lowBrass={{ ...handlers, onChange: (choice) => { handlers.onChange(choice); setCurrent((value) => adaptedState(choice, value)); } }} />;
+}
+
+export const LowBrassAdaptationOffered: Story = {
+  args: { state: state({ step: "partes" }), lowBrass: lowBrassHandlers },
+  render: function Render(args) { return <LowBrassHarness args={args} />; },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const group = canvas.getByRole("group", { name: "Adaptar a tuba" });
+    await expect(group).toHaveAccessibleDescription(/sobem ou descem uma oitava/);
+    const bombardino = within(group).getByRole("checkbox", { name: "Bombardino" });
+    await expect(bombardino).not.toBeChecked();
+    await expect(within(group).getByRole("checkbox", { name: "Tuba E♭" })).not.toBeChecked();
+    // One tuba part: no source to pick.
+    await expect(within(group).queryByLabelText("Parte de origem")).toBeNull();
+    await userEvent.click(bombardino);
+    await expect(args.lowBrass?.onChange).toHaveBeenCalledWith({ source: 3, targets: ["bombardino"] });
+    await expect(canvas.getByRole("rowheader", { name: /Bombardino/ })).toHaveTextContent("14 notas oitavadas");
+    await expect(canvas.getByLabelText("Enviar Bombardino")).toBeChecked();
+    await userEvent.click(bombardino);
+    await expect(canvas.queryByRole("rowheader", { name: /Bombardino/ })).toBeNull();
+  },
+};
+
+export const LowBrassAdaptationChecked: Story = {
+  args: { state: adaptedState({ source: 3, targets: ["bombardino", "tuba eb"] }, state({ step: "partes" })), lowBrass: lowBrassHandlers },
+  render: function Render(args) { return <LowBrassHarness args={args} />; },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("checkbox", { name: "Bombardino" })).toBeChecked();
+    await expect(canvas.getByRole("checkbox", { name: "Tuba E♭" })).toBeChecked();
+    await expect(canvas.getByRole("rowheader", { name: /Tuba E♭/ })).toHaveTextContent("2 notas oitavadas");
+    // An adapted part keeps its instrument.
+    await expect(canvas.queryByLabelText("Instrumento de Bombardino")).toBeNull();
+  },
+};
+
+export const LowBrassAdaptationSeveralTubas: Story = {
+  args: {
+    state: state({ step: "partes" }),
+    lowBrass: { ...lowBrassHandlers, offer: { sources: [{ ordinal: 3, name: "Tuba" }, { ordinal: 6, name: "Tuba 2" }], targets: ["bombardino", "tuba eb"] } },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.selectOptions(canvas.getByLabelText("Parte de origem"), "Tuba 2");
+    await expect(args.lowBrass?.onChange).toHaveBeenCalledWith({ source: 6, targets: [] });
+  },
+};
+
+// The score already has a bombardino: only the tuba E♭ is offered.
+export const LowBrassAdaptationTargetPresent: Story = {
+  args: { state: state({ step: "partes" }), lowBrass: { ...lowBrassHandlers, offer: { sources: [{ ordinal: 3, name: "Tuba" }], targets: ["tuba eb"] } } },
+  play: async ({ canvasElement }) => {
+    const group = within(canvasElement).getByRole("group", { name: "Adaptar a tuba" });
+    await expect(within(group).getAllByRole("checkbox").map((box) => box.closest("label")?.textContent)).toEqual(["Tuba E♭"]);
+  },
+};
+
+export const LowBrassAdaptationFlagOff: Story = {
+  args: { state: state({ step: "partes" }) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("group", { name: "Adaptar a tuba" })).toBeNull();
+  },
+};
+
+export const LowBrassAdaptationWorking: Story = {
+  args: { state: { ...state({ step: "partes" }), lowBrass: { source: 3, targets: ["bombardino"] } }, lowBrass: { ...lowBrassHandlers, working: true } },
+  play: async ({ canvasElement }) => {
+    const group = within(canvasElement).getByRole("group", { name: "Adaptar a tuba" });
+    await expect(within(group).getByRole("checkbox", { name: "Bombardino" })).toBeDisabled();
+    await expect(within(group).getByRole("status")).toHaveTextContent("Adaptando a tuba…");
+  },
+};
+
+export const LowBrassAdaptationFailed: Story = {
+  args: {
+    state: state({ step: "partes" }),
+    lowBrass: { ...lowBrassHandlers, error: "Não foi possível adaptar a tuba. As outras partes podem ser enviadas." },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("Não foi possível adaptar a tuba");
+    await expect(canvas.getByRole("button", { name: "Continuar" })).toBeEnabled();
+  },
+};
+
+// A reformat from the stored MusicXML skips Partes: the option is in Formatação.
+export const LowBrassAdaptationReformat: Story = {
+  args: {
+    context: { projectId: "bloco-exemplo", scoreId: "cilada", baseRevisionId: "r1", mode: "reformat" },
+    state: state({ step: "formatacao", partsFromRevision: true, previews: { 1: preview(1), 2: preview(2), 3: preview(3) } }),
+    lowBrass: lowBrassHandlers,
+  },
+  render: function Render(args) { return <LowBrassHarness args={args} />; },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Tuba E♭" }));
+    const tab = await canvas.findByRole("tab", { name: /Tuba E♭/ });
+    await expect(tab).toHaveTextContent("Adaptada");
   },
 };
