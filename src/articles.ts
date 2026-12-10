@@ -287,27 +287,8 @@ export function articlePath(article: Article): string {
   return articleRoute(article.slug);
 }
 
-// Placeholders until the articles are written: their pages don't exist yet.
-// Without an `imageUrl` the image area shows as a grey box.
-const placeholderCards: ArticleCard[] = [
-  {
-    title: "Como montar o caderninho do seu bloco",
-    summary:
-      "Um passo a passo da busca de partituras até o PDF pronto para imprimir e levar para a rua.",
-    href: "/artigos/como-montar-o-caderninho",
-    kicker: "Guias",
-  },
-  {
-    title: "Formatando partituras com a extensão para Musescore",
-    summary:
-      "Como deixar suas partituras no padrão do cadern.in antes de enviá-las para o acervo.",
-    href: "/artigos/extensao-musescore",
-    kicker: "Guias",
-  },
-];
-
-/** The articles that have pages, as cards. */
-export const publishedArticleCards: ArticleCard[] = articles.map(
+/** Every article, as cards. */
+export const articleCards: ArticleCard[] = articles.map(
   (article) => ({
     title: article.title,
     summary: article.deck ?? "",
@@ -317,12 +298,6 @@ export const publishedArticleCards: ArticleCard[] = articles.map(
     date: article.date,
   }),
 );
-
-/** Written articles first, then the placeholders. */
-export const articleCards: ArticleCard[] = [
-  ...publishedArticleCards,
-  ...placeholderCards,
-];
 
 function firstImage(article: Article): string | undefined {
   for (const block of article.body) {
