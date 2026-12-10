@@ -6,6 +6,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { sendAuthActionEmail } from "./authEmail";
 import { deliverInvitationEmail } from "./invitationEmail";
+import { recordSongbookAccessHandler } from "./songbookAccess";
 import { transferProjectOwnershipHandler } from "./projectAdministration";
 import {
   claimProjectInvitationsHandler,
@@ -27,6 +28,11 @@ setGlobalOptions({ region: "southamerica-east1", maxInstances: 10 });
 export { swapSongbookEntryToFork } from "./swapSongbookEntry";
 export { changeScoreReviewRequest } from "./scoreReviewRequests";
 export { saveFeaturedSongbooks } from "./saveFeaturedSongbooks";
+
+export const recordSongbookAccess = onCall(async ({ data }) => {
+  await recordSongbookAccessHandler(data);
+  return null;
+});
 
 export const transferProjectOwnership = onCall(async ({ auth, data }) => {
   await transferProjectOwnershipHandler(auth?.uid, data);

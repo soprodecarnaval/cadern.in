@@ -90,6 +90,19 @@ describe("homepage curation", () => {
     }
   });
 
+  it("lets anyone read songbook access counts but no one write them", async () => {
+    await seed((db) => setDoc(doc(db, "songbookStats", "public"), { accessCount: 3 }));
+    const snap = await assertSucceeds(getDoc(doc(as(null), "songbookStats", "public")));
+    expect(snap.data()).toEqual({ accessCount: 3 });
+    await assertSucceeds(getDocs(collection(as(null), "songbookStats")));
+    for (const uid of [null, OWNER, ADMIN]) {
+      const ref = doc(as(uid), "songbookStats", "public");
+      await assertFails(setDoc(ref, { accessCount: 4 }));
+      await assertFails(setDoc(doc(as(uid), "songbookStats", "other"), { accessCount: 1 }));
+      await assertFails(deleteDoc(ref));
+    }
+  });
+
   it("authorizes each carousel read independently of stale saved IDs", async () => {
     await seedProject(testEnv());
     await seed(async (db) => {

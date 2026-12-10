@@ -71,6 +71,14 @@ service cloud.firestore {
       allow list, write: if false; // Writes go through saveFeaturedSongbooks.
     }
 
+    // How often each published songbook was opened, for the Biblioteca's
+    // "Mais acessados" order. Public counts; writes go through
+    // recordSongbookAccess.
+    match /songbookStats/{songbookId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Dedicated public identity, not the rest of the operational metadata.
     match /_meta/site {
       allow get: if true;

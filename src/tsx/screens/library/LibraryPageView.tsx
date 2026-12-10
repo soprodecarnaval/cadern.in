@@ -21,11 +21,14 @@ import search from "../../../assets/brand/search.svg";
 import "../landing/LandingPage.css";
 import "./LibraryPage.css";
 
-/** A published songbook, its project's name and, once loaded, its covers:
-    the representative one and each instrument's. `coversLoaded` tells a
-    songbook without a cover from one whose cover is still loading. */
+/** A published songbook, its project's name, how often it was opened and,
+    once loaded, its covers: the representative one and each instrument's.
+    `coversLoaded` tells a songbook without a cover from one whose cover is
+    still loading. */
 export type LibrarySongbook = WithId<SongbookDoc> & {
   projectTitle: string;
+  /** Visits to its page; missing means none counted. */
+  accessCount?: number;
   coverUrl?: string;
   coverUrls?: CoverUrls;
   coversLoaded?: boolean;
@@ -39,9 +42,8 @@ export type LibrarySongbooks =
 type Order = "newest" | "mostAccessed" | "oldest" | "title";
 
 const ORDERS: { value: Order; label: string }[] = [
+  { value: "mostAccessed", label: "Mais acessados" },
   { value: "newest", label: "Mais recentes" },
-  // Hidden until something counts songbook accesses (see compare below).
-  // { value: "mostAccessed", label: "Mais acessados" },
   { value: "oldest", label: "Mais antigos" },
   { value: "title", label: "Título (A–Z)" },
 ];
@@ -90,7 +92,7 @@ export function LibraryPageView({
       setInstrument(ANY_INSTRUMENT);
     }
   };
-  const [order, setOrder] = useState<Order>("newest");
+  const [order, setOrder] = useState<Order>("mostAccessed");
 
   // With an instrument chosen, its cover replaces the representative one
   // where it has one.
@@ -245,12 +247,17 @@ function LibraryCaderno({ songbook }: { songbook: LibrarySongbook }) {
   );
 }
 
-/** By last update (newest or oldest first) or by title.
-    TODO: nothing counts songbook accesses yet, so "Mais acessados" shows the
-    newest first until a counter exists. */
+/** By last update (newest or oldest first), by title, or by visits to the
+    songbook's page, most first, ties newest first. */
 function compare(a: LibrarySongbook, b: LibrarySongbook, order: Order): number {
   if (order === "title") {
     return a.title.localeCompare(b.title, "pt-BR");
+  }
+  if (order === "mostAccessed") {
+    const accesses = (b.accessCount ?? 0) - (a.accessCount ?? 0);
+    if (accesses !== 0) {
+      return accesses;
+    }
   }
   const diff = a.updatedAt.toMillis() - b.updatedAt.toMillis();
   return order === "oldest" ? diff : -diff;
