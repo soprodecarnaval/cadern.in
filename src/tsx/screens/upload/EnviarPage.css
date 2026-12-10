@@ -240,3 +240,4 @@
 }
 .enviar-low-brass legend { float: none; width: auto; margin: 0 0 var(--ds-space-1); padding: 0 var(--ds-space-1); font-size: var(--ds-text); font-weight: var(--ds-weight-heading); }
 .enviar-low-brass .enviar-hint { margin: 0 0 var(--ds-space-2); }
+.enviar-parts th .enviar-part-note { font-weight: var(--ds-weight-body); }

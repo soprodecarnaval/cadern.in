@@ -749,7 +749,7 @@ export const LowBrassAdaptationReformat: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("checkbox", { name: "Tuba E♭" }));
-    const tab = await canvas.findByRole("tab", { name: /Tuba E♭/ });
+    const tab = await canvas.findByRole("tab", { name: /Tuba Eb/ });
     await expect(tab).toHaveTextContent("Adaptada");
   },
 };

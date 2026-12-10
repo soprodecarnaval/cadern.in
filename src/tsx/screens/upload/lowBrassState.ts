@@ -6,7 +6,9 @@ import type { Part } from "../../../lib/browserScore/types";
 import { pirataInstrument } from "../../../lib/instruments";
 import type { PartRow } from "./enviarState";
 
-export type LowBrassTarget = "bombardino" | "tuba eb";
+import type { LowBrassTarget } from "../../../lib/scoreRender/lowBrassAdaptation";
+
+export type { LowBrassTarget };
 export const LOW_BRASS_TARGETS: readonly LowBrassTarget[] = ["bombardino", "tuba eb"];
 
 /** What the user asked for: the tuba part to adapt (by ordinal) and the instruments to adapt it to. */
@@ -73,6 +75,6 @@ export function withAdaptedRows(rows: readonly PartRow[], adapted: readonly Adap
   ];
 }
 
-/** The note under an adapted part's name. */
+/** The note under an adapted part's name: how many notes moved an octave. */
 export const adaptationNote = (moved: number) =>
-  `Adaptada da tuba · ${moved === 0 ? "nenhuma nota oitavada" : moved === 1 ? "1 nota oitavada" : `${moved} notas oitavadas`}`;
+  moved === 0 ? "Nenhuma nota oitavada" : moved === 1 ? "1 nota oitavada" : `${moved} notas oitavadas`;
