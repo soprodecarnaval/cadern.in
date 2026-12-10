@@ -263,6 +263,7 @@ export const exportScoreFolder = (options: RunExportOptions): ExportResult => {
       version: METAJSON_VERSION,
       ...(source ? { source } : {}),
       composer: options.metadata.composer,
+      arranger: options.metadata.arranger,
       previousSource: options.metadata.previousSource,
       poet: options.metadata.poet,
       // The part name, as MuseScore titles the generated part — that is what

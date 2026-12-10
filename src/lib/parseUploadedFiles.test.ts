@@ -12,6 +12,7 @@ const v2Metajson = (parts: unknown[]) =>
     JSON.stringify({
       version: METAJSON_VERSION,
       composer: "Zé",
+      arranger: "Ana",
       previousSource: "Trecho 2",
       poet: "marcha, junina",
       parts,
@@ -36,6 +37,7 @@ describe("parseUploadedFiles — metajson v2", () => {
     ]);
 
     expect(parsed.parts).toHaveLength(1);
+    expect(parsed.arranger).toBe("Ana");
     const part = parsed.parts[0];
     expect(part.name).toBe("All your base are belong to us 💸🤠 11/22");
     expect(part.basename).toBe(`${TITLE}-trompete-a`);

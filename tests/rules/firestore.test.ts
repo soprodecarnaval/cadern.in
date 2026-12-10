@@ -594,6 +594,28 @@ describe("score revisions", () => {
     await assertSucceeds(commitBatch(as(EDITOR), revision("1")).commit());
   });
 
+  it("keeps the arranger in cachedMetadata only, like commitScoreRevision", async () => {
+    await seedLatest();
+    const withArranger = { ...META, arranger: "Ana" };
+    const commit = (topLevel: Record<string, unknown>) => {
+      const db = as(EDITOR);
+      const data = { ...revision("1"), metadata: withArranger };
+      const batch = writeBatch(db);
+      batch.set(newRef(db, "2"), data);
+      batch.set(legacyRef(db, "2"), { ...data, isLatest: true });
+      batch.update(legacyRef(db, "1"), { isLatest: false });
+      batch.update(doc(db, "scores", SCORE), {
+        latestRevisionId: "2",
+        cachedMetadata: withArranger,
+        ...topLevel,
+      });
+      return batch.commit();
+    };
+    // The legacy top-level copy takes no new fields.
+    await assertFails(commit(withArranger));
+    await assertSucceeds(commit(META));
+  });
+
   it("lets an editor add the first revision of a new score", async () => {
     await seedProject(testEnv());
     await seed((db) =>

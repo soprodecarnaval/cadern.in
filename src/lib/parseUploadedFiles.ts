@@ -27,6 +27,8 @@ export interface ParsedPart {
 export interface ParsedScore {
   title: string;
   composer: string;
+  /** "Arranjador"; empty when the file names none. */
+  arranger?: string;
   sub: string;
   tags: string[];
   parts: ParsedPart[];
@@ -39,6 +41,7 @@ export interface ParsedScore {
 
 interface MetajsonFields {
   composer: string;
+  arranger: string;
   sub: string;
   tags: string[];
 }
@@ -51,10 +54,12 @@ interface ReadMetajson {
 
 const metajsonFields = (data: {
   composer?: string;
+  arranger?: string;
   previousSource?: string;
   poet?: string;
 }): MetajsonFields => ({
   composer: data.composer ?? "",
+  arranger: data.arranger ?? "",
   sub: data.previousSource ?? "",
   tags: data.poet?.split(",").map((t: string) => t.trim()) ?? [],
 });
@@ -84,7 +89,7 @@ export async function parseUploadedFiles(files: File[]): Promise<ParsedScore> {
   const fileMap = new Map<string, File>();
 
   let title = "";
-  let meta: MetajsonFields = { composer: "", sub: "", tags: [] };
+  let meta: MetajsonFields = { composer: "", arranger: "", sub: "", tags: [] };
   let manifest: Metajson | null = null;
   let msczFile: File | undefined;
 
@@ -136,6 +141,7 @@ export async function parseUploadedFiles(files: File[]): Promise<ParsedScore> {
   return {
     title,
     composer: meta.composer,
+    arranger: meta.arranger,
     sub: meta.sub,
     tags: meta.tags,
     parts: [],
@@ -207,6 +213,7 @@ function buildFromManifest(
   return {
     title,
     composer: meta.composer,
+    arranger: meta.arranger,
     sub: meta.sub,
     tags: meta.tags,
     parts,

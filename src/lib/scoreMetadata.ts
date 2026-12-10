@@ -27,6 +27,7 @@ export function resolveScoreMetadata(score: ScoreMetadataSource): ScoreMetadata 
   return {
     title: override.title ?? uploaded.title,
     composer: override.composer ?? uploaded.composer,
+    arranger: override.arranger ?? uploaded.arranger,
     sub: override.sub ?? uploaded.sub,
     tags: override.tags ?? uploaded.tags,
   };

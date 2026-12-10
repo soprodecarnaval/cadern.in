@@ -8,6 +8,8 @@ import { readScoreXml } from "./msczArchive";
 export interface MetadataTags {
   title: string;
   composer: string;
+  /** "Arranjador". */
+  arranger: string;
   previousSource: string;
   poet: string;
 }
@@ -15,6 +17,7 @@ export interface MetadataTags {
 const TAG_NAMES: Array<[keyof MetadataTags, string]> = [
   ["title", "workTitle"],
   ["composer", "composer"],
+  ["arranger", "arranger"],
   ["previousSource", "source"],
   ["poet", "lyricist"],
 ];
@@ -66,6 +69,16 @@ const updateXml = (xml: string, tags: MetadataTags): string => {
   }
 
   return new XMLSerializer().serializeToString(document);
+};
+
+/** A score property (MuseScore's metaTag) as saved in the .mscz; "" if absent. */
+export const readMetaTag = (msczPath: string, tagName: string): string => {
+  const { xml } = findScoreDocument(new AdmZip(msczPath));
+  const document = new DOMParser().parseFromString(xml, "application/xml");
+  const tag = Array.from(document.getElementsByTagName("metaTag")).find(
+    (node) => node.getAttribute("name") === tagName,
+  );
+  return tag?.textContent?.trim() ?? "";
 };
 
 export const writeMetaTags = (msczPath: string, tags: MetadataTags): void => {

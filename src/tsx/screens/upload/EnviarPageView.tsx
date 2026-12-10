@@ -250,10 +250,10 @@ function DataStep({ state, onMetadata, onStep }: Pick<EnviarPageViewProps, "stat
   // Tags are typed as one comma-separated line; the text is kept as typed.
   const [tagsText, setTagsText] = useState(metadata.tags.join(", "));
   const problem = metadataProblem(metadata);
-  const field = (key: "title" | "composer" | "sub", label: string, hint?: string) => (
+  const field = (key: "title" | "composer" | "arranger" | "sub", label: string, hint?: string) => (
     <div className="enviar-field">
       <label htmlFor={`enviar-${key}`}>{label}</label>
-      <Input id={`enviar-${key}`} value={metadata[key]} required={key === "title"}
+      <Input id={`enviar-${key}`} value={metadata[key] ?? ""} required={key === "title"}
         aria-describedby={hint ? `enviar-${key}-hint` : undefined}
         onChange={(event) => onMetadata({ ...metadata, [key]: event.target.value })} />
       {hint && <p id={`enviar-${key}-hint`} className="enviar-hint">{hint}</p>}
@@ -266,6 +266,7 @@ function DataStep({ state, onMetadata, onStep }: Pick<EnviarPageViewProps, "stat
       <form id="enviar-data-form" className="enviar-data" onSubmit={(event) => { event.preventDefault(); if (!problem) {onStep("formatacao");} }}>
         {field("title", "Título")}
         {field("composer", "Compositor")}
+        {field("arranger", "Arranjador")}
         {field("sub", "Letra")}
         <div className="enviar-field">
           <label htmlFor="enviar-tags">Tags</label>

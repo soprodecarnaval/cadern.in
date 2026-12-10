@@ -35,7 +35,7 @@ describe("exportScore", () => {
         msczPath: "test-scores/all-instruments.mscz",
         title: "Canção: teste",
         selectedParts: [{ id: "1", name: "Trumpet", scoreIndex: 0, instrument: "trompete" as const }],
-        metadata: { title: "Canção: teste", composer: "", previousSource: "", poet: "" },
+        metadata: { title: "Canção: teste", composer: "", arranger: "", previousSource: "", poet: "" },
         destinationDirectory: directory,
       };
       const result = exportScoreFolder(options);
