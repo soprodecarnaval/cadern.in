@@ -32,6 +32,11 @@ export type Part = {
     instruments: readonly PartInstrument[];
     /** `instruments[].id`, or the sound id when an instrument has no MuseScore id. */
     instrumentIds: readonly string[];
+    /**
+     * Set on parts added with `addMusicXmlParts` (056): the part's id in the host MusicXML it is
+     * drawn from. Engine parts leave it out.
+     */
+    musicXmlPartId?: string;
 };
 export type PartCatalog = { revision: Revision; parts: readonly Part[]; coverage: 'complete' | 'incomplete' | 'unknown'; warnings: readonly Warning[] };
 export type View = { kind: 'score' } | { kind: 'part'; partId: PartId };
@@ -175,6 +180,18 @@ export interface ScoreSession {
      * them again: for hosts whose partTransform or partLayout output changed.
      */
     invalidate(view?: View): void;
+    /**
+     * Add parts that exist only in a MusicXML of the host's, such as the adapted low brass (056):
+     * `musicXml` is a full score that holds them, `parts` their ids there. They join the catalog after
+     * the engine's parts, with the next ordinals, `origin: 'generated'` and `musicXmlPartId` set, and
+     * draw (through the partTransform and partLayout), play and measure like the others; their MIDI is
+     * their playback (part playback must be on). The engine's parts, the score MIDI and exportMusicXml
+     * are unchanged. Calling it again replaces them and draws them again; a part with the same
+     * MusicXML id keeps its catalog id. No parts clears them, and then `musicXml` is not read. The
+     * revision is unchanged. Bad input fails with INVALID_INPUT. Optional: hosts check for it.
+     */
+    addMusicXmlParts?(input: { musicXml: string; parts: readonly { musicXmlPartId: string; name: string; instruments?: readonly PartInstrument[] }[] },
+        options?: Operation): Promise<PartCatalog>;
     /** Full-score MusicXML (partwise, uncompressed) with every instrument part. */
     exportMusicXml(options: Operation & { expectedRevision: Revision }): Promise<MusicXmlExport>;
     hitTest(...args: unknown[]): Promise<never>;
