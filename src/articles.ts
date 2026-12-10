@@ -43,6 +43,77 @@ const IMAGES = "/assets/articles/cadernin-wanda";
 
 export const articles: Article[] = [
   {
+    slug: "novo-pirata-trompete",
+    kicker: "Notícias",
+    title: "Vem aí um novo pirata para o trompete!",
+    deck: "A partir de 2027, o pirata de trompete do caderninho do Carnaval de BH muda de digitação para posição.",
+    author: "Equipe cadern.in",
+    date: "2026-12-10",
+    body: [
+      {
+        type: "figure",
+        src: "/assets/articles/novo-pirata-trompete/trompete-no-cortejo.jpg",
+        alt: "Trompetista com máscara preta e lenço laranja tocando no cortejo, com o caderninho preso ao trompete, aberto na música 31.",
+        size: "text",
+      },
+      {
+        type: "paragraph",
+        text: "A partir de 2027 o caderninho do Carnaval de BH, irá mudar o pirata de trompete de digitação para posição. Para os demais instrumentos não haverá nenhuma alteração.",
+      },
+      { type: "heading", text: "O que é o pirata mesmo?" },
+      {
+        type: "paragraph",
+        text: "Se você toca em alguma fanfarra e já se apoiou nesses numerozinhos salvadores no meio de cortejo, sabe bem o que estamos falando e da importância que ele tem! É ele que deixa mais gente participar do rolê!",
+      },
+      {
+        type: "paragraph",
+        text: "Para quem não sabe, o pirata são aqueles números que a gente coloca em cima das notas pra ajudar quem está começando, ou quem não quer/precisa ler partitura tradicional. Esses números indicam quais pistos apertar ou qual posição da vara usar no trombone para o som sair.",
+      },
+      { type: "heading", text: "Por que estamos fazendo essa mudança?" },
+      { type: "paragraph", text: "Por três motivos principais:" },
+      {
+        type: "list",
+        items: [
+          "**Menos colisão na formatação:** o pirata por digitação costuma gerar muita colisão visual entre os elementos na partitura/folha, deixando a leitura apertada e confusa justamente quando você precisa bater o olho rápido.",
+          "**Legibilidade:** depois que todo mundo pegar a nova posição, ela funciona tão bem quanto a anterior, ou até melhor, já que permite números maiores e mais claros na página.",
+          "**Ponte para a notação tradicional:** pensar por posição aproxima todo mundo um pouco mais das referências musicais tradicionais, o que torna a leitura de cada pessoa mais versátil com o tempo.",
+        ],
+      },
+      {
+        type: "paragraph",
+        text: "Essa notação já vem sendo adotada em outros lugares como, por exemplo, no Rio de Janeiro (obrigado pelas dicas, Arre@!).",
+      },
+      { type: "heading", text: "Qual é a mudança na prática?" },
+      {
+        type: "paragraph",
+        text: "Na prática, isso significa que quem usa o pirata do trompete passará por um período de readaptação. Quem já tinha decorado a lógica antiga vai ter que reaprender a ler os novos números. Sabemos que mexer nisso gera atrito porque mudança de hábito sempre é uma fricção para quem quer tocar sem muito esforço, mas, depois que todo mundo acostumar vai ser tão bom quanto, ou até melhor, pois os números ficarão maiores e mais claros na página!",
+      },
+      {
+        type: "paragraph",
+        text: "Aqui vai uma colinha para ajudar vocês a guardarem (anotem ela!):",
+      },
+      {
+        type: "list",
+        items: [
+          "**Posição 1:** 0 dedos",
+          "**Posição 2:** dedo 2",
+          "**Posição 3:** dedo 1",
+          "**Posição 4:** dedos 12",
+          "**Posição 5:** dedos 23",
+          "**Posição 6:** dedos 13",
+          "**Posição 7:** dedos 123",
+        ],
+      },
+      {
+        type: "figure",
+        src: "/assets/articles/novo-pirata-trompete/tabela-trompete-bb.png",
+        alt: "Tabela de referência para Trompete Bb relacionando posições, cifras, digitação e notas na pauta: 1ª posição, C, digitação 0, Dó; 2ª, B, 2, Si; 3ª, Bb, 1, Si bemol; 4ª, A, 12, Lá; 5ª, Ab, 23, Lá bemol; 6ª, G, 13, Sol; 7ª, F#/Gb, 123, Fá sustenido/Sol bemol.",
+        caption: "Tabela de referência para Trompete Bb relacionando posições, cifras, digitação e notas na pauta.",
+        size: "text",
+      },
+    ],
+  },
+  {
     slug: "novo-site",
     kicker: "Notícias",
     title: "O novo site do Cadern.in está no ar! Monte seu caderninho e bora pra rua!",
