@@ -51,6 +51,19 @@ export function representativeCoverUrl(
 export type CoverUrls = Partial<Record<Instrument, string>>;
 
 /**
+ * One instrument's cover picked at random, so a page shows the different
+ * instruments' covers across visits; undefined without covers. `random`
+ * returns a number in [0, 1), as Math.random does.
+ */
+export function randomCoverUrl(
+  coverUrls: CoverUrls | undefined,
+  random: () => number = Math.random,
+): string | undefined {
+  const urls = Object.values(coverUrls ?? {}).filter((url): url is string => !!url);
+  return urls.length ? urls[Math.floor(random() * urls.length)] : undefined;
+}
+
+/**
  * The songbook with its current revision's covers: `coverUrls` per instrument
  * and `coverUrl`, the representative one. Without covers, or if the revision
  * fails to load, it comes back without them.

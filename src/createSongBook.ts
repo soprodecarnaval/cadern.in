@@ -167,7 +167,8 @@ function drawCoverPage(doc: PDFKit.PDFDocument, opts: CreateSongBookOptions) {
   const promises: Promise<void>[] = [];
 
   if (coverImageUrl != "") {
-    promises.push(drawImage(doc, coverImageUrl, 0));
+    // A cover in another proportion fills the page, cropped at the edges.
+    promises.push(drawImage(doc, coverImageUrl, 0, "fill"));
     doc
       .fontSize(COVER_LAYOUT.titleFontSize)
       .text(title.toUpperCase(), COVER_LAYOUT.textX, COVER_LAYOUT.titleY)
@@ -276,18 +277,25 @@ const loadImageBytes = async (url: string): Promise<ArrayBuffer | string> => {
   return loadImage(url);
 };
 
+/** Draws an image centered on a page: whole inside it ("fit"), or covering it
+    and cropped at the page's edges ("fill"). */
 const drawImage = (
   doc: PDFKit.PDFDocument,
   imageUrl: string,
   pageNumber: number,
+  mode: "fit" | "fill" = "fit",
 ): Promise<void> => {
   return loadImageBytes(imageUrl).then((img) => {
     doc.switchToPage(pageNumber);
-    doc.image(img, 0, 0, {
-      fit: [pageWidth, pageHeight],
-      align: "center",
-      valign: "center",
-    });
+    const page: [number, number] = [pageWidth, pageHeight];
+    if (mode === "fit") {
+      doc.image(img, 0, 0, { fit: page, align: "center", valign: "center" });
+      return;
+    }
+    doc.save();
+    doc.rect(0, 0, pageWidth, pageHeight).clip();
+    doc.image(img, 0, 0, { cover: page, align: "center", valign: "center" });
+    doc.restore();
   });
 };
 

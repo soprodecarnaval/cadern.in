@@ -11,12 +11,13 @@ const coverUrl = `data:image/svg+xml,${encodeURIComponent(
     'font-weight="700" text-anchor="middle">CAPA</text></svg>',
 )}`;
 
+// Covers have loaded: songbooks without one show the placeholder cover.
 const songbooks = [
   { ...songbook, coverUrl },
   { ...songbook, id: "bloco-exemplo~ensaio", slug: "ensaio", title: "Ensaios de janeiro" },
   { ...songbook, id: "bloco-exemplo~marchinhas", slug: "marchinhas", title: "Marchinhas clássicas", coverUrl },
   { ...songbook, id: "bloco-exemplo~frevo", slug: "frevo", title: "Frevos" },
-];
+].map((item) => ({ ...item, coversLoaded: true }));
 
 const meta = {
   title: "Screens/LandingPage",
@@ -62,6 +63,28 @@ export const AccountMenuOpen: Story = {
 export const Legacy: Story = { args: { collabEnabled: false } };
 export const LoadingSongbooks: Story = {
   args: { songbooks: { status: "loading" } },
+};
+export const CoversLoading: Story = {
+  args: {
+    songbooks: {
+      status: "ready",
+      items: songbooks.map((item) => ({ ...item, coverUrl: undefined, coversLoaded: false })),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    // Until covers load, no placeholder: the title on a blank notebook.
+    await expect(canvasElement.querySelector(".placeholder-cover")).toBeNull();
+    await expect(within(canvasElement).getAllByText("Frevos").length).toBeGreaterThan(0);
+  },
+};
+export const PlaceholderCovers: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const frevos = canvas.getByRole("link", { name: "Frevos" });
+    await expect(frevos.querySelector(".placeholder-cover")).toHaveTextContent(/Frevos/i);
+    const marchinhas = canvas.getByRole("img", { name: "Marchinhas clássicas" });
+    await expect(marchinhas.closest(".landing-caderno")?.querySelector(".placeholder-cover")).toBeNull();
+  },
 };
 export const NoSongbooks: Story = {
   args: { songbooks: { status: "ready", items: [] } },

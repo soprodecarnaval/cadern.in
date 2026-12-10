@@ -3,7 +3,7 @@ import { useAuth } from "../../../auth";
 import { FEATURE_FLAG_COLLAB_FLOW as collabEnabled } from "../../../featureFlags";
 import { getHomeSongbooks } from "../../../lib/featuredSongbooks";
 import { useCaderninUid } from "../../../lib/siteIdentity";
-import { withCovers } from "../../../lib/songbookCovers";
+import { randomCoverUrl, withCovers } from "../../../lib/songbookCovers";
 import { useCollectionContext } from "../../../useCollectionContext";
 // Only articles with pages: the placeholders would lead to "not found".
 import { publishedArticleCards as articles } from "../../../articles";
@@ -32,7 +32,15 @@ export function LandingPage(props: {
         setSongbooks({ status: "ready", items });
         const covered = await Promise.all(items.map(withCovers));
         if (!cancelled) {
-          setSongbooks({ status: "ready", items: covered });
+          setSongbooks({
+            status: "ready",
+            // A random instrument's cover each visit, not always the first.
+            items: covered.map((songbook) => ({
+              ...songbook,
+              coverUrl: randomCoverUrl(songbook.coverUrls) ?? songbook.coverUrl,
+              coversLoaded: true,
+            })),
+          });
         }
       })
       .catch((err: unknown) => {

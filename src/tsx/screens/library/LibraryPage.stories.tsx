@@ -105,6 +105,31 @@ export const ShowingInstrument: Story = {
     );
   },
 };
+/** Once covers have loaded, songbooks without one show their title as a
+    placeholder cover; while they load, the notebook stays blank. */
+export const PlaceholderCovers: Story = {
+  args: {
+    songbooks: {
+      status: "ready",
+      items: songbooks.map((songbook) =>
+        songbook.slug === "arraia" ? songbook : { ...songbook, coversLoaded: true },
+      ),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const list = within(canvasElement).getByRole("list", { name: "Cadernos" });
+    const card = (name: RegExp) => within(list).getByRole("link", { name });
+    const placeholder = (name: RegExp) =>
+      card(name).querySelector(".placeholder-cover");
+    await expect(placeholder(/Ensaios de janeiro/)).toHaveTextContent(
+      "Ensaios de janeiro",
+    );
+    await expect(card(/Marchinhas clássicas/).querySelector("img"))
+      .toHaveAttribute("src", coverUrl);
+    await expect(placeholder(/Marchinhas clássicas/)).toBeNull();
+    await expect(placeholder(/Arraiá do Pisa/)).toBeNull();
+  },
+};
 export const SortedByTitle: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -113,6 +138,31 @@ export const SortedByTitle: Story = {
       "Título (A–Z)",
     );
     await expect(shownTitles(canvasElement)[0]).toBe("Arraiá do Pisa");
+  },
+};
+export const SortedByMostAccessed: Story = {
+  args: {
+    songbooks: {
+      status: "ready",
+      items: songbooks.map((item) => ({
+        ...item,
+        accessCount: { frevo: 40, "pre-carnaval": 12, ensaio: 12 }[item.slug],
+      })),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The default order: most visits first; equal counts, and no visits,
+    // newest first.
+    await expect(
+      canvas.getByRole("combobox", { name: "Ordenar por" }),
+    ).toHaveValue("mostAccessed");
+    await expect(shownTitles(canvasElement).slice(0, 4)).toEqual([
+      "Frevos",
+      "Ensaios de janeiro",
+      "Pré-carnaval",
+      "Arraiá do Pisa",
+    ]);
   },
 };
 export const Search: Story = {
