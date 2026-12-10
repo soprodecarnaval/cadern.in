@@ -19,7 +19,7 @@ const fields: Array<{
 }> = [
   { key: "title", label: "Título", mapping: "nome do arquivo" },
   { key: "composer", label: "Compositor", mapping: "composer" },
-  { key: "previousSource", label: "Trecho", mapping: "previousSource" },
+  { key: "previousSource", label: "Letra", mapping: "previousSource" },
   { key: "poet", label: "Tags", mapping: "poet" },
 ];
 

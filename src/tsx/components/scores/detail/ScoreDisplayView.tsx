@@ -342,9 +342,12 @@ export function ScoreDisplayView({
               <p>
                 <strong>Compositor:</strong> {composer || <em>não detectado</em>}
               </p>
-              <p>
-                <strong>Sub:</strong> {sub || <em>não detectado</em>}
-              </p>
+              {/* Most scores have no lyrics: show the line only when there are. */}
+              {sub && (
+                <p>
+                  <strong>Letra:</strong> {sub}
+                </p>
+              )}
               <p className="mb-0">
                 <strong>Tags:</strong>{" "}
                 {tags.length > 0 ? tags.join(", ") : <em>nenhuma</em>}

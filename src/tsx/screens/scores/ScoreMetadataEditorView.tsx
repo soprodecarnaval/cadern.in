@@ -11,7 +11,7 @@ type Field = keyof ScoreMetadata;
 const LABELS: Record<Field, string> = {
   title: "Título",
   composer: "Compositor",
-  sub: "Trecho",
+  sub: "Letra",
   tags: "Tags",
 };
 

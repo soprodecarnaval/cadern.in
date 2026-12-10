@@ -145,7 +145,7 @@ describe("reformatMetadata", () => {
 });
 
 describe("metadataFromTags", () => {
-  it("reads title, composer, source as Trecho and lyricist as tags", () => {
+  it("reads title, composer, source as Letra and lyricist as tags", () => {
     expect(metadataFromTags({ workTitle: " Cilada ", composer: "Tim Maia", source: "Refrão", lyricist: "marcha, , frevo" }, "x.mscz"))
       .toEqual({ title: "Cilada", composer: "Tim Maia", sub: "Refrão", tags: ["marcha", "frevo"] });
   });

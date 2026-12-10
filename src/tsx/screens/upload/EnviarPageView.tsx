@@ -266,7 +266,7 @@ function DataStep({ state, onMetadata, onStep }: Pick<EnviarPageViewProps, "stat
       <form id="enviar-data-form" className="enviar-data" onSubmit={(event) => { event.preventDefault(); if (!problem) {onStep("formatacao");} }}>
         {field("title", "Título")}
         {field("composer", "Compositor")}
-        {field("sub", "Trecho")}
+        {field("sub", "Letra")}
         <div className="enviar-field">
           <label htmlFor="enviar-tags">Tags</label>
           <Input id="enviar-tags" value={tagsText} aria-describedby="enviar-tags-hint"

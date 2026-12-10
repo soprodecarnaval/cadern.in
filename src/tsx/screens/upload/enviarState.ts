@@ -319,7 +319,7 @@ export function rowsFromStored(rows: readonly PartRow[], stored: readonly Stored
 
 /**
  * The metadata a MuseScore file carries, as the plugin reads it: work title (or
- * the file name), composer, source as the excerpt ("Trecho"), and the lyricist
+ * the file name), composer, source as the lyrics excerpt ("Letra"), and the lyricist
  * field as comma-separated tags.
  */
 export function metadataFromTags(tags: Readonly<Record<string, string>>, fileName: string): ScoreMetadata {
