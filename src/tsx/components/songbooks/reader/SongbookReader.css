@@ -402,6 +402,28 @@
   aspect-ratio: 1.75;
 }
 
+/* Wide screens in full screen: the bar on top, the score filling the rest. */
+.reader-modal-score:fullscreen {
+  display: flex;
+  flex-direction: column;
+  background: var(--ds-paper);
+}
+
+.reader-modal-score:fullscreen .reader-bar.static {
+  border-radius: 0;
+}
+
+.reader-modal-score:fullscreen .reader-stage {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+/* The steps end close to their button. */
+.reader-home-screen .modal-body {
+  padding-bottom: var(--ds-space-3);
+}
+
 .reader-drawer {
   --bs-offcanvas-width: min(320px, 78%);
 }

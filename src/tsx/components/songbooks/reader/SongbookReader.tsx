@@ -15,11 +15,13 @@ import {
 import { Offcanvas, Spinner } from "react-bootstrap";
 import { useSearchParams } from "react-router-dom";
 import {
-  BsAspectRatio,
+  BsBoxArrowUp,
   BsChevronDown,
   BsChevronLeft,
   BsChevronRight,
   BsDownload,
+  BsFullscreen,
+  BsFullscreenExit,
   BsSearch,
   BsX,
 } from "react-icons/bs";
@@ -186,10 +188,15 @@ export function SongbookReader({
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [lastOpened, setLastOpened] = useState<number | null>(null);
   const [drawer, setDrawer] = useState(false);
-  const [fit, setFit] = useState<"w" | "h">("w");
   const [bar, setBar] = useState(true);
+  // Full screen shows the whole page; otherwise the page fills the width.
+  const [fit, setFit] = useState<"w" | "h">("w");
+  const [fullscreen, setFullscreen] = useState(false);
+  const [homeScreenHelp, setHomeScreenHelp] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  // Wide screens: the modal's bar and score, the part that goes full screen.
+  const modalScoreRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   // The score's scroll area mounts in the page on phones and in a modal on
   // wide screens, so gestures attach through a callback ref.
@@ -283,6 +290,65 @@ export function SongbookReader({
     [cur, songs, openSong],
   );
 
+  // Full screen. Phones and tablets put the whole reader on the screen (it
+  // already shows only the score); wide screens, the modal's bar and score.
+  useEffect(() => {
+    const onChange = () => setFullscreen(fullscreenElement() !== null);
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+    };
+  }, []);
+  const toggleFullscreen = () => {
+    if (fullscreenElement()) {
+      exitFullscreen();
+      return;
+    }
+    const target = wide ? modalScoreRef.current : rootRef.current;
+    if (target) {
+      enterFullscreen(target);
+    }
+  };
+  // Leaving the score leaves full screen too.
+  useEffect(() => {
+    if (cur === null && fullscreenElement()) {
+      exitFullscreen();
+    }
+  }, [cur]);
+  useEffect(
+    () => () => {
+      if (fullscreenElement()) {
+        exitFullscreen();
+      }
+    },
+    [],
+  );
+  // In full screen, fit the page's width or height, whichever shows all of it.
+  useEffect(() => {
+    const paper = paperEl;
+    if (!fullscreen || !paper) {
+      setFit("w");
+      return;
+    }
+    const measure = () => {
+      const img = paper.querySelector("img");
+      const ratio = img?.naturalWidth
+        ? img.naturalWidth / img.naturalHeight
+        : PAGE_RATIO;
+      setFit(paper.clientWidth / paper.clientHeight > ratio ? "h" : "w");
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(paper);
+    paper.addEventListener("load", measure, true);
+    return () => {
+      ro.disconnect();
+      paper.removeEventListener("load", measure, true);
+    };
+  }, [fullscreen, paperEl]);
+
   // Top bar: hides itself on phones a moment after it's shown.
   const hideTimer = useRef<number>();
   const wideRef = useRef(wide);
@@ -313,6 +379,8 @@ export function SongbookReader({
       paper.scrollTop = (top + focus[1]) * scale - focus[1];
     }
   }, []);
+  // A new fit starts unzoomed.
+  useEffect(() => setZoom(1), [fit, setZoom]);
 
   const curNumber = cur?.number ?? null;
   const curSection = cur?.section ?? null;
@@ -696,17 +764,30 @@ export function SongbookReader({
       >
         <BsChevronRight />
       </Button>
-      <Button
-        variant="text"
-        className="reader-icon"
-        aria-label={fit === "w" ? "Ajustar à altura" : "Ajustar à largura"}
-        onClick={() => {
-          setFit(fit === "w" ? "h" : "w");
-          setZoom(1);
-        }}
-      >
-        <BsAspectRatio />
-      </Button>
+      {canFullscreen() ? (
+        <Button
+          variant="text"
+          className="reader-icon"
+          aria-label={fullscreen ? "Sair da tela cheia" : "Tela cheia"}
+          aria-pressed={fullscreen}
+          onClick={toggleFullscreen}
+        >
+          {fullscreen ? <BsFullscreenExit /> : <BsFullscreen />}
+        </Button>
+      ) : (
+        IPHONE &&
+        !isStandalone() && (
+          <Button
+            variant="text"
+            className="reader-icon"
+            aria-label="Tela cheia"
+            aria-haspopup="dialog"
+            onClick={() => setHomeScreenHelp(true)}
+          >
+            <BsFullscreen />
+          </Button>
+        )
+      )}
     </>
   );
 
@@ -801,7 +882,7 @@ export function SongbookReader({
           aria-labelledby="reader-modal-title"
         >
           {modalSong && (
-            <>
+            <div ref={modalScoreRef} className="reader-modal-score">
               <div className="reader-bar static">
                 {songTitle(modalSong, "reader-modal-title")}
                 {player}
@@ -820,12 +901,95 @@ export function SongbookReader({
                   {sheet(modalSong)}
                 </div>
               </div>
-            </>
+            </div>
           )}
         </Modal>
       )}
+      <Modal
+        show={homeScreenHelp}
+        onHide={() => setHomeScreenHelp(false)}
+        centered
+        className="reader-home-screen"
+        aria-labelledby="reader-home-screen-title"
+      >
+        <Modal.Header closeButton closeLabel="Fechar">
+          <Modal.Title id="reader-home-screen-title">
+            Partituras em tela cheia
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p>
+            Adicione o cadern.in à sua tela de início para poder acessar as
+            partituras em tela cheia. É fácil:
+          </p>
+          <ol className="mb-0">
+            <li>
+              Clique em <b>Compartilhar</b>{" "}
+              <BsBoxArrowUp aria-label="(o quadrado com a seta para cima)" />{" "}
+              no navegador.
+            </li>
+            <li>
+              Escolha <b>Adicionar à Tela de Início</b>.
+            </li>
+            <li>Entre pelo novo ícone na tela de início.</li>
+          </ol>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button onClick={() => setHomeScreenHelp(false)}>Entendi</Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
+}
+
+// Score pages are about 1.75 times as wide as tall.
+const PAGE_RATIO = 1.75;
+
+// iPhones allow full screen only for videos, in every browser (they all use
+// Safari's engine). Opened from the home screen, the site has no browser bars.
+const IPHONE =
+  typeof navigator !== "undefined" && /iPhone|iPod/.test(navigator.userAgent);
+
+function isStandalone() {
+  return (
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia("(display-mode: standalone)").matches
+  );
+}
+
+// Safari before 16.4 only has the prefixed full screen API.
+type WebkitDocument = Document & {
+  webkitFullscreenEnabled?: boolean;
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => void;
+};
+
+function canFullscreen() {
+  const doc = document as WebkitDocument;
+  return Boolean(doc.fullscreenEnabled || doc.webkitFullscreenEnabled);
+}
+
+function fullscreenElement() {
+  const doc = document as WebkitDocument;
+  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+}
+
+function enterFullscreen(el: HTMLElement) {
+  const webkit = el as HTMLElement & { webkitRequestFullscreen?: () => void };
+  if (el.requestFullscreen) {
+    void el.requestFullscreen().catch(() => undefined);
+  } else {
+    webkit.webkitRequestFullscreen?.();
+  }
+}
+
+function exitFullscreen() {
+  const doc = document as WebkitDocument;
+  if (doc.exitFullscreen) {
+    void doc.exitFullscreen().catch(() => undefined);
+  } else {
+    doc.webkitExitFullscreen?.();
+  }
 }
 
 function scrollToCurrent(container: HTMLElement | null, ifHidden = false) {
