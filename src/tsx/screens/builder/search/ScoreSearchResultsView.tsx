@@ -4,7 +4,7 @@ import { Spinner } from "react-bootstrap";
 import type { ScoreViewModel } from "../../../../../types/viewModels";
 import type { SortColumn, SortDirection } from "../../../../utils/sort";
 import { ScoreSearchResultTable } from "./ScoreSearchResultTable";
-import { parseSortValue } from "../../../components/scores/sortOptions";
+import { DEFAULT_SORT, parseSortValue } from "../../../components/scores/sortOptions";
 import { SortMenuButton } from "../../../components/songbooks/editor/toolbar/SortMenuButton";
 import { FilterMenuButton } from "./FilterMenuButton";
 import { filterCount, type ResultsFilters } from "./resultsFilter";
@@ -35,7 +35,7 @@ const ScoreSearchResultsView = ({
   Card: import("react").ComponentType<import("../../../components/scores/card/ScoreCardView").ScoreCardProps>;
 }) => {
   const { status } = collection;
-  const [sortValue, setSortValue] = useState("");
+  const [sortValue, setSortValue] = useState(DEFAULT_SORT);
 
   if (status === "loading") {
     return <Spinner animation="border" className="mt-4" />;
