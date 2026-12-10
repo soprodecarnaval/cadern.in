@@ -5,6 +5,8 @@ export const SORT_OPTIONS = [
   { value: "carnivalStyle", label: "Estilo (carnaval)" },
   { value: "title-asc", label: "Título (A-Z)" },
   { value: "title-desc", label: "Título (Z-A)" },
+  { value: "updated-desc", label: "Mais recentes" },
+  { value: "updated-asc", label: "Mais antigas" },
   { value: "projectTitle-asc", label: "Arranjo (A-Z)" },
   { value: "projectTitle-desc", label: "Arranjo (Z-A)" },
   { value: "style-asc", label: "Estilo (A-Z)" },
