@@ -212,6 +212,22 @@ export async function softDeleteScore(id: string): Promise<void> {
 }
 
 /**
+ * Publishes one version of a score without a songbook, or withdraws it with
+ * `null` (task 027). Owner only. A function folds it into `published`, so the
+ * public sees it a few seconds later.
+ */
+export async function setScoreDirectPublish(
+  scoreId: string,
+  revisionId: string | null,
+): Promise<void> {
+  await updateDoc(doc(db, "scores", scoreId), {
+    directPublish: revisionId === null
+      ? null
+      : { revisionId, publishedAt: serverTimestamp() },
+  });
+}
+
+/**
  * Appends a revision to the score's chain, in one transaction: the new
  * revision links to the current latest (`prevRevisionId`), takes the next
  * `revisionNumber`, and becomes `latestRevisionId`, with its metadata cached on

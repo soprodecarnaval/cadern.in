@@ -98,9 +98,61 @@ export const EditMetadata: Story = {
   },
 };
 
+// The owner publishes the shown version without a songbook (task 027).
+export const PublishDirectly: Story = {
+  args: {
+    services: {
+      ...services,
+      loadScore: () => Promise.resolve({
+        ...loadedScore, publishedRevisionId: null, publishedInSongbooks: false,
+      }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText("publicada")).not.toBeInTheDocument();
+    await userEvent.click(await canvas.findByRole("button", { name: "Publicar esta versão" }));
+    await expect(await canvas.findByRole("status")).toHaveTextContent("Versão publicada");
+    await expect(canvas.getByText("publicada")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Despublicar versão" }));
+    await waitFor(() => expect(canvas.queryByText("publicada")).not.toBeInTheDocument());
+    await expect(canvas.getByRole("button", { name: "Publicar esta versão" })).toBeVisible();
+  },
+};
+export const DirectlyPublished: Story = {
+  args: {
+    services: {
+      ...services,
+      loadScore: () => Promise.resolve({
+        ...loadedScore, directPublishRevisionId: loadedScore.revisionId, publishedInSongbooks: false,
+      }),
+    },
+  },
+};
+export const PublishFailed: Story = {
+  args: {
+    services: {
+      ...services,
+      loadScore: () => Promise.resolve({ ...loadedScore, publishedRevisionId: null }),
+      setScoreDirectPublish: () => Promise.reject(new globalThis.Error("Sem permissão para publicar")),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Publicar esta versão" }));
+    await expect(await canvas.findByRole("status")).toHaveTextContent("Sem permissão para publicar");
+    await expect(canvas.queryByText("publicada")).not.toBeInTheDocument();
+  },
+};
+
 export const Reviewer: Story = {
   args: {
     services: { ...services, getMemberRole: () => Promise.resolve("reviewer") },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole("heading", { name: loadedScore.title });
+    await expect(canvas.queryByRole("button", { name: "Publicar esta versão" })).not.toBeInTheDocument();
   },
 };
 export const NoComments: Story = {

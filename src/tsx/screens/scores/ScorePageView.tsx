@@ -10,7 +10,7 @@ import type { WithId } from "../../../lib/db";
 import type { CommentAnchor, ReviewCommentDoc } from "../../../../types/docs";
 import { commentThreads } from "../../../lib/comments";
 import type { LoadedScore } from "../../../lib/loadScore";
-import { canDeleteScore, canEditScoreMetadata, isEditor, isReviewer } from "../../../lib/roles";
+import { canDeleteScore, canEditScoreMetadata, canPublishScore, isEditor, isReviewer } from "../../../lib/roles";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../featureFlags";
 import { buildExportDeepLink } from "../../../../types/exportDeepLink";
 import { Link as ButtonLink } from "../../atoms/Link";
@@ -25,7 +25,7 @@ import type { ScorePin } from "../../components/scores/detail/ScoreDisplay";
 
 export type ScorePageServices = Pick<
   typeof import("../../../lib/db"),
-  "softDeleteScore" | "getComments" | "getMemberRole"
+  "softDeleteScore" | "setScoreDirectPublish" | "getComments" | "getMemberRole"
 > & { loadScore: typeof import("../../../lib/loadScore").loadScore } & EditCopyButtonServices;
 
 export function ScorePageView({
@@ -55,6 +55,8 @@ export function ScorePageView({
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishNote, setPublishNote] = useState("");
   const role = useMemberRoleValue(
     collabEnabled ? score?.projectId : undefined,
     currentUser?.uid,
@@ -121,6 +123,38 @@ export function ScorePageView({
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Erro ao excluir");
       setDeleting(false);
+    }
+  };
+
+  // Publishes the shown version without a songbook, or withdraws it (task
+  // 027). The server recomputes `published`; mirror its rule locally: the
+  // newest decision wins, and withdrawing leaves any songbook's publication.
+  const handleToggleDirectPublish = async () => {
+    if (!score) {
+      return;
+    }
+    const withdraw = score.directPublishRevisionId === score.revisionId;
+    setPublishing(true);
+    setPublishNote("");
+    try {
+      await services.setScoreDirectPublish(
+        score.scoreId,
+        withdraw ? null : score.revisionId,
+      );
+      setScore({
+        ...score,
+        directPublishRevisionId: withdraw ? null : score.revisionId,
+        publishedRevisionId: withdraw
+          ? (score.publishedInSongbooks ? score.publishedRevisionId : null)
+          : score.revisionId,
+      });
+      setPublishNote(withdraw
+        ? "Publicação retirada. Pode levar alguns segundos para sumir do site."
+        : "Versão publicada. Pode levar alguns segundos para aparecer no site.");
+    } catch (e: unknown) {
+      setPublishNote(e instanceof Error ? e.message : "Erro ao publicar");
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -200,6 +234,18 @@ export function ScorePageView({
               variant="primary"
             />
           )}
+          {collabEnabled && role !== "loading" && canPublishScore(role) && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={publishing}
+              onClick={() => void handleToggleDirectPublish()}
+            >
+              {score.directPublishRevisionId === score.revisionId
+                ? "Despublicar versão"
+                : "Publicar esta versão"}
+            </Button>
+          )}
           {role !== "loading" && canEditScoreMetadata(role) && (
             <Button
               variant="secondary"
@@ -233,6 +279,9 @@ export function ScorePageView({
           )}
         </div>
       </div>
+      {publishNote && (
+        <p className="text-muted small mb-3" role="status">{publishNote}</p>
+      )}
       {collabEnabled && (
         <components.ScoreLineage
           scoreId={score.scoreId}

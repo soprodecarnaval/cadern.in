@@ -8,12 +8,22 @@ import type {
 export interface PublishedMarker {
   revisionId: string;
   songbookIds: string[];
+  /** Present only when the owner's `directPublish` is one of the sources. */
+  direct?: true;
+}
+
+/** `scores/{id}.directPublish` (task 027): the owner publishes a version
+ * without a songbook. Client-written; rules allow the project owner only. */
+export interface DirectPublish {
+  revisionId: string;
+  publishedAt: Timestamp;
 }
 
 /** `scores/{id}.firstPublished` (collab-flow §008). Write-once, never
  * overwritten once set — a historical fact, not a live cache. */
 export interface FirstPublished {
-  songbookId: string;
+  /** `null` when first published directly, without a songbook. */
+  songbookId: string | null;
   projectId: string;
   publishedAt: Timestamp;
 }
@@ -133,7 +143,8 @@ export async function recomputePublished(
     }
     const before = (score.get("published") ?? null) as PublishedMarker | null;
     let after: PublishedMarker | null = null;
-    const matches: { songbookId: string; revisionId: string;
+    // `songbookId` null is the score's own direct publish.
+    const matches: { songbookId: string | null; revisionId: string;
       createdAt: number; projectId: string; }[] = [];
 
     if (!score.get("deletedAt") &&
@@ -150,12 +161,23 @@ export async function recomputePublished(
             createdAt: songbook.createdAt, projectId: songbook.projectId });
         }
       }
+      const direct = (score.get("directPublish") ?? null) as
+        DirectPublish | null;
+      if (direct?.revisionId) {
+        matches.push({ songbookId: null, revisionId: direct.revisionId,
+          createdAt: direct.publishedAt?.toMillis?.() ?? 0,
+          projectId: score.get("projectId") });
+      }
       if (matches.length > 0) {
+        // The most recent decision wins, whether a songbook revision or the
+        // owner's direct publish.
         const newest = matches.reduce((a, b) =>
           b.createdAt > a.createdAt ? b : a);
         after = {
           revisionId: newest.revisionId,
-          songbookIds: matches.map((m) => m.songbookId).sort(),
+          songbookIds: matches.flatMap((m) =>
+            m.songbookId === null ? [] : [m.songbookId]).sort(),
+          ...(direct?.revisionId ? { direct: true as const } : {}),
         };
       }
     }
@@ -265,7 +287,8 @@ export async function onSongbookWritten(
 }
 
 /**
- * A score was soft-deleted or restored.
+ * A score was soft-deleted or restored, or its owner published or
+ * unpublished it directly.
  * @param {Firestore} db The database.
  * @param {string} scoreId The score.
  * @param {DocumentData | undefined} before Its data before the write.
@@ -278,8 +301,13 @@ export async function onScoreWritten(
   before: DocumentData | undefined,
   after: DocumentData | undefined,
 ): Promise<MarkerChange[]> {
-  if (!after || !deletionChanged(before, after)) {
+  if (!after) {
     return [];
+  }
+  if (!deletionChanged(before, after)) {
+    // Its candidates are unchanged; only the direct source moved.
+    return changed(before, after, ["directPublish"]) ?
+      recomputePublished(db, [scoreId]) : [];
   }
   const restored = !after.deletedAt;
   const songbookIds = restored ? await publishedSongbookIds(db) : [];

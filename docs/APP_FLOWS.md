@@ -38,6 +38,7 @@ flowchart TD
     Manage -->|"View public page"| Reader
     Manage -->|"Review a pinned score"| Review["Songbook score review · /:slug/:songbookSlug/gerenciar/partituras/:scoreId"]
     Project --> Score["Score detail · /partituras/:scoreId"]
+    Score -->|"Publicar esta versão, owner only"| Score
     Upload["Browser upload · /:slug/enviar"] -->|"View uploaded score"| Revision["Score detail, specific revision · /partituras/:scoreId/versoes/:revisionId"]
     Upload -->|"Back to project"| Project
     Upload -->|"Send with the desktop Exportador"| Exporter["Exportador download and link · /:slug/exportador"]
