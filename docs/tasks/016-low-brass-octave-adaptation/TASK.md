@@ -1,6 +1,6 @@
 ---
 title: Adapt the tuba part for bombardino and tuba E♭
-status: open
+status: in-progress
 type: feature
 milestone: browser-score-upload
 ---
@@ -74,25 +74,26 @@ Per note (sounding pitch = written + the part's `<transpose>`):
 
 ## Acceptance criteria
 
-- [ ] With the flag on, a score with a tuba part offers "Bombardino" and "Tuba E♭" in Partes (new
+- [x] With the flag on, a score with a tuba part offers "Bombardino" and "Tuba E♭" in Partes (new
       upload) and Formatação (reformat). The option is hidden for a target the score already has, and
       the whole option is hidden without a tuba part or with the flag off.
-- [ ] The adapted parts preview, play, get piratas and fit to one page like any other part.
-- [ ] Every note of an adapted part lies within the target range. Notes already in range keep their
+- [x] The adapted parts preview, play, get piratas and fit to one page like any other part.
+- [x] Every note of an adapted part lies within the target range. Notes already in range keep their
       sounding pitch. Each note out of range moved by the smallest number of octaves.
-- [ ] The uploaded revision lists the adapted parts. Its `score.musicxml` contains them as `<part>`s
+- [x] The uploaded revision lists the adapted parts. Its `score.musicxml` contains them as `<part>`s
       named "Bombardino" / "Tuba em E♭" with the right sound, MIDI program and transposition, mapped in
       the part map.
-- [ ] Reformatting that revision keeps the adapted parts without offering them again. Reformatting a
+- [x] Reformatting that revision keeps the adapted parts without offering them again. Reformatting a
       revision without them can add them.
-- [ ] With the option off, uploads are byte-for-byte what they are today (same MusicXML, same parts).
+- [x] With the option off, uploads are byte-for-byte what they are today (same MusicXML, same parts).
 
 ## Failure cases
 
 - The tuba part changes instrument mid-score: not offered as a source (same rule as 009).
-- The tuba part can't be matched to the full-score MusicXML: the option is disabled, with a reason.
-- An adapted part fails to draw: the error appears on that part, and the score can still be sent
-  without it.
+- The tuba part can't be matched to the full-score MusicXML, or the adaptation fails: the option
+  shows "Não foi possível adaptar a tuba. As outras partes podem ser enviadas.", the targets are
+  unchecked, and the score can still be sent.
+- An adapted part fails to draw: the error appears on that part, as for any part (022).
 
 ## Validation
 
@@ -112,3 +113,53 @@ Per note (sounding pitch = written + the part's `<transpose>`):
 1. **Range:** 3-valve tables only. No 4th-valve notes.
 2. **Notation:** the bombardino in bass clef at concert pitch. The tuba E♭ with the existing tuba
    notation (009).
+
+## Result (2026-12-10, local branch `feat/low-brass-octave-adaptation`)
+
+Implemented behind `VITE_FEATURE_FLAG_LOW_BRASS_ADAPTATION` (off by default; the deploy workflows
+read `vars.FEATURE_FLAG_LOW_BRASS_ADAPTATION`, which is not set).
+
+- `src/lib/scoreRender/lowBrassAdaptation.ts` (055): range rule, concert-pitch copy of the tuba part
+  renamed as the target, and `withAdaptedParts` for the stored MusicXML.
+- `ScoreSession.addMusicXmlParts` (056): parts drawn from a host MusicXML, ported from `cf7d4cf4`.
+- Send screen (057, 058): the option in Partes, and in Formatação for reformats from stored MusicXML.
+  Adapted rows have an "Adaptada" badge and the number of notes moved. `renderForUpload` writes the
+  adapted parts that are sent into `score.musicxml` and its part map.
+
+Changes from the plan:
+
+- No `lowBrassAdaptation` record in the formatting profile. The stored MusicXML already holds the
+  adapted parts, and a reformat that falls back to the `.mscz` shows Partes, where the option is offered
+  again.
+- The score MIDI and the full-arrangement render ("Arranjo completo") don't include the adapted parts.
+  They are drawn from the engine's score, as before.
+- Adapted parts take the ordinals after the score's parts, in the order bombardino, tuba E♭. Checking
+  or unchecking one target can move the other's ordinal, and with it any per-part settings made on it.
+
+### Checks
+
+- Unit: `lowBrassAdaptation` (19), `renderForUpload` (10), `lowBrassState` (7), `addMusicXmlParts` (7,
+  in Chromium with a fake engine). The full unit suite: 811 tests pass. The only failing file is
+  `scripts/migrations/lib/migrationKinds.test.ts`, because `sharp` is not installed in this checkout
+  (unrelated, as are the two `sharp` errors from `npx tsc --noEmit`).
+- `npm run lint`, `npm run typecheck:storybook`, `git diff --check`: clean.
+- Storybook: 328/328 stories pass (8 new `Screens/EnviarPage` LowBrassAdaptation stories with `play`
+  tests). They were checked at 390 px and 1280 px. `npm run build-storybook` builds.
+- Keyboard: Tab reaches the checkboxes and Space toggles them. Focus is visible (box shadow). In forced
+  colors, the shared `Checkbox` atom shows focus as a system highlight border.
+- Emulators (auth, Firestore, Storage; dev site with the flag on), with corpus scores
+  (`public/collection` at `a7a568dd^`):
+  - CHEGUEI (2026) has B♭ tuba, bombardino and tuba E♭: no option shown.
+  - BUYO (2024) has only a B♭ tuba: both targets offered. Bombardino: 14 notes moved. Tuba E♭: none
+    moved. The stored `score.musicxml` has `P-adapt-bombardino` "Bombardino" and `P-adapt-tuba-eb`
+    "Tuba em E♭", with the same 205 notes as the source tuba. Every pitched note is in range, and
+    the only changes are whole octaves on notes that were out of range. The part map and
+    `.metajson` list both. The score page shows the Bombardino and Tuba Eb tabs.
+  - Reformatting that revision: the adapted parts come back as ordinary parts, and the option is
+    not shown.
+  - CIRANDA DE MALUCO (2024), sent without adaptation and then reformatted: the option is in
+    Formatação. Checking Bombardino adds the part, and the new revision stores it.
+
+Found on the way, not caused by this work: a reformat from stored MusicXML renames some score
+parts in the new `score.musicxml` (CIRANDA: "Mezzo-Soprano Saxophone", "Melody Saxophone",
+"Wagner Tuba"), with or without the adaptation.
