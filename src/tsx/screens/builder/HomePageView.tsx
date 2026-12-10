@@ -16,6 +16,7 @@ import "./MontarColumns.css";
 import { SongbookDragProvider } from "../../components/songbooks/editor/SongbookDragProvider";
 
 import { sortByColumn, SortColumn, SortDirection } from "../../../utils/sort";
+import { DEFAULT_SORT, parseSortValue } from "../../components/scores/sortOptions";
 
 import type { ScoreViewModel } from "../../../../types/viewModels";
 import { isSongbookSection } from "../../../lib/songbook";
@@ -66,7 +67,10 @@ export function HomePageView({
   const [sort, setSort] = useState<{
     column: SortColumn;
     direction: SortDirection;
-  } | null>(null);
+  } | null>(() => {
+    const [column, direction] = parseSortValue(DEFAULT_SORT);
+    return { column, direction };
+  });
 
   // The list survives reloads and logins: restored once the collection is
   // loaded, then stored on every change.

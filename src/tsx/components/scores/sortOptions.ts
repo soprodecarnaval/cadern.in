@@ -11,6 +11,10 @@ export const SORT_OPTIONS = [
   { value: "style-desc", label: "Estilo (Z-A)" },
 ] as const;
 
+/** How score lists (Montar's Resultados, the editor's Partituras) open:
+    by title, A to Z (#501). Not the Caderninho, whose order is the user's. */
+export const DEFAULT_SORT = "title-asc";
+
 /** A sort choice's value as the column and direction to sort by. */
 export const parseSortValue = (value: string) =>
   value.split("-") as [SortColumn, SortDirection];
