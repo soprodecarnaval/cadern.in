@@ -37,14 +37,14 @@ describe("renderSheet bounding boxes", () => {
   it("draws the same pages as before when the option is off", async () => {
     const sheet = await render(musicXml, AREA, measures(musicXml));
     expect(sheet.pages).toHaveLength(1);
-    expect(sha256(sheet.pages)).toMatchInlineSnapshot(`"8c302573de8edfd9af2c089f4941a59a61c920f1abf7e5715e3aa254e5a91368"`);
+    expect(sha256(sheet.pages)).toMatchInlineSnapshot(`"548aaa58bfcc0b5e227f2955ecb773dfb8f61e9de09f9ae13399f4c0a1024290"`);
   }, 30_000);
 
   it("draws the same fingered pages as before when the option is off", async () => {
     const plain = await render(marcha, AREA, measures(marcha));
-    expect(sha256(plain.pages)).toMatchInlineSnapshot(`"f074b080ae127a29f9f227dba733487c4b48db3ac5c6a3a3ecddf312f833d9be"`);
+    expect(sha256(plain.pages)).toMatchInlineSnapshot(`"912e7f2a0fd3bb4f68544684587aed43441b5602c587a1512e057d1fab7bdd87"`);
     const enlarged = await render(marcha, AREA, measures(marcha), { fingeringScale: 1.4 });
-    expect(sha256(enlarged.pages)).toMatchInlineSnapshot(`"76f47d596c82a469c19088abbbf999463e02213b6c610bed612c1176ab7d0a01"`);
+    expect(sha256(enlarged.pages)).toMatchInlineSnapshot(`"1dc0395036bac8229d3ea585b1a128ff2d01bd649140d3138f853cbf357c593a"`);
   }, 30_000);
 
   it("returns the same pages, and the boxes beside them, with the option", async () => {

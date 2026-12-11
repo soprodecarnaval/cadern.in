@@ -138,6 +138,17 @@ Changes from the plan:
 - Adapted parts take the ordinals after the score's parts, in the order bombardino, tuba E♭. Checking
   or unchecking one target can move the other's ordinal, and with it any per-part settings made on it.
 
+Bigger staffs by default (asked during review):
+
+- Default spacing is tight and even for every part: horizontal 0.15 / 0.55 (was 0.21 / 0.6) and
+  2 staff spaces between systems (was 4). Tighter horizontal spacing is still tried when nothing fits.
+- The automatic staff search goes up to 3.0 mm of staff space (was 2.1 mm): one page is the limit.
+- The staff is never made smaller to enlarge fingerings (stage C off: `tradeOffSteps` 0). The order is
+  staff, then fingerings, then the collision adjustment.
+- BUYO with smart formatting: flauta and sax alto 1.95 → 2.10 mm, sax tenor 2.00 → 2.15 mm; trompete
+  (1.85), trombone and tuba (1.40) unchanged, held by their number of systems. Horizontal spacing alone
+  changed nothing; the gap between systems did.
+
 ### Checks
 
 - Unit: `lowBrassAdaptation` (19), `renderForUpload` (10), `lowBrassState` (7), `addMusicXmlParts` (7,
