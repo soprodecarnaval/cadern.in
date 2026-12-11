@@ -23,8 +23,8 @@ Texto de ajuda para usuários (página **Ajuda**).
    bombardino: trompete e trombone entram como *trompete pirata* e
    *trombone pirata*.
 
-   Se a partitura tem tuba e não tem bombardino ou tuba E♭, use **Adaptar a
-   tuba** para criar essas partes a partir da tuba. As notas que o instrumento
+   Se a partitura tem tuba e não tem bombardino ou tuba E♭, use **Adaptar do
+   arranjo de tuba** para criar essas partes a partir da tuba. As notas que o instrumento
    não alcança sobem ou descem uma oitava; ao lado de cada parte adaptada
    aparece quantas notas mudaram. As partes adaptadas também vão no arranjo
    completo, logo abaixo da tuba, e no arquivo MusicXML da partitura. Confira
@@ -41,6 +41,6 @@ Texto de ajuda para usuários (página **Ajuda**).
 
 - Para mudar só a formatação, abra a partitura e clique em **Reformatar**.
   A música não muda; o resultado vira uma nova versão. Se a versão ainda não
-  tem bombardino ou tuba E♭, a opção **Adaptar a tuba** aparece na formatação.
+  tem bombardino ou tuba E♭, a opção **Adaptar do arranjo de tuba** aparece na formatação.
 - Se o caderninho mudou enquanto você enviava, o site avisa e não envia:
   abra a página de novo e tente outra vez.

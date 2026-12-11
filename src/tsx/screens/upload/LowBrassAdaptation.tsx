@@ -1,4 +1,4 @@
-// "Adaptar a tuba" (016): make bombardino and tuba E♭ parts from the score's tuba part.
+// "Adaptar do arranjo de tuba" (016): make bombardino and tuba E♭ parts from the score's tuba part.
 import { Checkbox } from "../../atoms/Choice";
 import { Select } from "../../atoms/Select";
 import { LOW_BRASS_LABELS, type LowBrassChoice, type LowBrassOffer, type LowBrassTarget } from "./lowBrassState";
@@ -22,7 +22,7 @@ export function LowBrassAdaptation({ choice, offer, working, error, onChange, di
     onChange({ source, targets: offer.targets.filter((candidate) => (candidate === target ? on : choice.targets.includes(candidate))) });
   return (
     <fieldset className="enviar-low-brass" aria-describedby="enviar-low-brass-help" aria-busy={working}>
-      <legend>Adaptar a tuba</legend>
+      <legend>Adaptar do arranjo de tuba</legend>
       <p id="enviar-low-brass-help" className="enviar-hint">
         Cria partes a partir da tuba. As notas fora da extensão do instrumento sobem ou descem uma oitava.
       </p>

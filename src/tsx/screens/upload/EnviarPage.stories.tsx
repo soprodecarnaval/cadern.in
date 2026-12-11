@@ -660,7 +660,7 @@ export const LowBrassAdaptationOffered: Story = {
   render: function Render(args) { return <LowBrassHarness args={args} />; },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const group = canvas.getByRole("group", { name: "Adaptar a tuba" });
+    const group = canvas.getByRole("group", { name: "Adaptar do arranjo de tuba" });
     await expect(group).toHaveAccessibleDescription(/sobem ou descem uma oitava/);
     const bombardino = within(group).getByRole("checkbox", { name: "Bombardino" });
     await expect(bombardino).not.toBeChecked();
@@ -705,7 +705,7 @@ export const LowBrassAdaptationSeveralTubas: Story = {
 export const LowBrassAdaptationTargetPresent: Story = {
   args: { state: state({ step: "partes" }), lowBrass: { ...lowBrassHandlers, offer: { sources: [{ ordinal: 3, name: "Tuba" }], targets: ["tuba eb"] } } },
   play: async ({ canvasElement }) => {
-    const group = within(canvasElement).getByRole("group", { name: "Adaptar a tuba" });
+    const group = within(canvasElement).getByRole("group", { name: "Adaptar do arranjo de tuba" });
     await expect(within(group).getAllByRole("checkbox").map((box) => box.closest("label")?.textContent)).toEqual(["Tuba E♭"]);
   },
 };
@@ -713,14 +713,14 @@ export const LowBrassAdaptationTargetPresent: Story = {
 export const LowBrassAdaptationFlagOff: Story = {
   args: { state: state({ step: "partes" }) },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole("group", { name: "Adaptar a tuba" })).toBeNull();
+    await expect(within(canvasElement).queryByRole("group", { name: "Adaptar do arranjo de tuba" })).toBeNull();
   },
 };
 
 export const LowBrassAdaptationWorking: Story = {
   args: { state: { ...state({ step: "partes" }), lowBrass: { source: 3, targets: ["bombardino"] } }, lowBrass: { ...lowBrassHandlers, working: true } },
   play: async ({ canvasElement }) => {
-    const group = within(canvasElement).getByRole("group", { name: "Adaptar a tuba" });
+    const group = within(canvasElement).getByRole("group", { name: "Adaptar do arranjo de tuba" });
     await expect(within(group).getByRole("checkbox", { name: "Bombardino" })).toBeDisabled();
     await expect(within(group).getByRole("status")).toHaveTextContent("Adaptando a tuba…");
   },
