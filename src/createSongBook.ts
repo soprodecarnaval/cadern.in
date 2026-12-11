@@ -7,6 +7,7 @@ import type { ScoreViewModel, PartViewModel } from "../types/viewModels";
 import { Section } from "./lib/pdfGeneration";
 import { COVER_LAYOUT, POINTS_PER_CM, carnivalCoverUrl } from "./lib/pdfPreview";
 import { REMOVED_SCORES_NOTE } from "./lib/songbook";
+import { indexLayout } from "./lib/songbookIndexLayout";
 
 interface PDFBlobStream extends NodeJS.WritableStream {
   toBlobURL(type: string): string;
@@ -662,6 +663,7 @@ const addIndexPage = (
     carnivalMode,
     instrument,
     fallbackInstrument,
+    backSheetPageNumber,
   }: CreateSongBookOptions,
 ): number => {
   let pageCount = 0;
@@ -671,33 +673,17 @@ const addIndexPage = (
     (acc, { scores }) => acc + scores.length,
     0,
   );
-  const sectionCount = sections.length;
-  let totalLineCount = totalSongCount + sectionCount * 2;
+  let totalLineCount = totalSongCount + sections.length * 2;
+  const layout = indexLayout({
+    songCount: totalSongCount,
+    sectionCount: sections.length,
+    backSheetPageNumber,
+  });
+  const splitIndex = layout.pageCount > 1;
+  let { columnCount, maxLinesPerColumn, fontSize, columnWidth } = layout;
 
-  const containerWidth = 17.17 * cm2pt;
-  const containerHeight = 13 * cm2pt;
-
-  let columnCount = 1;
-  if (totalLineCount > 80) {
-    columnCount = 4;
-  } else if (totalLineCount > 50) {
-    columnCount = 3;
-  } else if (totalLineCount > 20) {
-    columnCount = 2;
-  }
-
-  let maxLinesPerColumn = Math.floor(totalLineCount / columnCount) + 2;
-  let fontSize = Math.min(
-    Math.floor(containerHeight / maxLinesPerColumn) - 3,
-    15,
-  );
-  let columnWidth = Math.ceil(containerWidth / columnCount);
-
-  console.log(
-    `containerWidth: ${containerWidth}\n containerHeight: ${containerHeight}\n totalLineCount: ${totalLineCount}\n columnCount: ${columnCount}\n maxLinexPerColumn: ${maxLinesPerColumn}\n fontSize: ${fontSize}\n columnWidth: ${columnWidth}\n`,
-  );
-
-  if (carnivalMode) {
+  // A split index replaces the carnival's fixed layout and page break.
+  if (carnivalMode && !splitIndex) {
     totalLineCount = 90;
     columnCount = 3;
     maxLinesPerColumn = 31;
@@ -723,6 +709,14 @@ const addIndexPage = (
       return cursorStartPosition;
     }
     currentColumn = Math.ceil((itemCount + 1) / (maxLinesPerColumn + 1)) - 1;
+    // A split index continues on its next page once the columns are full.
+    if (splitIndex && currentColumn >= columnCount) {
+      doc.addPage();
+      pageCount++;
+      resetCursorPosition();
+      itemCount++;
+      return cursorStartPosition;
+    }
     currentLine = itemCount % (maxLinesPerColumn + 1);
     itemCount++;
     return [
@@ -742,6 +736,7 @@ const addIndexPage = (
   sections.forEach(({ title, scores }, styleIdx) => {
     if (carnivalMode) {
       if (
+        !splitIndex &&
         firstPage &&
         songCount + (styleIdx + 1) * 2 + scores.length + 2 > totalLineCount
       ) {
@@ -788,14 +783,16 @@ const addIndexPage = (
       // Link to first part for multi-part, or score.id for single part
       const destId = isMultiPart ? `${score.id}_0` : score.id;
 
-      doc
-        .font("Roboto-Bold")
-        .fontSize(fontSize - 2)
-        .text(String(songNumber), currentX - 0.5 * cm2pt, currentY, {
-          align: "right",
-          width: 0.6 * cm2pt,
-          goTo: hasInstrument ? destId : undefined,
-        });
+      // Right-align the number by hand: a fixed-width box wraps 3-digit
+      // numbers at the larger font of a split index.
+      const numberText = String(songNumber);
+      doc.font("Roboto-Bold").fontSize(fontSize - 2);
+      const numberWidth = Math.ceil(doc.widthOfString(numberText));
+      doc.text(numberText, currentX + 0.1 * cm2pt - numberWidth, currentY, {
+        width: numberWidth,
+        lineBreak: false,
+        goTo: hasInstrument ? destId : undefined,
+      });
 
       if (hasInstrument) {
         doc
@@ -844,7 +841,14 @@ const addIndexPage = (
       .fillColor("black");
   }
 
-  if (carnivalMode) {
+  if (splitIndex) {
+    // Keep the page parity of an unsplit index (odd, or even with the
+    // carnival's trailing page) so back sheets still face their scores.
+    while (pageCount % 2 !== (carnivalMode ? 0 : 1)) {
+      doc.addPage();
+      pageCount++;
+    }
+  } else if (carnivalMode) {
     doc.addPage();
     pageCount++;
   }
