@@ -62,6 +62,15 @@ describe("searchSizes", () => {
     expect(scales[scales.length - 1]).toBe(SIZING.F_MAX);
   });
 
+  it("goes up to 3 mm of staff space and, by default, never shrinks the staff for fingerings", async () => {
+    expect(staffMm(SHEET_UNITS[0])).toBe(3);
+    expect(staffMm(SHEET_UNITS[SHEET_UNITS.length - 1])).toBe(1);
+    expect(SIZING_CONSTANTS.tradeOffSteps).toBe(0);
+    // Small fingerings at the largest staff (1.0 at 1.8 mm is below comfort) keep that staff.
+    const { fit } = model((staff, scale) => staff <= 1.8 && scale <= 1);
+    expect(await searchSizes({ fit, spacings: ["given"] })).toMatchObject({ staffSpaceMm: 1.8, stage: "B" });
+  });
+
   it("only sizes the staff of a part without fingerings", async () => {
     const { calls, fit } = model((staff) => staff <= 1.8, false);
     const result = await search(fit);
@@ -107,7 +116,7 @@ describe("searchSizes", () => {
 
   it("refuses the trade-off when the fingerings are already comfortable", async () => {
     // 0.8 at 2.1 mm is 2.69 mm.
-    const { calls, fit } = model(maxScale([[2.1, 0.8], [0, 1.4]]));
+    const { calls, fit } = model(maxScale([[2.11, -1], [2.1, 0.8], [0, 1.4]]));
     expect(await search(fit)).toMatchObject({ staffSpaceMm: 2.1, fingeringScale: 0.8, stage: "B" });
     expect(grown(calls).every((call) => call.staff === 2.1)).toBe(true);
     expect(fingerMm(0.8, 2.1, testSizing)).toBeGreaterThanOrEqual(testSizing.fingerComfortMm);

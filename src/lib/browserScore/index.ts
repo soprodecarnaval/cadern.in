@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { inspect, defaultLimits } from './input';
 import { strToU8, zipSync } from 'fflate';
-import { ScoreError, hasOwn, capabilities, type Warning, type PartId, type LibraryOptions, type ScoreLibrary, type ScoreSession, type SongbookInfo, type Part, type PartCatalog, type Operation, type View, type MusicXmlPart, type MusicXmlExport, type MidiExport, type ArrangementRender, type PlaybackFrame, type RendererInfo, type PartTransform, type PartLabel, type PartRelabel, type SheetLayout, type SheetLayoutResult, type SheetPageBoxes, type SheetMeasure } from './types';
-import { arrangementMusicXml, partMusicXml } from './parts';
+import { ScoreError, hasOwn, capabilities, type PartInstrument, type Warning, type PartId, type LibraryOptions, type ScoreLibrary, type ScoreSession, type SongbookInfo, type Part, type PartCatalog, type Operation, type View, type MusicXmlPart, type MusicXmlExport, type MidiExport, type ArrangementRender, type PlaybackFrame, type RendererInfo, type PartTransform, type PartLabel, type PartRelabel, type SheetLayout, type SheetLayoutResult, type SheetPageBoxes, type SheetMeasure } from './types';
+import { arrangementMusicXml, partMusicXml, withMusicXmlParts } from './parts';
 import { excerptInstruments, instrumentIdsOf } from './partInstruments';
 import { excerptMasterParts, musicXmlTargets as matchMusicXmlTargets, type NativePart } from './excerptLinks';
 import { extractTracks, midiNoteCount, midiTrackCount } from './midi';
@@ -458,6 +458,15 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                 let revision = 0;
                 let origin: Part['origin'] = 'existing';
                 let parts: Part[] = [];
+                // Parts drawn from the host's MusicXML (addMusicXmlParts, 056), listed after the engine's
+                // with the ordinals after theirs.
+                let added: { musicXml: string; parts: Part[] } | null = null;
+                const allParts = (): Part[] => {
+                    if (!added) {return parts;}
+                    const after = parts.reduce((max, part) => Math.max(max, part.ordinal), 0);
+                    return [...parts, ...added.parts.map((part, k) => ({ ...part, ordinal: after + k + 1 }))];
+                };
+                const partAt = (index: number): Part => (index < parts.length ? parts[index] : allParts()[index]);
                 let sessionQueue: Promise<unknown> = Promise.resolve();
                 const run = <T>(operation: string, signal: AbortSignal | undefined, action: () => Promise<T>): Promise<T> => {
                     const result = sessionQueue.then(() => {
@@ -481,7 +490,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                         });
                         if (relabelParts) {parts = relabeled(parts, relabelParts);}
                     }
-                    return { revision, parts: parts.map(part => ({ ...part, instrumentNames: [...part.instrumentNames],
+                    return { revision, parts: allParts().map(part => ({ ...part, instrumentNames: [...part.instrumentNames],
                         instruments: part.instruments.map(instrument => ({ ...instrument })), instrumentIds: [...part.instrumentIds] })),
                         coverage: 'unknown', warnings: [{ code: 'PART_COVERAGE_UNKNOWN', message: 'Excerpt coverage and staff counts cannot be established from engine metadata.' },
                             { code: 'PART_FIDELITY_UNVERIFIED', message: 'Part notation and layout fidelity have not been established for this file.' },
@@ -495,7 +504,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                     if (view?.kind !== 'part' || typeof view.partId !== 'string') {throw new ScoreError('INVALID_INPUT', 'svg.page', 'Invalid view');}
                     const metadata = await call('metadata', [], signal) as Metadata;
                     catalog(metadata);
-                    const index = parts.findIndex(part => part.id === view.partId);
+                    const index = allParts().findIndex(part => part.id === view.partId);
                     if (index < 0) {throw new ScoreError('PART_NOT_FOUND', 'svg.page', 'Part is not in this session');}
                     return { index, metadata };
                 };
@@ -597,14 +606,21 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                 // A part's MusicXML as it is drawn (after the host's transform), per revision until invalidated.
                 const sources = new Map<PartId, { revision: number; built: ReturnType<typeof partMusicXml>; transformWarnings: Warning[] }>();
                 const partSource = async (index: number, metadata: Metadata, signal?: AbortSignal) => {
-                    const part = parts[index];
+                    const part = partAt(index);
                     const known = sources.get(part.id);
                     if (known?.revision === revision) {return known;}
-                    const score = await fullScore(signal);
-                    const ids = musicXmlTargets(metadata, score.parts.map(p => p.id))[index];
+                    let xml: string, ids: string[] | null;
+                    if (added && part.musicXmlPartId !== undefined) {
+                        xml = added.musicXml;
+                        ids = [part.musicXmlPartId];
+                    } else {
+                        const score = await fullScore(signal);
+                        xml = score.xml;
+                        ids = musicXmlTargets(metadata, score.parts.map(p => p.id))[index];
+                    }
                     if (!ids) {throw new ScoreError('UNSUPPORTED_CAPABILITY', 'getPages', 'Part could not be matched to the full-score MusicXML');}
                     let built: ReturnType<typeof partMusicXml>;
-                    try { built = partMusicXml(score.xml, ids, partPageSize, partPageStyle); } catch { throw new ScoreError('UNSUPPORTED_CAPABILITY', 'getPages', 'Part MusicXML could not be built'); }
+                    try { built = partMusicXml(xml, ids, partPageSize, partPageStyle); } catch { throw new ScoreError('UNSUPPORTED_CAPABILITY', 'getPages', 'Part MusicXML could not be built'); }
                     const transformWarnings: Warning[] = [];
                     if (partTransform) {
                         let transformed: ReturnType<PartTransform>;
@@ -630,7 +646,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                         evenNoteSpacing: layout.evenNoteSpacing === true, ...(layout.boundingBoxes === true ? { boundingBoxes: true } : {}) } };
                 };
                 const partPages = async (index: number, metadata: Metadata, signal?: AbortSignal) => {
-                    const part = parts[index];
+                    const part = partAt(index);
                     const cached = rendered.get(part.id);
                     if (cached?.revision === revision) {return cached;}
                     const { built, transformWarnings } = await partSource(index, metadata, signal);
@@ -661,7 +677,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                     const warnings: Warning[] = [
                         { code: 'PART_RENDERED_FROM_MUSICXML', message: 'Drawn by Verovio 6.4.0 from the full-score MusicXML. Spacing, system breaks and engraving differ from MuseScore.' },
                         { code: 'PART_FIDELITY_UNVERIFIED', message: 'Imported notation and layout fidelity are not established for this file.' }];
-                    if (origin === 'existing') {warnings.push({ code: 'MUSICXML_FROM_FULL_SCORE', message: 'This saved part is drawn from the full score; part-only content and part layout are not included.' });}
+                    if (origin === 'existing' && part.musicXmlPartId === undefined) {warnings.push({ code: 'MUSICXML_FROM_FULL_SCORE', message: 'This saved part is drawn from the full score; part-only content and part layout are not included.' });}
                     warnings.push(...sheetWarnings);
                     warnings.push(...transformWarnings);
                     if (!fitted && !built.geometryFromScore) {warnings.push({ code: 'PAGE_SIZE_DEFAULTED', message: partPageSize === 'score' ? 'The score has no usable page layout; A4 pages were used.' : 'The score has no usable page layout; default margins and staff size were used.' });}
@@ -674,6 +690,14 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                     const entry = { revision, pages, warnings, geometry, layout: layoutResult, playback: output.playback, ...(boxes ? { boxes } : {}) };
                     rendered.set(part.id, entry);
                     return entry;
+                };
+                // An added part has no engine MIDI: it plays as drawn, from its MusicXML.
+                const addedPartMidi = async (index: number, metadata: Metadata, signal?: AbortSignal) => {
+                    const { playback } = await partPages(index, metadata, signal);
+                    if (!playback?.midi) {throw new ScoreError('UNSUPPORTED_CAPABILITY', 'exportMidi', 'This part has MIDI only with part playback');}
+                    const ordered = await inPlayOrder(playback, signal);
+                    return { bytes: ordered?.midi ?? Uint8Array.from(atob(playback.midi), (char) => char.charCodeAt(0)),
+                        midiWarnings: [{ code: 'MIDI_FROM_PART_MUSICXML', message: 'This part\'s MIDI was made from its MusicXML.' }] as Warning[] };
                 };
                 const pageCountFor = async (index: number, signal?: AbortSignal) => {
                     const count = await call('pages', [index], signal) as number;
@@ -754,13 +778,41 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             const svg = new XMLSerializer().serializeToString(doc);
                             const stem = fileStem;
                             const scoreStem = stem(input.name.replace(/\.(mscx|mscz|musicxml)$/i, ''), 'score');
-                            const part = index < 0 ? undefined : parts[index];
+                            const part = index < 0 ? undefined : partAt(index);
                             const pageWarnings = drawn ? drawn.warnings : [{ code: 'SOURCE_COMPLETENESS_UNVERIFIED', message: 'The engine cannot report every font substitution, missing glyph, or imported element loss.' }, { code: 'PART_FIDELITY_UNVERIFIED', message: 'Imported notation and layout fidelity are not established for this file.' }];
                             const target = part ? `part-${String(part.ordinal).padStart(3, '0')}-${stem(part.name, 'part')}` : 'score';
                             return { view: part ? { kind: 'part' as const, partId: part.id } : { kind: 'score' as const }, revision, pageNumber, pageCount, widthMm, heightMm, svg,
                                 filename: `${scoreStem}--${target}--page-${String(pageNumber).padStart(4, '0')}.svg`, portability: drawn && sharedTextFonts && partPageStyle !== 'songbook' ? 'shared-fonts' as const : 'self-contained' as const,
                                 warnings: pageWarnings.map(warning => ({ ...warning })), ...(drawn?.layout ? { layout: { ...drawn.layout } } : {}),
                                 ...(drawn?.boxes ? { boxes: drawn.boxes[pageNumber - 1] } : {}) };
+                        });
+                    },
+                    addMusicXmlParts(input: Parameters<NonNullable<ScoreSession['addMusicXmlParts']>>[0], operation: Operation = {}) {
+                        return run('addMusicXmlParts', operation?.signal, async () => {
+                            if (!input || typeof input !== 'object' || typeof input.musicXml !== 'string' || !Array.isArray(input.parts)) {throw new ScoreError('INVALID_INPUT', 'addMusicXmlParts', 'Expected MusicXML and parts');}
+                            if (input.parts.length) {
+                                let ids: string[];
+                                try { ids = musicXmlParts(input.musicXml).map(part => part.id); } catch { throw new ScoreError('INVALID_INPUT', 'addMusicXmlParts', 'Invalid MusicXML'); }
+                                const wanted = input.parts.map(part => part?.musicXmlPartId);
+                                if (wanted.some(id => typeof id !== 'string' || !ids.includes(id)) || new Set(wanted).size !== wanted.length
+                                    || input.parts.some(part => typeof part.name !== 'string' || !part.name.trim() || (part.instruments !== undefined && !Array.isArray(part.instruments)))) {
+                                    throw new ScoreError('INVALID_INPUT', 'addMusicXmlParts', 'Each part needs a name and a distinct part id of the MusicXML');
+                                }
+                            }
+                            const metadata = await call('metadata', [], operation.signal) as Metadata;
+                            catalog(metadata);
+                            // The same MusicXML part keeps its catalog id; every added part is drawn again.
+                            const previous = new Map((added?.parts ?? []).map(part => [part.musicXmlPartId, part.id]));
+                            for (const id of previous.values()) { rendered.delete(id); sources.delete(id); }
+                            // No parts clears them (the host unchecked the option).
+                            added = !input.parts.length ? null : { musicXml: input.musicXml, parts: input.parts.map((part, k) => {
+                                const instruments: PartInstrument[] = (part.instruments ?? ([] as readonly PartInstrument[])).map((instrument: PartInstrument) => ({ id: String(instrument?.id ?? ''), soundId: instrument?.soundId ? String(instrument.soundId) : null,
+                                    longName: String(instrument?.longName ?? ''), shortName: String(instrument?.shortName ?? '') }));
+                                return { id: previous.get(part.musicXmlPartId) ?? crypto.randomUUID(), name: part.name.trim(), ordinal: parts.length + k + 1, origin: 'generated' as const,
+                                    instrumentNames: instruments.map(instrument => instrument.longName).filter(Boolean), staffCount: 1, instruments,
+                                    instrumentIds: instrumentIdsOf(instruments), musicXmlPartId: part.musicXmlPartId };
+                            }) };
+                            return catalog(metadata);
                         });
                     },
                     invalidate(view?: View) {
@@ -787,7 +839,15 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             // Keep margins in physical A4 units. Verovio's virtual margins
                             // have a fixed upper bound when the canvas grows to fit a large score.
                             const page = { widthMm: width - 2 * margin, heightMm: height - 2 * margin, marginsMm: [0, 0, 0, 0], staffSpaceMm: operation.staffSizeMm ?? 1.8, staffSpacing: operation.staffSpacing, singlePage: true };
-                            const output = await call('renderMusicXml', [arrangementMusicXml(xml, labels), page, true], operation.signal) as {
+                            // Parts added from the host's MusicXML (056) are drawn in the grid too, labelled by their ordinal.
+                            const shown = (added?.parts ?? []).length ? allParts().filter(part => part.musicXmlPartId !== undefined
+                                && (!operation.addedParts || operation.addedParts.includes(part.id))) : [];
+                            for (const part of shown) {
+                                const label = operation.labels?.[part.ordinal] || operation.fallbackLabel?.([part.name, ...part.instrumentNames]);
+                                if (label) {labels.set(part.musicXmlPartId!, label);}
+                            }
+                            const score = shown.length ? withMusicXmlParts(xml, added!.musicXml, shown.map(part => part.musicXmlPartId!)) : xml;
+                            const output = await call('renderMusicXml', [arrangementMusicXml(score, labels), page, true], operation.signal) as {
                                 pages?: string[]; staffSpaceMm?: number; playback?: RenderedPlayback;
                             };
                             if (output?.pages?.length !== 1) {
@@ -825,7 +885,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             if (partPageStyle === 'plain') {throw new ScoreError('UNSUPPORTED_CAPABILITY', 'measureSheet', 'Only songbook and fitted parts are measured');}
                             if (!override || typeof override !== 'object') {throw new ScoreError('INVALID_INPUT', 'measureSheet', 'Expected a sheet layout');}
                             // No signal reaches the engine: aborting a call ends the worker, and the session with it.
-                            let index = parts.findIndex(part => part.id === partId);
+                            let index = allParts().findIndex(part => part.id === partId);
                             const source = index >= 0 && sources.get(partId)?.revision === revision ? sources.get(partId)!
                                 : await (async () => {
                                     const found = await viewIndex({ kind: 'part', partId });
@@ -834,7 +894,7 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                                 })();
                             if (operation.signal?.aborted) {throw new ScoreError('ABORTED', 'measureSheet', 'Operation aborted before layout');}
                             const area = partPageStyle === 'songbook' ? { widthMm: MUSIC_AREA.widthMm, heightMm: MUSIC_AREA.heightMm } : { widthMm: fitArea.widthMm, heightMm: fitArea.heightMm };
-                            const { sheetLayout } = rendererLayout(parts[index], override);
+                            const { sheetLayout } = rendererLayout(partAt(index), override);
                             const output = await call('measureSheet', [source.built.musicXml, area, source.built.measureWeights, {
                                 ...sheetLayout, includeFirstPageOnOverflow: operation.includeFirstPageOnOverflow === true,
                             }]) as Partial<SheetMeasure> | undefined;
@@ -858,8 +918,11 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                         return run('exportMidi', operation?.signal, async (): Promise<MidiExport> => {
                             if (!operation || operation.expectedRevision !== revision) {throw new ScoreError('STALE_REVISION', 'exportMidi', 'Score revision changed');}
                             const { index, metadata } = await viewIndex(view, operation.signal);
-                            const { bytes, midiWarnings } = await viewMidi(index, metadata, operation.signal);
-                            const part = index < 0 ? undefined : parts[index];
+                            const part = index < 0 ? undefined : partAt(index);
+                            // An added part has no engine MIDI: it plays as drawn, from its MusicXML.
+                            const { bytes, midiWarnings } = part?.musicXmlPartId !== undefined
+                                ? await addedPartMidi(index, metadata!, operation.signal)
+                                : await viewMidi(index, metadata, operation.signal);
                             const scoreStem = fileStem(input.name.replace(/\.(mscx|mscz|musicxml)$/i, ''), 'score');
                             const target = part ? `part-${String(part.ordinal).padStart(3, '0')}-${fileStem(part.name, 'part')}` : 'score';
                             return { view: part ? { kind: 'part' as const, partId: part.id } : { kind: 'score' as const }, revision, midi: bytes.slice(), filename: `${scoreStem}--${target}.midi`,

@@ -48,6 +48,8 @@ import type { MidiPlayerProps } from "../../components/audio/MidiPlayer";
 import { notesAtTime } from "../../../lib/browserScore/playbackNotes";
 import { withTextFonts } from "../../../lib/sharedFonts";
 import { CollisionPage } from "./CollisionPage";
+import { LowBrassAdaptation, type LowBrassHandlers } from "./LowBrassAdaptation";
+import { adaptationNote } from "./lowBrassState";
 import { manualOffsetsFor, type MarkingMove } from "../../../lib/scoreRender/collisionSvg";
 import { FINGERING_SIZE, STAFF_SIZE, stepSize, type SizeRange } from "./fingeringSize";
 import type { SmartFormattingReason } from "../../../lib/smartFormatting/types";
@@ -76,6 +78,8 @@ export type EnviarPageViewProps = {
   components: { MidiPlayer: ComponentType<MidiPlayerProps> };
   /** Smart formatting (041); left out when its flag is off: no button, no dialog. */
   smartFormatting?: SmartFormattingHandlers;
+  /** Tuba adaptation (016); left out when its flag is off. */
+  lowBrass?: LowBrassHandlers;
 };
 
 export type SmartFormattingHandlers = {
@@ -182,7 +186,7 @@ function FileStep({ state, context, onFile }: Pick<EnviarPageViewProps, "state" 
   );
 }
 
-function PartsStep({ state, onRows }: Pick<EnviarPageViewProps, "state" | "onRows">) {
+function PartsStep({ state, onRows, lowBrass }: Pick<EnviarPageViewProps, "state" | "onRows" | "lowBrass">) {
   const set = (ordinal: number, change: (row: PartRow) => PartRow) =>
     onRows(state.rows.map((row) => (row.ordinal === ordinal ? change(row) : row)));
   const rows = [...state.rows].sort(comparePartsByInstrument);
@@ -216,11 +220,13 @@ function PartsStep({ state, onRows }: Pick<EnviarPageViewProps, "state" | "onRow
                 </td>
                 <th scope="row">
                   {row.name}
+                  {row.adaptation && <> <Badge variant="muted">Adaptada</Badge></>}
                   <span className="enviar-parts-file-inline">{row.museScoreInstrument}</span>
+                  {row.adaptation && <small className="enviar-part-note">{adaptationNote(row.adaptation.moved)}</small>}
                 </th>
                 <td className="enviar-parts-file">{row.museScoreInstrument}</td>
                 <td>
-                  <Select
+                  {row.adaptation ? pirataInstrument(row.adaptation.target, false) : <Select
                     aria-label={`Instrumento de ${row.name}`}
                     value={row.instrument ? pirataInstrument(row.instrument, false) : ""}
                     onChange={(event) =>
@@ -231,7 +237,7 @@ function PartsStep({ state, onRows }: Pick<EnviarPageViewProps, "state" | "onRow
                     {zInstrument.options.filter((instrument) => !instrument.endsWith(" pirata")).map((instrument) => (
                       <option key={instrument} value={instrument}>{instrument}</option>
                     ))}
-                  </Select>
+                  </Select>}
                   {row.guessed && <small className="enviar-part-note">Adivinhado pelo nome; confira.</small>}
                   {row.idInstrument && <small className="enviar-part-note">No MuseScore: {pirataInstrument(row.idInstrument, false)}. Usando o nome da parte; confira.</small>}
                   {!row.instrument && <small className="enviar-part-note is-error">Sem instrumento: fica de fora.</small>}
@@ -241,6 +247,7 @@ function PartsStep({ state, onRows }: Pick<EnviarPageViewProps, "state" | "onRow
           </tbody>
         </table>
       </div>
+      {lowBrass && <LowBrassAdaptation {...lowBrass} choice={state.lowBrass} />}
     </section>
   );
 }
@@ -730,6 +737,9 @@ function FormatStep(props: EnviarPageViewProps) {
     <section aria-labelledby="enviar-formatacao">
       <h2 id="enviar-formatacao" tabIndex={-1}>Formatação</h2>
       <p>As prévias mostram cada parte no tamanho em que sai no caderninho ({decimal(SONGBOOK_FIT_AREA.widthMm, 1)} × {decimal(SONGBOOK_FIT_AREA.heightMm, 1)} mm).</p>
+      {/* A reformat from the revision's MusicXML skips Partes: the adaptation is offered here. */}
+      {props.lowBrass && state.partsFromRevision &&
+        <LowBrassAdaptation {...props.lowBrass} choice={state.lowBrass} disabled={state.status.kind === "smart-formatting"} />}
       <div className="enviar-format">
         <Controls {...props} shownRow={shownRow} shownPreview={shownPreview} shownLabel={shownLabel} />
         <div className="enviar-previews">
@@ -744,7 +754,7 @@ function FormatStep(props: EnviarPageViewProps) {
                 const review = props.smartFormatting && state.smartFormatting.review[row.ordinal]?.length;
                 return {
                   key: String(row.ordinal), label: labels.get(row) ?? "", note: !preview?.rendering && warned ? "⚠" : undefined,
-                  badge: review ? <Badge variant="accent">Revisar</Badge> : undefined,
+                  badge: review ? <Badge variant="accent">Revisar</Badge> : row.adaptation ? <Badge variant="muted">Adaptada</Badge> : undefined,
                 };
               })}
             >
