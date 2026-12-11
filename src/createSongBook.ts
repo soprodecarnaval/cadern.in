@@ -22,6 +22,7 @@ const cm2pt = POINTS_PER_CM;
 
 const pageWidth = COVER_LAYOUT.pageWidth;
 const pageHeight = COVER_LAYOUT.pageHeight;
+const BACK_SHEET_FOOTER = "A MÚSICA É SAGRADA";
 
 // TODO: use SongBook type instead of CreateSongBookOptions
 export interface CreateSongBookOptions {
@@ -433,6 +434,9 @@ const addSongPage = async (
     const fontSize = hasSponsor ? 7 * cm2pt : 9 * cm2pt;
     const titleSpacing = 6 * cm2pt;
     const numberSpacing = 0;
+    // Center the footer under the number and title, beside the sponsor panel when present.
+    const contentX = hasSponsor ? 8 * cm2pt : 1 * cm2pt;
+    const contentWidth = hasSponsor ? 8 * cm2pt : 16 * cm2pt;
 
     doc.addPage();
     currentPage++;
@@ -474,6 +478,17 @@ const addSongPage = async (
           height: 9 * cm2pt,
         }); // Título do verso
     }
+
+    const footerFontSize = 0.32 * cm2pt;
+    doc
+      .font("Roboto-Medium")
+      .fontSize(footerFontSize)
+      .text(BACK_SHEET_FOOTER, contentX, pageHeight - 0.9 * cm2pt, {
+        align: "center",
+        width: contentWidth,
+        height: footerFontSize * 1.5,
+        lineBreak: false,
+      }); // Rodapé do verso
   }
 
   const totalSvgPages = part.svg.length;
