@@ -160,6 +160,8 @@ export interface ScoreSession {
         staffSpacing?: number;
         labels?: Readonly<Record<number, string>>;
         fallbackLabel?: (names: readonly string[]) => string | undefined;
+        /** Which parts added with addMusicXmlParts the grid draws; all of them when left out. */
+        addedParts?: readonly PartId[];
     }): Promise<ArrangementRender>;
     /**
      * Lays a 'songbook' or 'fitted' part out with `layout` over the host's partLayout, without

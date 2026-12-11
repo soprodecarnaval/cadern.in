@@ -46,6 +46,10 @@ function answer(method: string, params: unknown[]): unknown {
                 playback: { midi: btoa(PLAYBACK_MIDI), frames: [] } };
         }
         case 'measureSheet': return { pageCount: 1, staffSpaceMm: 1.5, fingeringScale: 0.9 };
+        case 'renderMusicXml': {
+            const [musicXml, page] = params as [string, Area];
+            return { pages: [sheetPage(page, musicXml)], staffSpaceMm: 1.8 };
+        }
         default: throw new Error(`Unexpected engine call ${method}`);
     }
 }

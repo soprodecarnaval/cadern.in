@@ -4,7 +4,7 @@
 import { inspect, defaultLimits } from './input';
 import { strToU8, zipSync } from 'fflate';
 import { ScoreError, hasOwn, capabilities, type PartInstrument, type Warning, type PartId, type LibraryOptions, type ScoreLibrary, type ScoreSession, type SongbookInfo, type Part, type PartCatalog, type Operation, type View, type MusicXmlPart, type MusicXmlExport, type MidiExport, type ArrangementRender, type PlaybackFrame, type RendererInfo, type PartTransform, type PartLabel, type PartRelabel, type SheetLayout, type SheetLayoutResult, type SheetPageBoxes, type SheetMeasure } from './types';
-import { arrangementMusicXml, partMusicXml } from './parts';
+import { arrangementMusicXml, partMusicXml, withMusicXmlParts } from './parts';
 import { excerptInstruments, instrumentIdsOf } from './partInstruments';
 import { excerptMasterParts, musicXmlTargets as matchMusicXmlTargets, type NativePart } from './excerptLinks';
 import { extractTracks, midiNoteCount, midiTrackCount } from './midi';
@@ -839,7 +839,15 @@ export async function createScoreLibrary(options: LibraryOptions): Promise<Score
                             // Keep margins in physical A4 units. Verovio's virtual margins
                             // have a fixed upper bound when the canvas grows to fit a large score.
                             const page = { widthMm: width - 2 * margin, heightMm: height - 2 * margin, marginsMm: [0, 0, 0, 0], staffSpaceMm: operation.staffSizeMm ?? 1.8, staffSpacing: operation.staffSpacing, singlePage: true };
-                            const output = await call('renderMusicXml', [arrangementMusicXml(xml, labels), page, true], operation.signal) as {
+                            // Parts added from the host's MusicXML (056) are drawn in the grid too, labelled by their ordinal.
+                            const shown = (added?.parts ?? []).length ? allParts().filter(part => part.musicXmlPartId !== undefined
+                                && (!operation.addedParts || operation.addedParts.includes(part.id))) : [];
+                            for (const part of shown) {
+                                const label = operation.labels?.[part.ordinal] || operation.fallbackLabel?.([part.name, ...part.instrumentNames]);
+                                if (label) {labels.set(part.musicXmlPartId!, label);}
+                            }
+                            const score = shown.length ? withMusicXmlParts(xml, added!.musicXml, shown.map(part => part.musicXmlPartId!)) : xml;
+                            const output = await call('renderMusicXml', [arrangementMusicXml(score, labels), page, true], operation.signal) as {
                                 pages?: string[]; staffSpaceMm?: number; playback?: RenderedPlayback;
                             };
                             if (output?.pages?.length !== 1) {

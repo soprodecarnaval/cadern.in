@@ -26,8 +26,9 @@ Texto de ajuda para usuários (página **Ajuda**).
    Se a partitura tem tuba e não tem bombardino ou tuba E♭, use **Adaptar a
    tuba** para criar essas partes a partir da tuba. As notas que o instrumento
    não alcança sobem ou descem uma oitava; ao lado de cada parte adaptada
-   aparece quantas notas mudaram. As partes adaptadas também vão no arquivo
-   MusicXML da partitura. Confira a prévia antes de enviar.
+   aparece quantas notas mudaram. As partes adaptadas também vão no arranjo
+   completo, logo abaixo da tuba, e no arquivo MusicXML da partitura. Confira
+   a prévia antes de enviar.
 5. **Formatação:** cada parte aparece como vai sair no caderninho. Você pode
    mudar o tamanho da pauta, o número de sistemas, os piratas em
    **posições (1–7)** ou **pistos** (nas notas mais graves da tuba as posições

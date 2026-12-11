@@ -131,8 +131,10 @@ Changes from the plan:
 - No `lowBrassAdaptation` record in the formatting profile. The stored MusicXML already holds the
   adapted parts, and a reformat that falls back to the `.mscz` shows Partes, where the option is offered
   again.
-- The score MIDI and the full-arrangement render ("Arranjo completo") don't include the adapted parts.
-  They are drawn from the engine's score, as before.
+- The full arrangement ("Arranjo completo", its preview on the send screen and its playback) draws
+  the adapted parts that are sent, each after the tuba (`renderArrangement` copies them in with
+  `withMusicXmlParts`; `addedParts` picks the sent ones). The downloadable score MIDI still comes
+  from the engine's score and doesn't include them.
 - Adapted parts take the ordinals after the score's parts, in the order bombardino, tuba E♭. Checking
   or unchecking one target can move the other's ordinal, and with it any per-part settings made on it.
 

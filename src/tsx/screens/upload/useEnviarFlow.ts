@@ -574,6 +574,9 @@ export function useEnviarFlow(deps: EnviarDeps) {
         arrangementStaffSizeMm: state.profile.arrangementStaffSizeMm,
         arrangementStaffSpacing: state.profile.arrangementStaffSpacing,
       }, state.rows),
+      // The adapted parts that will be sent (016).
+      addedParts: parts.current.filter((part) => part.musicXmlPartId !== undefined &&
+        state.rows.some((row) => row.ordinal === part.ordinal && row.include)).map((part) => part.id),
       expectedRevision: catalog.revision,
       signal,
     });

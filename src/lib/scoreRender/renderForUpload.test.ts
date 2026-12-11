@@ -224,6 +224,7 @@ describe("renderForUpload with the preview session", () => {
       instruments: instrument("euphonium", "Bombardino"), instrumentIds: ["euphonium"], musicXmlPartId: "P-adapt-bombardino" };
     const tubaEb = { id: "a2", ordinal: 3, name: "Tuba E♭", origin: "generated" as const, instrumentNames: [], staffCount: 1,
       instruments: instrument("eb-tuba", "Tuba em E♭"), instrumentIds: ["eb-tuba"], musicXmlPartId: "P-adapt-tuba-eb" };
+    const renderArrangement = vi.fn(() => Promise.resolve({ pages: ["<svg/>"], playback: null }));
     const render = (choices: { ordinal: number; instrument: "tuba" | "bombardino" | "tuba eb" }[], adapted?: string) => {
       const session = {
         importInfo: { metaTags: { workTitle: "Cilada" } },
@@ -231,6 +232,7 @@ describe("renderForUpload with the preview session", () => {
         renderPage: () => Promise.resolve({ svg: "<svg/>", warnings: [] }),
         exportMidi: () => Promise.resolve({ midi: new Uint8Array([1]), warnings: [] }),
         exportMusicXml: () => Promise.resolve({ musicXml, parts: [{ id: "P1", name: "Tuba", instrumentNames: [], transposeChromatic: null, catalogPart: { id: "p1", name: "Tuba", origin: "existing" } }] }),
+        renderArrangement,
       } as unknown as ScoreSession;
       const mscx = new TextEncoder().encode('<museScore version="4.20"><Score/></museScore>');
       return renderForUpload(mscx, "Cilada.mscx", zFormattingProfile.parse({ profileVersion: 1 }), choices, {
@@ -262,6 +264,8 @@ describe("renderForUpload with the preview session", () => {
       const { parsed } = await render([{ ordinal: 1, instrument: "tuba" }, { ordinal: 3, instrument: "tuba eb" }], adaptedXml);
       const stored = await parsed.fileMap.get("musicxml")!.text();
       expect(readPartMap(stored)?.scoreParts.map(({ id }) => id)).toEqual(["P1", "P-adapt-tuba-eb"]);
+      // The grid draws the same parts.
+      expect(renderArrangement).toHaveBeenLastCalledWith(expect.objectContaining({ addedParts: ["a2"] }));
     });
 
     it("stores the same MusicXML as before when no adapted part is sent", async () => {

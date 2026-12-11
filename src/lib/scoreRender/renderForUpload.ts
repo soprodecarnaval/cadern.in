@@ -292,7 +292,9 @@ export async function renderForUpload(
           : exported.parts.filter((candidate) => candidate.catalogPart?.id === part.id).map((candidate) => candidate.id),
       })));
       fileMap.set("musicxml", new File([musicXml], `${title}.musicxml`, { type: "application/vnd.recordare.musicxml+xml" }));
-      const arrangementRender = await session.renderArrangement?.({ ...arrangementOptions(effective, options.arrangementRows ?? choices), expectedRevision: catalog.revision, signal });
+      // The grid draws the adapted parts sent (016), as the stored MusicXML has them.
+      const addedParts = chosen.flatMap(({ part }) => (part.musicXmlPartId === undefined ? [] : [part.id]));
+      const arrangementRender = await session.renderArrangement?.({ ...arrangementOptions(effective, options.arrangementRows ?? choices), addedParts, expectedRevision: catalog.revision, signal });
       let arrangement: ParsedArrangement | undefined;
       if (arrangementRender) {
         const svg = arrangementRender.pages.map((markup, index) => {

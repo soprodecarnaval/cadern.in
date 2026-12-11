@@ -197,3 +197,21 @@ test('bad input fails with INVALID_INPUT and keeps the added parts', async () =>
     expect(result.codes).toEqual(result.codes.map(() => 'ScoreError:INVALID_INPUT'));
     expect(result.after).toEqual(result.parts);
 });
+
+test('the arrangement draws the added parts after the part they follow, with their labels', async () => {
+    const drawn = await page.evaluate(async lowBrass => {
+        const { session } = await scoreHarness.openSession();
+        const names = async (options: { addedParts?: readonly string[] } = {}) => {
+            const { revision } = await session.listParts();
+            const { pages } = await session.renderArrangement({ expectedRevision: revision, labels: { 3: 'Bombardino', 4: 'Tuba Eb' }, ...options });
+            return new DOMParser().parseFromString(pages[0], 'image/svg+xml').querySelector('desc')?.textContent;
+        };
+        const before = await names();
+        const catalog = await session.addMusicXmlParts!({ musicXml: scoreHarness.HOST_XML, parts: lowBrass });
+        const all = await names();
+        const one = await names({ addedParts: [catalog.parts[3].id] });
+        await session.addMusicXmlParts!({ musicXml: scoreHarness.HOST_XML, parts: [] });
+        return { before, all, one, cleared: await names() };
+    }, LOW_BRASS);
+    expect(drawn).toEqual({ before: 'Trompete,Tuba', all: 'Trompete,Tuba,Bombardino,Tuba Eb', one: 'Trompete,Tuba,Tuba Eb', cleared: 'Trompete,Tuba' });
+});
