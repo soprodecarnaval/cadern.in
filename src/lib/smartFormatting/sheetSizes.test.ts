@@ -81,6 +81,10 @@ describe("searchSheetSizes", () => {
 
   it("tries tighter spacing only below the part's own", () => {
     expect(spacingsFor(DEFAULT_FORMATTING_PROFILE, part)).toEqual([
+      { spacingLinear: 0.15, spacingNonLinear: 0.55 }, { spacingLinear: 0.1, spacingNonLinear: 0.5 },
+    ]);
+    const wide = { ...DEFAULT_FORMATTING_PROFILE, spacing: { linear: 0.21, nonLinear: 0.6 } };
+    expect(spacingsFor(wide, part)).toEqual([
       { spacingLinear: 0.21, spacingNonLinear: 0.6 }, { spacingLinear: 0.15, spacingNonLinear: 0.55 }, { spacingLinear: 0.1, spacingNonLinear: 0.5 },
     ]);
     const tight = { ...DEFAULT_FORMATTING_PROFILE, spacing: { linear: 0.12, nonLinear: 0.5 } };

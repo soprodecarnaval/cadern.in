@@ -19,6 +19,7 @@ import type { UploadTarget } from "../../../lib/uploadTarget";
 import type { SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import { applyManualOffsets, manualOffsetsFromMoves } from "../../../lib/scoreRender/collisionSvg";
 import type { PartMap } from "../../../lib/scoreRender/musicXmlPartMap";
+import type { LowBrassChoice } from "./lowBrassState";
 
 export type Step = "arquivo" | "partes" | "dados" | "formatacao" | "enviar" | "feito";
 export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] = [
@@ -75,6 +76,8 @@ export type PartRow = {
   fingerings: boolean;
   family: "trumpet" | "trombone" | "tuba" | "euphonium" | null;
   include: boolean;
+  /** Set on a part adapted from the tuba (016): its target and how many notes moved an octave. */
+  adaptation?: { target: "bombardino" | "tuba eb"; moved: number };
 };
 
 /**
@@ -276,6 +279,8 @@ export type EnviarState = {
   smartFormatting: SmartFormattingState;
   /** A reformat whose parts come from the revision's MusicXML: the parts step is skipped. */
   partsFromRevision: boolean;
+  /** The tuba adaptation the user asked for (016); no targets when off. */
+  lowBrass: LowBrassChoice;
 };
 
 export const initialState = (): EnviarState => ({
@@ -294,6 +299,7 @@ export const initialState = (): EnviarState => ({
   result: null,
   smartFormatting: initialSmartFormatting(),
   partsFromRevision: false,
+  lowBrass: { source: null, targets: [] },
 });
 
 /** A part as a stored revision lists it (its .metajson). */

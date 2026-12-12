@@ -25,7 +25,8 @@ export const SIZING_CONSTANTS: SizingConstants = Object.freeze({
   fingeringMin: SIZING.F_MIN,
   fingeringMax: SIZING.F_MAX,
   fingeringStep: 0.05,
-  tradeOffSteps: SIZING.K,
+  // The staff is never made smaller for larger fingerings: staff first, then fingerings (016).
+  tradeOffSteps: 0,
   gainMinMm: SIZING.GAIN_MIN,
   staffMinMm: SIZING.STAFF_MIN,
   fingerComfortMm: SIZING.FINGER_COMFORT,
@@ -35,10 +36,10 @@ export const SIZING_CONSTANTS: SizingConstants = Object.freeze({
 
 /**
  * Staff sizes the search tries, largest first: Verovio `unit` (half a staff space, in tenths of a
- * mm), 2.1 mm to 1.0 mm of staff space in steps of 0.05 mm. Mirrors the renderer's SHEET_UNITS
+ * mm), 3.0 mm to 1.0 mm of staff space in steps of 0.05 mm. Mirrors the renderer's SHEET_UNITS
  * (checked by a test), so a staff the search picks is one the renderer would have tried.
  */
-export const SHEET_UNITS: readonly number[] = Object.freeze(Array.from({ length: 23 }, (_, i) => 10.5 - i * 0.25));
+export const SHEET_UNITS: readonly number[] = Object.freeze(Array.from({ length: 41 }, (_, i) => 15 - i * 0.25));
 
 /**
  * Horizontal spacing tried, in order, when the part fits no staff size with its own spacing.

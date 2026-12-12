@@ -65,7 +65,7 @@ describe("runSmartFormatting", () => {
       ],
     });
     // Measured with the part's own spacing (the profile's default).
-    expect(layouts[0].layout).toMatchObject({ spacingLinear: 0.21, spacingNonLinear: 0.6 });
+    expect(layouts[0].layout).toMatchObject({ spacingLinear: 0.15, spacingNonLinear: 0.55 });
   });
 
   it("moves markings out of collisions on the upload-ready page drawn at the sizes chosen", async () => {

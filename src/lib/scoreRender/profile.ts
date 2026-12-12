@@ -8,8 +8,11 @@ import {
 import type { LibraryOptions, SheetLayout } from "../browserScore/types";
 import { DEFAULT_CLEANUP, type CleanupOptions } from "./cleanup";
 
-/** Verovio spacing the library uses when the profile sets none. */
-export const DEFAULT_SPACING = { linear: 0.21, nonLinear: 0.6, system: 4, evenNoteSpacing: true } as const;
+/**
+ * Verovio spacing when the profile sets none: tight and even for every part (horizontal spacing and
+ * the gap between systems), so the staff can grow as far as one page allows (016).
+ */
+export const DEFAULT_SPACING = { linear: 0.15, nonLinear: 0.55, system: 2, evenNoteSpacing: true } as const;
 
 export type ResolvedPartFormatting = {
   staffSize: "auto" | number;

@@ -18,6 +18,7 @@ import { caderninhoPartTransform, partSettings, type PartTransformReport } from 
 import { libraryOptionsFor, partKey, partOverride, resolvePartFormatting, sheetLayoutFor } from "./profile";
 import { refiledInstrument, rewritePartInstrument } from "./instrumentXml";
 import { withPartMap } from "./musicXmlPartMap";
+import { withAdaptedParts } from "./lowBrassAdaptation";
 
 function savePlayback(files: Map<string, File>, stem: string, playback: PartPlayback | null | undefined, folder = "playback"): ParsedPlayback | undefined {
   if (!playback?.frames.length) {return;}
@@ -109,6 +110,11 @@ export type RenderOptions = {
    * `useProfile` is called with the final profile before any page is read, and should forget the
    * pages drawn with other settings (session.invalidate). Not disposed here.
    */
+  /**
+   * The MusicXML the session's added parts are drawn from (tuba adaptation, 016): the uploaded
+   * ones are written into the stored full-score MusicXML.
+   */
+  adaptedMusicXml?: string;
   openSession?: {
     session: ScoreSession;
     catalog: PartCatalog;
@@ -271,15 +277,24 @@ export async function renderForUpload(
       fileMap.set("midi", new File([scoreMidi.midi], `${title}.midi`, { type: "audio/midi" }));
       // The full score as MusicXML, with each part filed under another instrument rewritten as it (025).
       const exported = await session.exportMusicXml({ expectedRevision: catalog.revision, signal });
-      const corrected = correctedMusicXml(exported, chosen.map(({ part, choice }) => ({ partId: part.id, instrument: refiledInstrument(part, choice.instrument) })));
+      const refiledXml = correctedMusicXml(exported, chosen.map(({ part, choice }) => ({ partId: part.id, instrument: refiledInstrument(part, choice.instrument) })));
+      // Parts added from the host's MusicXML (016) are written in as they were drawn.
+      const addedIds = chosen.flatMap(({ part }) => (part.musicXmlPartId === undefined ? [] : [part.musicXmlPartId]));
+      const corrected = addedIds.length && options.adaptedMusicXml
+        ? withAdaptedParts(refiledXml, options.adaptedMusicXml, undefined, addedIds)
+        : refiledXml;
       // Which score parts each uploaded part is drawn from, so a reformat can start from this file.
       const musicXml = withPartMap(corrected, chosen.map(({ part, choice }) => ({
         ordinal: part.ordinal,
         name: choice.name?.trim() || part.name,
-        musicXmlParts: exported.parts.filter((candidate) => candidate.catalogPart?.id === part.id).map((candidate) => candidate.id),
+        musicXmlParts: part.musicXmlPartId !== undefined
+          ? [part.musicXmlPartId]
+          : exported.parts.filter((candidate) => candidate.catalogPart?.id === part.id).map((candidate) => candidate.id),
       })));
       fileMap.set("musicxml", new File([musicXml], `${title}.musicxml`, { type: "application/vnd.recordare.musicxml+xml" }));
-      const arrangementRender = await session.renderArrangement?.({ ...arrangementOptions(effective, options.arrangementRows ?? choices), expectedRevision: catalog.revision, signal });
+      // The grid draws the adapted parts sent (016), as the stored MusicXML has them.
+      const addedParts = chosen.flatMap(({ part }) => (part.musicXmlPartId === undefined ? [] : [part.id]));
+      const arrangementRender = await session.renderArrangement?.({ ...arrangementOptions(effective, options.arrangementRows ?? choices), addedParts, expectedRevision: catalog.revision, signal });
       let arrangement: ParsedArrangement | undefined;
       if (arrangementRender) {
         const svg = arrangementRender.pages.map((markup, index) => {
