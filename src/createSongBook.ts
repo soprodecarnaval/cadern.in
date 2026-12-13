@@ -22,6 +22,17 @@ const cm2pt = POINTS_PER_CM;
 
 const pageWidth = COVER_LAYOUT.pageWidth;
 const pageHeight = COVER_LAYOUT.pageHeight;
+const BACK_SHEET_FOOTER = "A MÚSICA É SAGRADA";
+// Measured on the sponsor panel (patrocinio-2026.png): its artwork spans
+// 1.62–11.9 cm from the top, 0.84 cm from the left edge, with a divider at
+// 5.36 cm. The footer sits on the artwork's bottom line.
+const SPONSOR_ARTWORK_TOP = 1.62 * POINTS_PER_CM;
+const BACK_SHEET_FOOTER_BASELINE = 11.9 * POINTS_PER_CM;
+const SPONSOR_COLUMN_X = (5.36 + 0.84) * POINTS_PER_CM;
+const SPONSOR_COLUMN_WIDTH = pageWidth - 0.84 * POINTS_PER_CM - SPONSOR_COLUMN_X;
+// Roboto's cap (and digit) height and ascent as fractions of the font size.
+const ROBOTO_CAP_HEIGHT = 1456 / 2048;
+const ROBOTO_ASCENT = 1900 / 2048;
 
 // TODO: use SongBook type instead of CreateSongBookOptions
 export interface CreateSongBookOptions {
@@ -430,9 +441,13 @@ const addSongPage = async (
   const hasSponsor = true;
 
   if (backSheetPageNumber) {
-    const fontSize = hasSponsor ? 7 * cm2pt : 9 * cm2pt;
+    const fontSize = hasSponsor ? 6.3 * cm2pt : 9 * cm2pt;
     const titleSpacing = 6 * cm2pt;
     const numberSpacing = 0;
+    // Number, title and footer share one centered column: right of the
+    // sponsor panel's divider, with the panel's own margin on both sides.
+    const columnX = hasSponsor ? SPONSOR_COLUMN_X : 1 * cm2pt;
+    const columnWidth = hasSponsor ? SPONSOR_COLUMN_WIDTH : 16 * cm2pt;
 
     doc.addPage();
     currentPage++;
@@ -440,21 +455,28 @@ const addSongPage = async (
     if (hasSponsor) {
       await drawImage(doc, `/assets/patrocinio-2026.png`, currentPage);
 
+      // Top of the digits on the top of the panel's artwork. Placed by its
+      // line top: a baseline-placed line this tall makes pdfkit break the page.
+      const numberBaseline = SPONSOR_ARTWORK_TOP + ROBOTO_CAP_HEIGHT * fontSize;
       doc
         .font("Roboto-Bold")
         .fontSize(fontSize)
-        .text(String(songPageIndex), 4 * cm2pt, 1.5 * cm2pt + numberSpacing, {
+        .text(String(songPageIndex), columnX, numberBaseline - ROBOTO_ASCENT * fontSize, {
           align: "center",
-          width: 15 * cm2pt,
-          height: fontSize,
+          width: columnWidth,
+          lineBreak: false,
         }); // Número do verso (somente número da música, sem número da parte)
+
+      const titleBoxWidth = 8 * cm2pt;
+      const titleY = numberBaseline + 0.8 * cm2pt;
       doc
         .font("Roboto-Medium")
         .fontSize(1 * cm2pt)
-        .text(score.title.toUpperCase(), 8 * cm2pt, 3 * cm2pt + titleSpacing, {
+        .text(score.title.toUpperCase(), columnX + (columnWidth - titleBoxWidth) / 2, titleY, {
           align: "center",
-          width: 8 * cm2pt,
-          height: 5 * cm2pt,
+          width: titleBoxWidth,
+          // Stop well above the footer.
+          height: BACK_SHEET_FOOTER_BASELINE - 1.3 * cm2pt - titleY,
         }); // Título do verso
     } else {
       doc
@@ -468,12 +490,22 @@ const addSongPage = async (
       doc
         .font("Roboto-Medium")
         .fontSize(1 * cm2pt)
-        .text(score.title.toUpperCase(), 1 * cm2pt, 4 * cm2pt + titleSpacing, {
+        .text(score.title.toUpperCase(), columnX, 4 * cm2pt + titleSpacing, {
           align: "center",
-          width: 16 * cm2pt,
+          width: columnWidth,
           height: 9 * cm2pt,
         }); // Título do verso
     }
+
+    doc
+      .font("Roboto-Medium")
+      .fontSize(0.5 * cm2pt)
+      .text(BACK_SHEET_FOOTER, columnX, BACK_SHEET_FOOTER_BASELINE, {
+        align: "center",
+        width: columnWidth,
+        baseline: "alphabetic",
+        lineBreak: false,
+      }); // Rodapé do verso
   }
 
   const totalSvgPages = part.svg.length;
@@ -496,7 +528,7 @@ const addSongPage = async (
     const numberWidth = doc.widthOfString(displayNumber);
     const padding = 0.3 * cm2pt;
     const totalWidth = 17.1 * cm2pt;
-    const titleX = 0.39 * cm2pt;
+    const columnX = 0.39 * cm2pt;
     const titleY = 1.2 * cm2pt;
     const availableTitleWidth = totalWidth - numberWidth - padding;
 
@@ -510,19 +542,19 @@ const addSongPage = async (
       availableTitleWidth,
     );
     doc.font("Roboto-Bold").fontSize(titleFontSize);
-    const titleWidth = doc.widthOfString(displayTitle);
+    const columnWidth = doc.widthOfString(displayTitle);
     const titleHeight = doc.currentLineHeight();
     debugRect(
       doc,
-      titleX,
+      columnX,
       titleY,
-      titleWidth,
+      columnWidth,
       titleHeight,
       "red",
       !!debugBoundingBoxes,
     );
 
-    doc.text(displayTitle, titleX, titleY, {}); // Título
+    doc.text(displayTitle, columnX, titleY, {}); // Título
 
     // Debug rect for number
     const numberX = 0.44 * cm2pt + totalWidth - numberWidth;
