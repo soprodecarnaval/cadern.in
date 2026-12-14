@@ -8,6 +8,7 @@ import { Section } from "./lib/pdfGeneration";
 import { COVER_LAYOUT, POINTS_PER_CM, carnivalCoverUrl } from "./lib/pdfPreview";
 import { REMOVED_SCORES_NOTE } from "./lib/songbook";
 import { indexLayout } from "./lib/songbookIndexLayout";
+import { positionLegend } from "./lib/instruments/positionLegend";
 
 interface PDFBlobStream extends NodeJS.WritableStream {
   toBlobURL(type: string): string;
@@ -34,6 +35,12 @@ const SPONSOR_COLUMN_WIDTH = pageWidth - 0.84 * POINTS_PER_CM - SPONSOR_COLUMN_X
 // Roboto's cap (and digit) height and ascent as fractions of the font size.
 const ROBOTO_CAP_HEIGHT = 1456 / 2048;
 const ROBOTO_ASCENT = 1900 / 2048;
+
+// The position key runs up the left margin, outside the score's frame, so the
+// music keeps its size.
+const LEGEND_FONT_SIZE = 7;
+const LEGEND_BASELINE_X = 0.345 * POINTS_PER_CM;
+const LEGEND_CENTER_Y = (2.55 + 9.82 / 2) * POINTS_PER_CM;
 
 // TODO: use SongBook type instead of CreateSongBookOptions
 export interface CreateSongBookOptions {
@@ -225,7 +232,18 @@ const download = (doc: PDFKit.PDFDocument, fileName: string): Promise<void> =>
     doc.end();
   });
 
-const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number): Promise<void> => {
+const drawPositionLegend = (doc: PDFKit.PDFDocument, svg: string, instrument: Instrument) => {
+  const text = positionLegend(svg, instrument).join("   ");
+  if (!text) {return;}
+  doc.save().font("Roboto-Bold").fontSize(LEGEND_FONT_SIZE).fillColor("black");
+  const x = LEGEND_BASELINE_X - doc.widthOfString(text) / 2;
+  doc
+    .rotate(-90, { origin: [LEGEND_BASELINE_X, LEGEND_CENTER_Y] })
+    .text(text, x, LEGEND_CENTER_Y, { baseline: "alphabetic", lineBreak: false })
+    .restore();
+};
+
+const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, instrument: Instrument): Promise<void> => {
   try {
     const resp = await fetch(url);
     const svg = await resp.text();
@@ -239,6 +257,7 @@ const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number): Prom
       preserveAspectRatio: "xMinYMin meet",
       fontCallback: textFontCallback(sharedFonts.get(doc) ?? new Set()),
     });
+    drawPositionLegend(doc, svg, instrument);
   } catch (e) {
     console.error(e);
   }
@@ -677,7 +696,7 @@ const addSongPage = async (
       );
 
     promises.push(
-      drawSvg(doc, part.svg[svgPageIdx], currentPage),
+      drawSvg(doc, part.svg[svgPageIdx], currentPage, part.instrument),
     );
   }
 
