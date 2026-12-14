@@ -303,7 +303,7 @@ export function PublicProjectPageView({
         </Alert>
       ) : (
         // Each score as a tag, as the songbooks above: its title and
-        // composer at the left, "Ver" at the right.
+        // composer at the left, "não publicada" and "Ver" at the right.
         <div className="score-card-list project-scores">
           {scores.map((score) => {
             const { title, composer } = resolveScoreMetadata(score);
@@ -314,6 +314,8 @@ export function PublicProjectPageView({
                     <div className="score-card-title">{title}</div>
                     {composer && <div className="score-card-meta text-muted small">{composer}</div>}
                   </div>
+                  {/* Neither in a published songbook nor published directly. */}
+                  {!score.published && <Badge variant="muted" className="project-songbook-draft">não publicada</Badge>}
                   <Link to={scorePath(score.id)} size="sm" variant="secondary" aria-label={`Ver ${title}`}>
                     Ver
                   </Link>

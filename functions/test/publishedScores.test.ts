@@ -185,6 +185,95 @@ describe("onScoreWritten and onProjectWritten", () => {
     });
 });
 
+/**
+ * Sets or clears a score's direct publish, as its owner would, and runs the
+ * score trigger.
+ * @param {string} scoreId The score.
+ * @param {object | null} direct The version and time, or null to unpublish.
+ */
+async function publishDirectly(
+  scoreId: string,
+  direct: { revisionId: string; at: number } | null,
+) {
+  const ref = db().collection("scores").doc(scoreId);
+  const before = (await ref.get()).data();
+  await ref.update({
+    directPublish: direct && {
+      revisionId: direct.revisionId,
+      publishedAt: Timestamp.fromMillis(direct.at),
+    },
+  });
+  await onScoreWritten(db(), scoreId, before, (await ref.get()).data());
+}
+
+describe("direct publish (task 027)", () => {
+  it("publishes and unpublishes a score without any songbook", async () => {
+    await publishDirectly("a2", { revisionId: "a2-r1", at: 1000 });
+    expect(await published("a2")).toEqual({
+      revisionId: "a2-r1",
+      songbookIds: [],
+      direct: true,
+    });
+    const first = await firstPublished("a2");
+    expect(first.songbookId).toBeNull();
+    expect(first.projectId).toBe("A");
+
+    await publishDirectly("a2", null);
+    expect(await published("a2")).toBeNull();
+    // History, not a live cache.
+    expect(await firstPublished("a2")).toEqual(first);
+  });
+
+  it("lets the most recent of songbook pins and direct publish win",
+    async () => {
+      const sb = await songbook("A~sb", {
+        pins: { a1: "a1-r1" }, createdAt: 1000,
+      });
+      await onSongbookWritten(db(), "A~sb", undefined, sb);
+
+      await publishDirectly("a1", { revisionId: "a1-r2", at: 2000 });
+      expect(await published("a1")).toEqual({
+        revisionId: "a1-r2",
+        songbookIds: ["A~sb"],
+        direct: true,
+      });
+
+      // A later re-pin wins over the earlier direct publish.
+      const repinned = await songbook("A~sb", {
+        pins: { a1: "a1-r1" }, revision: "r2", createdAt: 3000,
+      });
+      await onSongbookWritten(db(), "A~sb", sb, repinned);
+      expect((await published("a1")).revisionId).toBe("a1-r1");
+
+      // Unpublishing directly leaves the songbook's publication.
+      await publishDirectly("a1", null);
+      expect(await published("a1")).toEqual({
+        revisionId: "a1-r1",
+        songbookIds: ["A~sb"],
+      });
+    });
+
+  it("hides a deleted score and restores its direct publish", async () => {
+    await publishDirectly("a1", { revisionId: "a1-r1", at: 1000 });
+    const ref = db().collection("scores").doc("a1");
+    const live = (await ref.get()).data();
+    await ref.update({ deletedAt: Timestamp.now() });
+    await onScoreWritten(db(), "a1", live, (await ref.get()).data());
+    expect(await published("a1")).toBeNull();
+
+    const deleted = (await ref.get()).data();
+    await ref.update({ deletedAt: null });
+    await onScoreWritten(db(), "a1", deleted, (await ref.get()).data());
+    expect((await published("a1")).direct).toBe(true);
+  });
+
+  it("is kept by rebuildPublished", async () => {
+    await publishDirectly("b1", { revisionId: "b1-r2", at: 1000 });
+    expect(await rebuildPublished(db(), false)).toEqual([]);
+    expect((await published("b1")).revisionId).toBe("b1-r2");
+  });
+});
+
 describe("firstPublished", () => {
   it("is set the first time a score becomes published", async () => {
     const sb = await songbook("A~sb", { pins: { a1: "a1-r1" } });

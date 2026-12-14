@@ -522,6 +522,50 @@ describe("scores", () => {
     );
   });
 
+  describe("direct publish (task 027)", () => {
+    const seedRevision = () => seed((db) =>
+      setDoc(doc(db, "scores", SCORE, "scoreRevisions", "1"), { revisionNumber: 1 }));
+    const publish = (revisionId = "1") => ({
+      directPublish: { revisionId, publishedAt: serverTimestamp() },
+    });
+
+    it("lets only the owner publish an existing version and withdraw it", async () => {
+      await seedProject(testEnv());
+      await seedRevision();
+      for (const uid of [ADMIN, EDITOR, REVIEWER, OUTSIDER, null]) {
+        await assertFails(updateDoc(ref(as(uid)), publish()));
+      }
+      await assertSucceeds(updateDoc(ref(as(OWNER)), publish()));
+      await assertFails(updateDoc(ref(as(ADMIN)), { directPublish: null }));
+      await assertSucceeds(updateDoc(ref(as(OWNER)), { directPublish: null }));
+    });
+
+    it("denies a missing version, a client time or extra fields", async () => {
+      await seedProject(testEnv());
+      await seedRevision();
+      const db = as(OWNER);
+      await assertFails(updateDoc(ref(db), publish("2")));
+      await assertFails(updateDoc(ref(db), {
+        directPublish: { revisionId: "1", publishedAt: new Date(0) },
+      }));
+      await assertFails(updateDoc(ref(db), {
+        directPublish: { revisionId: "1", publishedAt: serverTimestamp(), songbookIds: [] },
+      }));
+      await assertFails(updateDoc(ref(db), { ...publish(), title: "Outro" }));
+    });
+
+    it("denies publishing a deleted score or creating a published one", async () => {
+      await seedProject(testEnv());
+      await seedRevision();
+      await seed((db) => updateDoc(doc(db, "scores", SCORE), { deletedAt: new Date() }));
+      await assertFails(updateDoc(ref(as(OWNER)), publish()));
+      await assertFails(setDoc(ref(as(OWNER), "acervo-nova"), {
+        ...newScore(OWNER),
+        directPublish: { revisionId: "1", publishedAt: serverTimestamp() },
+      }));
+    });
+  });
+
   it("denies everyone hard-deleting a score", async () => {
     await seedProject(testEnv());
     await assertFails(deleteDoc(ref(as(OWNER))));

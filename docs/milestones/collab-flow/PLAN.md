@@ -264,15 +264,22 @@ container the songbook's admins must not be able to write.
 - `songbookIds` — published, live songbooks of live projects whose current revision
   pins this score.
 - `revisionId` — the pin from the most recently created of those songbook revisions.
-- `null` when no such songbook exists, or when the score or its project is
-  soft-deleted.
+- `direct: true` — present only when the owner's own `directPublish`
+  (task 027) is one of the sources; `songbookIds` may then be empty.
+- `null` when no such songbook exists and the score has no `directPublish`,
+  or when the score or its project is soft-deleted.
+
+The owner can also publish a version without a songbook
+(`scores/{id}.directPublish: { revisionId, publishedAt } | null`, task 027).
+It is one more candidate: the newest of it and the pinning songbook revisions
+names the published version.
 
 **Triggers** (`onDocumentWritten`):
 
 | Document | When | Recompute |
 |---|---|---|
 | `songbooks/{id}` | `currentRevisionId`, `isPublished` or `deletedAt` changed | scores pinned by the old and new current revisions |
-| `scores/{id}` | `deletedAt` changed | that score |
+| `scores/{id}` | `deletedAt` or `directPublish` changed | that score |
 | `projects/{id}` | `deletedAt` changed | scores pinned by the project's songbooks, plus the project's own scores |
 
 Recomputing a score reads its candidate songbooks (`published.songbookIds` ∪ the
