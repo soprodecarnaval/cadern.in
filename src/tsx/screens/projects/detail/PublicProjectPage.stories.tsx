@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fireEvent, fn, userEvent, within, waitFor } from "@storybook/test";
 import { PublicProjectPageView } from "./PublicProjectPageView";
-import { bookRevision, pending, score, services, user, songbook } from "../../../../../.storybook/fixtures/screens";
+import { availableScoreDoc, bookRevision, pending, score, scoreDoc, services, user, songbook } from "../../../../../.storybook/fixtures/screens";
 
 const projectServices = {
   ...services,
@@ -10,6 +10,8 @@ const projectServices = {
       ...songbook, id: "draft", slug: "ensaios", title: "Ensaios 2027", isPublished: false,
     }]),
   ),
+  // One score published, one neither in a published songbook nor directly.
+  getProjectScores: () => Promise.resolve([scoreDoc, { ...availableScoreDoc, published: null }]),
 };
 
 const meta = {
@@ -37,6 +39,8 @@ export const Owner: Story = {
     await expect(canvas.getByRole("navigation", { name: "Navegação do projeto" })).toHaveTextContent("Meus projetos");
     // Publishing is on the songbook's own page; here only the tag tells them apart.
     await expect(canvas.getAllByText("não publicado")).toHaveLength(1);
+    await expect(await canvas.findByText("Marchinha do bloco")).toBeVisible();
+    await expect(canvas.getAllByText("não publicada")).toHaveLength(1);
     await expect(canvas.queryByRole("button", { name: /ublicar/ })).toBeNull();
   },
 };

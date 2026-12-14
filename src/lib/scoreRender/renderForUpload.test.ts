@@ -6,6 +6,7 @@ import { resolvePartFormatting, sheetLayoutFor } from "./profile";
 import { profileWithChoices, renderForUpload } from "./renderForUpload";
 import { packageMscx } from "../msczIdentity";
 import { readPartMap } from "./musicXmlPartMap";
+import { adaptLowBrass } from "./lowBrassAdaptation";
 
 // The stored MusicXML is written with the browser's DOM.
 beforeEach(() => {
@@ -205,5 +206,73 @@ describe("renderForUpload with the preview session", () => {
     expect(stored).toContain("<octave-change>-1</octave-change>");
     // A reformat finds the part again by the score part it is drawn from.
     expect(readPartMap(stored)).toEqual({ scoreParts: [{ id: "P1", name: "Sax tenor" }], parts: [{ ordinal: 1, name: "SAX TENOR", musicXmlParts: ["P1"] }] });
+  });
+
+  describe("with a tuba adapted to bombardino and tuba E♭ (016)", () => {
+    const musicXml = '<score-partwise><part-list><score-part id="P1"><part-name>Tuba</part-name></score-part></part-list>'
+      + '<part id="P1"><measure number="1"><attributes><divisions>1</divisions><clef><sign>F</sign><line>4</line></clef></attributes>'
+      + '<note><pitch><step>F</step><octave>1</octave></pitch><duration>1</duration><type>quarter</type></note></measure></part></score-partwise>';
+    const codec = {
+      parse: (text: string) => new DOMParser().parseFromString(text, "application/xml") as unknown as Document,
+      serialize: (document: Document) => new XMLSerializer().serializeToString(document as never),
+    };
+    const adaptedXml = adaptLowBrass(adaptLowBrass(musicXml, "P1", "bombardino", codec).musicXml, "P1", "tuba eb", codec).musicXml;
+    const instrument = (id: string, longName: string) => [{ id, soundId: null, longName, shortName: "" }];
+    const tuba = { id: "p1", ordinal: 1, name: "Tuba", origin: "existing" as const, instrumentNames: [], staffCount: null,
+      instruments: instrument("bb-tuba", "Tuba"), instrumentIds: ["bb-tuba"] };
+    const bombardino = { id: "a1", ordinal: 2, name: "Bombardino", origin: "generated" as const, instrumentNames: [], staffCount: 1,
+      instruments: instrument("euphonium", "Bombardino"), instrumentIds: ["euphonium"], musicXmlPartId: "P-adapt-bombardino" };
+    const tubaEb = { id: "a2", ordinal: 3, name: "Tuba E♭", origin: "generated" as const, instrumentNames: [], staffCount: 1,
+      instruments: instrument("eb-tuba", "Tuba em E♭"), instrumentIds: ["eb-tuba"], musicXmlPartId: "P-adapt-tuba-eb" };
+    const renderArrangement = vi.fn(() => Promise.resolve({ pages: ["<svg/>"], playback: null }));
+    const render = (choices: { ordinal: number; instrument: "tuba" | "bombardino" | "tuba eb" }[], adapted?: string) => {
+      const session = {
+        importInfo: { metaTags: { workTitle: "Cilada" } },
+        getPages: () => Promise.resolve({ revision: 1, pageCount: 1 }),
+        renderPage: () => Promise.resolve({ svg: "<svg/>", warnings: [] }),
+        exportMidi: () => Promise.resolve({ midi: new Uint8Array([1]), warnings: [] }),
+        exportMusicXml: () => Promise.resolve({ musicXml, parts: [{ id: "P1", name: "Tuba", instrumentNames: [], transposeChromatic: null, catalogPart: { id: "p1", name: "Tuba", origin: "existing" } }] }),
+        renderArrangement,
+      } as unknown as ScoreSession;
+      const mscx = new TextEncoder().encode('<museScore version="4.20"><Score/></museScore>');
+      return renderForUpload(mscx, "Cilada.mscx", zFormattingProfile.parse({ profileVersion: 1 }), choices, {
+        ...(adapted ? { adaptedMusicXml: adapted } : {}),
+        openSession: {
+          session,
+          catalog: { revision: 1, parts: [tuba, bombardino, tubaEb], coverage: "complete", warnings: [] },
+          renderer: { library: "l", engine: "e", renderer: "r", manifestSha256: "0".repeat(64), fonts: [] },
+          useProfile: () => undefined,
+        },
+      });
+    };
+
+    it("stores the uploaded adapted parts in the MusicXML and maps them for a reformat", async () => {
+      const { parsed } = await render([{ ordinal: 1, instrument: "tuba" }, { ordinal: 2, instrument: "bombardino" }, { ordinal: 3, instrument: "tuba eb" }], adaptedXml);
+      expect(parsed.parts.map((part) => [part.name, part.instrument])).toEqual([["Bombardino", "bombardino"], ["Tuba", "tuba"], ["Tuba E♭", "tuba eb"]]);
+      const stored = await parsed.fileMap.get("musicxml")!.text();
+      expect(stored).toContain("<part-name>Bombardino</part-name>");
+      expect(stored).toContain("<part-name>Tuba em E♭</part-name>");
+      expect(readPartMap(stored)?.parts).toEqual([
+        { ordinal: 2, name: "Bombardino", musicXmlParts: ["P-adapt-bombardino"] },
+        { ordinal: 1, name: "Tuba", musicXmlParts: ["P1"] },
+        { ordinal: 3, name: "Tuba E♭", musicXmlParts: ["P-adapt-tuba-eb"] },
+      ]);
+      expect(readPartMap(stored)?.scoreParts.map(({ id }) => id)).toEqual(["P1", "P-adapt-bombardino", "P-adapt-tuba-eb"]);
+    });
+
+    it("stores only the adapted parts that are sent", async () => {
+      const { parsed } = await render([{ ordinal: 1, instrument: "tuba" }, { ordinal: 3, instrument: "tuba eb" }], adaptedXml);
+      const stored = await parsed.fileMap.get("musicxml")!.text();
+      expect(readPartMap(stored)?.scoreParts.map(({ id }) => id)).toEqual(["P1", "P-adapt-tuba-eb"]);
+      // The grid draws the same parts.
+      expect(renderArrangement).toHaveBeenLastCalledWith(expect.objectContaining({ addedParts: ["a2"] }));
+    });
+
+    it("stores the same MusicXML as before when no adapted part is sent", async () => {
+      const off = await render([{ ordinal: 1, instrument: "tuba" }]);
+      const unsent = await render([{ ordinal: 1, instrument: "tuba" }], adaptedXml);
+      expect(await unsent.parsed.fileMap.get("musicxml")!.text()).toBe(await off.parsed.fileMap.get("musicxml")!.text());
+      expect([...unsent.parsed.fileMap.keys()]).toEqual([...off.parsed.fileMap.keys()]);
+    });
   });
 });

@@ -78,10 +78,13 @@ export async function createSongbookCoverPreview(options: CoverPreviewOptions): 
   const imageUrl = options.coverImageUrl || (options.carnivalMode ? carnivalCoverUrl(options.instrument) : "");
   if (imageUrl) {
     const image = await loadCover(imageUrl);
-    const scale = Math.min(pageWidth / image.naturalWidth, pageHeight / image.naturalHeight);
+    // As in the PDF: a chosen cover fills the page, cropped at the edges (the
+    // canvas crops it); a carnival cover fits inside it.
+    const fill = options.coverImageUrl ? Math.max : Math.min;
+    const scale = fill(pageWidth / image.naturalWidth, pageHeight / image.naturalHeight);
     const width = image.naturalWidth * scale;
     const height = image.naturalHeight * scale;
-    // PDF generation paints the fitted image after the title and instrument.
+    // PDF generation paints the image after the title and instrument.
     context.drawImage(image, (pageWidth - width) / 2, (pageHeight - height) / 2, width, height);
   }
   const blob = await new Promise<Blob>((resolve, reject) => {

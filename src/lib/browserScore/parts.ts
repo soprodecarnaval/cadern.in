@@ -180,6 +180,46 @@ function forSheet(root: Element, parts: Element[]) {
 }
 
 /** Keep the full instrumentation and notation, with fingering removed from every staff. */
+/**
+ * `fullScore` with the parts `partIds` of `source` (another MusicXML of the same score, such as the
+ * host's for addMusicXmlParts) copied in: each after the part it follows in `source`, else last.
+ * Parts of `fullScore` with the same id are replaced.
+ */
+export function withMusicXmlParts(fullScore: string, source: string, partIds: readonly string[]): string {
+    if (!partIds.length) {return fullScore;}
+    const from = new DOMParser().parseFromString(source, 'application/xml').documentElement;
+    const doc = new DOMParser().parseFromString(fullScore, 'application/xml');
+    const root = doc.documentElement;
+    const list = child(root, 'part-list');
+    const fromList = child(from, 'part-list');
+    if (root.localName !== 'score-partwise' || !list || !fromList) {throw new Error('Invalid MusicXML');}
+    const copy = (parent: Element, fromParent: Element, name: string) => {
+        const placed = new Set<string>();
+        for (const element of children(fromParent, name)) {
+            const id = element.getAttribute('id') ?? '';
+            if (!partIds.includes(id)) {continue;}
+            for (const existing of children(parent, name).filter(e => e.getAttribute('id') === id)) {parent.removeChild(existing);}
+            // After the closest earlier part of `source` that is in `fullScore` (copied ones included).
+            let anchor: Element | undefined;
+            for (let node = element.previousSibling; node && !anchor; node = node.previousSibling) {
+                const previous = node as Element;
+                if (node.nodeType !== 1 || previous.localName !== name) {continue;}
+                const previousId = previous.getAttribute('id') ?? '';
+                if (placed.has(previousId) || !partIds.includes(previousId)) {
+                    anchor = children(parent, name).find(e => e.getAttribute('id') === previousId);
+                }
+            }
+            const last = children(parent, name).at(-1);
+            const after = anchor ?? last;
+            parent.insertBefore(doc.importNode(element, true), after ? after.nextSibling : null);
+            placed.add(id);
+        }
+    };
+    copy(list, fromList, 'score-part');
+    copy(root, from, 'part');
+    return new XMLSerializer().serializeToString(doc);
+}
+
 export function arrangementMusicXml(fullScore: string, labels: ReadonlyMap<string, string> = new Map()): string {
     const doc = new DOMParser().parseFromString(fullScore, 'application/xml');
     const root = doc.documentElement;

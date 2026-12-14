@@ -75,6 +75,10 @@ it("verifies the signed-in account with the emailed code", async () => {
   expect(message.to).toBe(email);
   expect(message.html).toContain("Ana &lt;3");
   expect(message.html).not.toMatch(/%LINK%|%GREETING%|%EMAIL%|%LOGO_URL%/);
+  // Mail apps don't turn the address or the site's name into blue links.
+  expect(message.html).toContain("ana@\u200Cexample\u200C.com");
+  expect(message.html)
+    .not.toMatch(/<body[\s\S]*>[^<]*(ana@example|cadern\.in)/);
   const oobCode = emailedCode(message.html, "verifyEmail");
   await authAction("update", { oobCode });
   expect((await getAuth().getUser(uid)).emailVerified).toBe(true);

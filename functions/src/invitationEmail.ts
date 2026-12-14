@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAuth } from "firebase-admin/auth";
 import type { DocumentSnapshot } from "firebase-admin/firestore";
-import { escapeHtml, type Mailer } from "./transactionalSmtp";
+import { escapeHtml, unlinkText, type Mailer } from "./transactionalSmtp";
 
 const template = readFileSync(
   join(__dirname, "../templates/convite-projeto.html"), "utf8",
@@ -43,11 +43,12 @@ export function invitationMessage(site: string, details: {
 }): Parameters<Mailer["send"]>[0] {
   const { email, fromDisplayName, projectTitle, role, recipientName, signup } =
     details;
+  // Text the reader sees goes through unlinkText; the URLs don't.
   const values: Record<string, string> = {
-    fromDisplayName,
-    greeting: recipientName ? `Olá, ${recipientName}!` : "Olá!",
-    projectTitle,
-    toEmail: email,
+    fromDisplayName: unlinkText(fromDisplayName),
+    greeting: unlinkText(recipientName ? `Olá, ${recipientName}!` : "Olá!"),
+    projectTitle: unlinkText(projectTitle),
+    toEmail: unlinkText(email),
     roleLabel: roles[role].label,
     roleDescription: roles[role].description,
     accountAction: signup ? "crie e confirme uma conta com" : "entre com",

@@ -1,3 +1,4 @@
+import type { Timestamp } from "firebase/firestore";
 import type { ScoreViewModel } from "../../types/viewModels";
 
 export const carnivalSectionOrder = [
@@ -25,12 +26,21 @@ export const carnivalSectionOrder = [
 ];
 // carnaval agora é alfabético
 
-export type SortColumn = "title" | "projectTitle" | "style" | "carnivalStyle";
+export type SortColumn = "title" | "projectTitle" | "style" | "carnivalStyle" | "updated";
 
 export type SortDirection = "asc" | "desc";
 
-/** What sorting looks at: title, arrangement and style (first tag). */
-type Sortable = Pick<ScoreViewModel, "title" | "projectTitle" | "tags">;
+/** What sorting looks at: title, arrangement, style (first tag) and, for
+    "updated", when the score last changed: its latest version's upload, or
+    when it was created where only the score itself is at hand. */
+type Sortable = Pick<ScoreViewModel, "title" | "projectTitle" | "tags"> & {
+  latestRevision?: { uploadedAt?: Timestamp };
+  doc?: { createdAt?: Timestamp };
+};
+
+/** When the score last changed, in milliseconds; 0 when unknown. */
+const updatedAt = (item: Sortable): number =>
+  (item.latestRevision?.uploadedAt ?? item.doc?.createdAt)?.toMillis() ?? 0;
 
 export const sortByColumn = <T extends Sortable>(
   arrayToSort: T[],
@@ -41,6 +51,12 @@ export const sortByColumn = <T extends Sortable>(
     (a: T, b: T) => {
       if (columnToSort === "title") {
         return a.title.localeCompare(b.title);
+      } else if (columnToSort === "updated") {
+        // Oldest first (Mais antigas); "desc" (Mais recentes) reverses it.
+        // Ties stay A to Z either way: compared in reverse here when the
+        // whole list is reversed after.
+        return updatedAt(a) - updatedAt(b) ||
+          (directionToSort === "desc" ? b.title.localeCompare(a.title) : a.title.localeCompare(b.title));
       } else if (columnToSort === "projectTitle") {
         return a.projectTitle.localeCompare(b.projectTitle);
       } else if (columnToSort === "style") {

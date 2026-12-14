@@ -10,7 +10,7 @@ import type { WithId } from "../../../lib/db";
 import type { CommentAnchor, ReviewCommentDoc } from "../../../../types/docs";
 import { commentThreads } from "../../../lib/comments";
 import type { LoadedScore } from "../../../lib/loadScore";
-import { canDeleteScore, canEditScoreMetadata, isEditor, isReviewer } from "../../../lib/roles";
+import { canDeleteScore, canEditScoreMetadata, canPublishScore, isEditor, isReviewer } from "../../../lib/roles";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../featureFlags";
 import { buildExportDeepLink } from "../../../../types/exportDeepLink";
 import { Link as ButtonLink } from "../../atoms/Link";
@@ -25,8 +25,16 @@ import type { ScorePin } from "../../components/scores/detail/ScoreDisplay";
 
 export type ScorePageServices = Pick<
   typeof import("../../../lib/db"),
-  "softDeleteScore" | "getComments" | "getMemberRole"
+  "softDeleteScore" | "setScoreDirectPublish" | "getComments" | "getMemberRole"
 > & { loadScore: typeof import("../../../lib/loadScore").loadScore } & EditCopyButtonServices;
+
+// Whether the public sees the shown version through the owner's direct
+// publish. A newer songbook revision can shadow it; publishing again makes the
+// direct publish the newest.
+function isDirectlyPublic(score: LoadedScore): boolean {
+  return score.directPublishRevisionId === score.revisionId &&
+    score.publishedRevisionId === score.revisionId;
+}
 
 export function ScorePageView({
   services,
@@ -55,6 +63,8 @@ export function ScorePageView({
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishNote, setPublishNote] = useState("");
   const role = useMemberRoleValue(
     collabEnabled ? score?.projectId : undefined,
     currentUser?.uid,
@@ -121,6 +131,40 @@ export function ScorePageView({
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Erro ao excluir");
       setDeleting(false);
+    }
+  };
+
+  // Publishes the shown version without a songbook, or withdraws it (task
+  // 027). The server recomputes `published` a few seconds later.
+  const handleToggleDirectPublish = async () => {
+    if (!score) {
+      return;
+    }
+    const withdraw = isDirectlyPublic(score);
+    setPublishing(true);
+    setPublishNote("");
+    try {
+      await services.setScoreDirectPublish(
+        score.scoreId,
+        withdraw ? null : score.revisionId,
+      );
+      setScore({
+        ...score,
+        directPublishRevisionId: withdraw ? null : score.revisionId,
+        // A fresh direct publish is the newest, so it wins. Withdrawn, any
+        // published songbook's pin takes over, at a version only the server
+        // knows: show none as published until the page reloads.
+        publishedRevisionId: withdraw ? null : score.revisionId,
+      });
+      setPublishNote(!withdraw
+        ? "Versão publicada. Pode levar alguns segundos para aparecer no site."
+        : score.publishedInSongbooks
+          ? "Publicação retirada. Em alguns segundos, vale a versão fixada no caderninho publicado."
+          : "Publicação retirada. Pode levar alguns segundos para sumir do site.");
+    } catch (e: unknown) {
+      setPublishNote(e instanceof Error ? e.message : "Erro ao publicar");
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -200,6 +244,18 @@ export function ScorePageView({
               variant="primary"
             />
           )}
+          {collabEnabled && role !== "loading" && canPublishScore(role) && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={publishing}
+              onClick={() => void handleToggleDirectPublish()}
+            >
+              {isDirectlyPublic(score)
+                ? "Despublicar versão"
+                : "Publicar esta versão"}
+            </Button>
+          )}
           {role !== "loading" && canEditScoreMetadata(role) && (
             <Button
               variant="secondary"
@@ -233,6 +289,9 @@ export function ScorePageView({
           )}
         </div>
       </div>
+      {publishNote && (
+        <p className="text-muted small mb-3" role="status">{publishNote}</p>
+      )}
       {collabEnabled && (
         <components.ScoreLineage
           scoreId={score.scoreId}
@@ -249,6 +308,7 @@ export function ScorePageView({
           <components.ScoreDisplay
             title={score.title}
             composer={score.composer}
+            arranger={score.arranger}
             sub={score.sub}
             tags={score.tags}
             arrangementMidiUrl={score.arrangementMidiUrl}

@@ -363,8 +363,8 @@ function withBreaks(musicXml, starts) {
 }
 
 // Staff sizes tried for a songbook sheet, largest first (half a staff space, tenths of a millimetre),
-// in steps of 0.05 mm of staff space.
-export const SHEET_UNITS = Array.from({ length: 23 }, (_, i) => 10.5 - i * 0.25);
+// 3.0 mm to 1.0 mm of staff space in steps of 0.05 mm: the page, not the list, limits the staff.
+export const SHEET_UNITS = Array.from({ length: 41 }, (_, i) => 15 - i * 0.25);
 // Horizontal spacing calibrated on the 2026 caderninhos: at these values the staff size matches what
 // the caderninhoFormatter plugin chose in MuseScore (median within 2% on parts without fingerings).
 const SHEET_SPACING = { spacingLinear: 0.21, spacingNonLinear: 0.6, spacingSystem: 4 };

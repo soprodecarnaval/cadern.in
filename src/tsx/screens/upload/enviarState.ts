@@ -19,6 +19,7 @@ import type { UploadTarget } from "../../../lib/uploadTarget";
 import type { SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import { applyManualOffsets, manualOffsetsFromMoves } from "../../../lib/scoreRender/collisionSvg";
 import type { PartMap } from "../../../lib/scoreRender/musicXmlPartMap";
+import type { LowBrassChoice } from "./lowBrassState";
 
 export type Step = "arquivo" | "partes" | "dados" | "formatacao" | "enviar" | "feito";
 export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] = [
@@ -75,6 +76,8 @@ export type PartRow = {
   fingerings: boolean;
   family: "trumpet" | "trombone" | "tuba" | "euphonium" | null;
   include: boolean;
+  /** Set on a part adapted from the tuba (016): its target and how many notes moved an octave. */
+  adaptation?: { target: "bombardino" | "tuba eb"; moved: number };
 };
 
 /**
@@ -276,13 +279,15 @@ export type EnviarState = {
   smartFormatting: SmartFormattingState;
   /** A reformat whose parts come from the revision's MusicXML: the parts step is skipped. */
   partsFromRevision: boolean;
+  /** The tuba adaptation the user asked for (016); no targets when off. */
+  lowBrass: LowBrassChoice;
 };
 
 export const initialState = (): EnviarState => ({
   step: "arquivo",
   status: { kind: "idle" },
   fileName: null,
-  metadata: { title: "", composer: "", sub: "", tags: [] },
+  metadata: { title: "", composer: "", arranger: "", sub: "", tags: [] },
   rows: [],
   profile: DEFAULT_FORMATTING_PROFILE,
   editing: null,
@@ -294,6 +299,7 @@ export const initialState = (): EnviarState => ({
   result: null,
   smartFormatting: initialSmartFormatting(),
   partsFromRevision: false,
+  lowBrass: { source: null, targets: [] },
 });
 
 /** A part as a stored revision lists it (its .metajson). */
@@ -319,13 +325,14 @@ export function rowsFromStored(rows: readonly PartRow[], stored: readonly Stored
 
 /**
  * The metadata a MuseScore file carries, as the plugin reads it: work title (or
- * the file name), composer, source as the excerpt ("Trecho"), and the lyricist
+ * the file name), composer, arranger, source as the lyrics excerpt ("Letra"), and the lyricist
  * field as comma-separated tags.
  */
 export function metadataFromTags(tags: Readonly<Record<string, string>>, fileName: string): ScoreMetadata {
   return {
     title: safeFilename(tags.workTitle?.trim() || fileName.replace(/\.(mscz|mscx)$/i, "")),
     composer: tags.composer?.trim() ?? "",
+    arranger: tags.arranger?.trim() ?? "",
     sub: tags.source?.trim() ?? "",
     tags: tagsFromText(tags.lyricist ?? ""),
   };
@@ -344,6 +351,7 @@ export function reformatMetadata(
   return {
     title: safeFilename(saved?.title || scoreId),
     composer: saved?.composer ?? "",
+    arranger: saved?.arranger ?? "",
     sub: saved?.sub ?? "",
     tags: saved?.tags ?? [],
   };

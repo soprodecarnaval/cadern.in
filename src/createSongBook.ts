@@ -7,6 +7,7 @@ import type { ScoreViewModel, PartViewModel } from "../types/viewModels";
 import { Section } from "./lib/pdfGeneration";
 import { COVER_LAYOUT, POINTS_PER_CM, carnivalCoverUrl } from "./lib/pdfPreview";
 import { REMOVED_SCORES_NOTE } from "./lib/songbook";
+import { indexLayout } from "./lib/songbookIndexLayout";
 
 interface PDFBlobStream extends NodeJS.WritableStream {
   toBlobURL(type: string): string;
@@ -22,6 +23,17 @@ const cm2pt = POINTS_PER_CM;
 
 const pageWidth = COVER_LAYOUT.pageWidth;
 const pageHeight = COVER_LAYOUT.pageHeight;
+const BACK_SHEET_FOOTER = "A MÚSICA É SAGRADA";
+// Measured on the sponsor panel (patrocinio-2026.png): its artwork spans
+// 1.62–11.9 cm from the top, 0.84 cm from the left edge, with a divider at
+// 5.36 cm. The footer sits on the artwork's bottom line.
+const SPONSOR_ARTWORK_TOP = 1.62 * POINTS_PER_CM;
+const BACK_SHEET_FOOTER_BASELINE = 11.9 * POINTS_PER_CM;
+const SPONSOR_COLUMN_X = (5.36 + 0.84) * POINTS_PER_CM;
+const SPONSOR_COLUMN_WIDTH = pageWidth - 0.84 * POINTS_PER_CM - SPONSOR_COLUMN_X;
+// Roboto's cap (and digit) height and ascent as fractions of the font size.
+const ROBOTO_CAP_HEIGHT = 1456 / 2048;
+const ROBOTO_ASCENT = 1900 / 2048;
 
 // TODO: use SongBook type instead of CreateSongBookOptions
 export interface CreateSongBookOptions {
@@ -167,7 +179,8 @@ function drawCoverPage(doc: PDFKit.PDFDocument, opts: CreateSongBookOptions) {
   const promises: Promise<void>[] = [];
 
   if (coverImageUrl != "") {
-    promises.push(drawImage(doc, coverImageUrl, 0));
+    // A cover in another proportion fills the page, cropped at the edges.
+    promises.push(drawImage(doc, coverImageUrl, 0, "fill"));
     doc
       .fontSize(COVER_LAYOUT.titleFontSize)
       .text(title.toUpperCase(), COVER_LAYOUT.textX, COVER_LAYOUT.titleY)
@@ -276,18 +289,25 @@ const loadImageBytes = async (url: string): Promise<ArrayBuffer | string> => {
   return loadImage(url);
 };
 
+/** Draws an image centered on a page: whole inside it ("fit"), or covering it
+    and cropped at the page's edges ("fill"). */
 const drawImage = (
   doc: PDFKit.PDFDocument,
   imageUrl: string,
   pageNumber: number,
+  mode: "fit" | "fill" = "fit",
 ): Promise<void> => {
   return loadImageBytes(imageUrl).then((img) => {
     doc.switchToPage(pageNumber);
-    doc.image(img, 0, 0, {
-      fit: [pageWidth, pageHeight],
-      align: "center",
-      valign: "center",
-    });
+    const page: [number, number] = [pageWidth, pageHeight];
+    if (mode === "fit") {
+      doc.image(img, 0, 0, { fit: page, align: "center", valign: "center" });
+      return;
+    }
+    doc.save();
+    doc.rect(0, 0, pageWidth, pageHeight).clip();
+    doc.image(img, 0, 0, { cover: page, align: "center", valign: "center" });
+    doc.restore();
   });
 };
 
@@ -430,9 +450,13 @@ const addSongPage = async (
   const hasSponsor = true;
 
   if (backSheetPageNumber) {
-    const fontSize = hasSponsor ? 7 * cm2pt : 9 * cm2pt;
+    const fontSize = hasSponsor ? 6.3 * cm2pt : 9 * cm2pt;
     const titleSpacing = 6 * cm2pt;
     const numberSpacing = 0;
+    // Number, title and footer share one centered column: right of the
+    // sponsor panel's divider, with the panel's own margin on both sides.
+    const columnX = hasSponsor ? SPONSOR_COLUMN_X : 1 * cm2pt;
+    const columnWidth = hasSponsor ? SPONSOR_COLUMN_WIDTH : 16 * cm2pt;
 
     doc.addPage();
     currentPage++;
@@ -440,21 +464,28 @@ const addSongPage = async (
     if (hasSponsor) {
       await drawImage(doc, `/assets/patrocinio-2026.png`, currentPage);
 
+      // Top of the digits on the top of the panel's artwork. Placed by its
+      // line top: a baseline-placed line this tall makes pdfkit break the page.
+      const numberBaseline = SPONSOR_ARTWORK_TOP + ROBOTO_CAP_HEIGHT * fontSize;
       doc
         .font("Roboto-Bold")
         .fontSize(fontSize)
-        .text(String(songPageIndex), 4 * cm2pt, 1.5 * cm2pt + numberSpacing, {
+        .text(String(songPageIndex), columnX, numberBaseline - ROBOTO_ASCENT * fontSize, {
           align: "center",
-          width: 15 * cm2pt,
-          height: fontSize,
+          width: columnWidth,
+          lineBreak: false,
         }); // Número do verso (somente número da música, sem número da parte)
+
+      const titleBoxWidth = 8 * cm2pt;
+      const titleY = numberBaseline + 0.8 * cm2pt;
       doc
         .font("Roboto-Medium")
         .fontSize(1 * cm2pt)
-        .text(score.title.toUpperCase(), 8 * cm2pt, 3 * cm2pt + titleSpacing, {
+        .text(score.title.toUpperCase(), columnX + (columnWidth - titleBoxWidth) / 2, titleY, {
           align: "center",
-          width: 8 * cm2pt,
-          height: 5 * cm2pt,
+          width: titleBoxWidth,
+          // Stop well above the footer.
+          height: BACK_SHEET_FOOTER_BASELINE - 1.3 * cm2pt - titleY,
         }); // Título do verso
     } else {
       doc
@@ -468,12 +499,22 @@ const addSongPage = async (
       doc
         .font("Roboto-Medium")
         .fontSize(1 * cm2pt)
-        .text(score.title.toUpperCase(), 1 * cm2pt, 4 * cm2pt + titleSpacing, {
+        .text(score.title.toUpperCase(), columnX, 4 * cm2pt + titleSpacing, {
           align: "center",
-          width: 16 * cm2pt,
+          width: columnWidth,
           height: 9 * cm2pt,
         }); // Título do verso
     }
+
+    doc
+      .font("Roboto-Medium")
+      .fontSize(0.5 * cm2pt)
+      .text(BACK_SHEET_FOOTER, columnX, BACK_SHEET_FOOTER_BASELINE, {
+        align: "center",
+        width: columnWidth,
+        baseline: "alphabetic",
+        lineBreak: false,
+      }); // Rodapé do verso
   }
 
   const totalSvgPages = part.svg.length;
@@ -496,7 +537,7 @@ const addSongPage = async (
     const numberWidth = doc.widthOfString(displayNumber);
     const padding = 0.3 * cm2pt;
     const totalWidth = 17.1 * cm2pt;
-    const titleX = 0.39 * cm2pt;
+    const columnX = 0.39 * cm2pt;
     const titleY = 1.2 * cm2pt;
     const availableTitleWidth = totalWidth - numberWidth - padding;
 
@@ -510,19 +551,19 @@ const addSongPage = async (
       availableTitleWidth,
     );
     doc.font("Roboto-Bold").fontSize(titleFontSize);
-    const titleWidth = doc.widthOfString(displayTitle);
+    const columnWidth = doc.widthOfString(displayTitle);
     const titleHeight = doc.currentLineHeight();
     debugRect(
       doc,
-      titleX,
+      columnX,
       titleY,
-      titleWidth,
+      columnWidth,
       titleHeight,
       "red",
       !!debugBoundingBoxes,
     );
 
-    doc.text(displayTitle, titleX, titleY, {}); // Título
+    doc.text(displayTitle, columnX, titleY, {}); // Título
 
     // Debug rect for number
     const numberX = 0.44 * cm2pt + totalWidth - numberWidth;
@@ -662,6 +703,7 @@ const addIndexPage = (
     carnivalMode,
     instrument,
     fallbackInstrument,
+    backSheetPageNumber,
   }: CreateSongBookOptions,
 ): number => {
   let pageCount = 0;
@@ -671,33 +713,17 @@ const addIndexPage = (
     (acc, { scores }) => acc + scores.length,
     0,
   );
-  const sectionCount = sections.length;
-  let totalLineCount = totalSongCount + sectionCount * 2;
+  let totalLineCount = totalSongCount + sections.length * 2;
+  const layout = indexLayout({
+    songCount: totalSongCount,
+    sectionCount: sections.length,
+    backSheetPageNumber,
+  });
+  const splitIndex = layout.pageCount > 1;
+  let { columnCount, maxLinesPerColumn, fontSize, columnWidth } = layout;
 
-  const containerWidth = 17.17 * cm2pt;
-  const containerHeight = 13 * cm2pt;
-
-  let columnCount = 1;
-  if (totalLineCount > 80) {
-    columnCount = 4;
-  } else if (totalLineCount > 50) {
-    columnCount = 3;
-  } else if (totalLineCount > 20) {
-    columnCount = 2;
-  }
-
-  let maxLinesPerColumn = Math.floor(totalLineCount / columnCount) + 2;
-  let fontSize = Math.min(
-    Math.floor(containerHeight / maxLinesPerColumn) - 3,
-    15,
-  );
-  let columnWidth = Math.ceil(containerWidth / columnCount);
-
-  console.log(
-    `containerWidth: ${containerWidth}\n containerHeight: ${containerHeight}\n totalLineCount: ${totalLineCount}\n columnCount: ${columnCount}\n maxLinexPerColumn: ${maxLinesPerColumn}\n fontSize: ${fontSize}\n columnWidth: ${columnWidth}\n`,
-  );
-
-  if (carnivalMode) {
+  // A split index replaces the carnival's fixed layout and page break.
+  if (carnivalMode && !splitIndex) {
     totalLineCount = 90;
     columnCount = 3;
     maxLinesPerColumn = 31;
@@ -723,6 +749,14 @@ const addIndexPage = (
       return cursorStartPosition;
     }
     currentColumn = Math.ceil((itemCount + 1) / (maxLinesPerColumn + 1)) - 1;
+    // A split index continues on its next page once the columns are full.
+    if (splitIndex && currentColumn >= columnCount) {
+      doc.addPage();
+      pageCount++;
+      resetCursorPosition();
+      itemCount++;
+      return cursorStartPosition;
+    }
     currentLine = itemCount % (maxLinesPerColumn + 1);
     itemCount++;
     return [
@@ -742,6 +776,7 @@ const addIndexPage = (
   sections.forEach(({ title, scores }, styleIdx) => {
     if (carnivalMode) {
       if (
+        !splitIndex &&
         firstPage &&
         songCount + (styleIdx + 1) * 2 + scores.length + 2 > totalLineCount
       ) {
@@ -788,14 +823,16 @@ const addIndexPage = (
       // Link to first part for multi-part, or score.id for single part
       const destId = isMultiPart ? `${score.id}_0` : score.id;
 
-      doc
-        .font("Roboto-Bold")
-        .fontSize(fontSize - 2)
-        .text(String(songNumber), currentX - 0.5 * cm2pt, currentY, {
-          align: "right",
-          width: 0.6 * cm2pt,
-          goTo: hasInstrument ? destId : undefined,
-        });
+      // Right-align the number by hand: a fixed-width box wraps 3-digit
+      // numbers at the larger font of a split index.
+      const numberText = String(songNumber);
+      doc.font("Roboto-Bold").fontSize(fontSize - 2);
+      const numberWidth = Math.ceil(doc.widthOfString(numberText));
+      doc.text(numberText, currentX + 0.1 * cm2pt - numberWidth, currentY, {
+        width: numberWidth,
+        lineBreak: false,
+        goTo: hasInstrument ? destId : undefined,
+      });
 
       if (hasInstrument) {
         doc
@@ -844,7 +881,14 @@ const addIndexPage = (
       .fillColor("black");
   }
 
-  if (carnivalMode) {
+  if (splitIndex) {
+    // Keep the page parity of an unsplit index (odd, or even with the
+    // carnival's trailing page) so back sheets still face their scores.
+    while (pageCount % 2 !== (carnivalMode ? 0 : 1)) {
+      doc.addPage();
+      pageCount++;
+    }
+  } else if (carnivalMode) {
     doc.addPage();
     pageCount++;
   }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { representativeCoverUrl, saveSongbookCovers } from "./songbookCovers";
+import { randomCoverUrl, representativeCoverUrl, saveSongbookCovers } from "./songbookCovers";
 import { createSongbookRevision, getSongbookRevision, type WithId } from "./db";
 import { ref, uploadBytes } from "firebase/storage";
 import type { User } from "firebase/auth";
@@ -151,5 +151,20 @@ describe("representativeCoverUrl", () => {
 
   it("is undefined when there are no covers", () => {
     expect(representativeCoverUrl({})).toBeUndefined();
+  });
+});
+
+describe("randomCoverUrl", () => {
+  const coverUrls = { trompete: "t.webp", trombone: "tb.webp", tuba: "tu.webp" };
+
+  it("picks among every instrument's cover", () => {
+    expect(randomCoverUrl(coverUrls, () => 0)).toBe("t.webp");
+    expect(randomCoverUrl(coverUrls, () => 0.5)).toBe("tb.webp");
+    expect(randomCoverUrl(coverUrls, () => 0.999)).toBe("tu.webp");
+  });
+
+  it("returns undefined without covers", () => {
+    expect(randomCoverUrl(undefined)).toBeUndefined();
+    expect(randomCoverUrl({})).toBeUndefined();
   });
 });

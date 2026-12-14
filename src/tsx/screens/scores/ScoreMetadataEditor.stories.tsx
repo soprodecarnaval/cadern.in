@@ -26,6 +26,16 @@ export default meta;
 type Story = StoryObj<typeof ScoreMetadataEditorView>;
 
 export const Original: Story = {};
+// Arranjador comes right after Compositor; scores without one show "—".
+export const WithArranger: Story = {
+  args: { uploaded: { ...metadata, arranger: "Arranjador de exemplo" }, current: { ...metadata, arranger: "Arranjador de exemplo" } },
+  play: async () => {
+    const dialog = within(document.body);
+    const labels = (await dialog.findAllByText(/^(Compositor|Arranjador|Letra)$/)).map((label) => label.textContent);
+    await expect(labels).toEqual(["Compositor", "Arranjador", "Letra"]);
+    await expect(dialog.getByRole("textbox", { name: "Arranjador" })).toHaveValue("Arranjador de exemplo");
+  },
+};
 export const Overridden: Story = {
   args: { current: { ...metadata, title: "Título corrigido" } },
 };

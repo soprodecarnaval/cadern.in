@@ -14,13 +14,26 @@ export async function loadScoreLineage(
     visited.add(id);
     const score = await getScore(id);
     if (!score) { break; }
-    const book = score.firstPublished
-      ? await getSongbook(score.firstPublished.songbookId)
-      : null;
-    titles.push(book?.title ?? (score.firstPublished ? "Caderninho indisponível" : "Ainda não publicada"));
+    titles.push(await firstPublishedLabel(score, getSongbook));
     id = score.forkedFrom?.scoreId;
   }
   return titles.reverse();
+}
+
+async function firstPublishedLabel(
+  score: LineageScore,
+  getSongbook: (id: string) => Promise<{ title: string } | null>,
+): Promise<string> {
+  const first = score.firstPublished;
+  if (!first) {
+    return "Ainda não publicada";
+  }
+  // First published by its owner directly, outside any songbook.
+  if (!first.songbookId) {
+    return "Publicada avulsa";
+  }
+  const book = await getSongbook(first.songbookId);
+  return book?.title ?? "Caderninho indisponível";
 }
 
 export function compactScoreLineage(titles: string[]): string[] {

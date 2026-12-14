@@ -4,7 +4,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { error } from "firebase-functions/logger";
 import { HttpsError } from "firebase-functions/v2/https";
-import { escapeHtml, type Mailer } from "./transactionalSmtp";
+import { escapeHtml, unlinkText, type Mailer } from "./transactionalSmtp";
 
 const actions = {
   reset: {
@@ -116,8 +116,8 @@ export async function sendAuthActionEmail(
     const displayName = user.displayName?.trim();
     const values: Record<string, string> = {
       "%LINK%": link.href,
-      "%EMAIL%": user.email,
-      "%GREETING%": displayName ? `Olá, ${displayName}!` : "Olá!",
+      "%EMAIL%": unlinkText(user.email),
+      "%GREETING%": unlinkText(displayName ? `Olá, ${displayName}!` : "Olá!"),
       "%LOGO_URL%": new URL("/email/logo.png", mailer.site).href,
     };
     await mailer.send({

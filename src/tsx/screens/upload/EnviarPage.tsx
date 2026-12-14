@@ -8,7 +8,7 @@ import { uploadScore } from "../../../lib/uploadScore";
 import { MidiPlayer } from "../../components/audio/MidiPlayer";
 import { EnviarPageView } from "./EnviarPageView";
 import { useEnviarFlow } from "./useEnviarFlow";
-import { FEATURE_FLAG_SMART_FORMATTING } from "../../../featureFlags";
+import { FEATURE_FLAG_LOW_BRASS_ADAPTATION, FEATURE_FLAG_SMART_FORMATTING } from "../../../featureFlags";
 
 const services = { ...db };
 const components = { MidiPlayer };
@@ -23,7 +23,7 @@ export function EnviarPage() {
   const [params] = useSearchParams();
   const { currentUser } = useAuth();
   const context = useMemo(() => uploadContextFromSearchParams(slug, params), [slug, params]);
-  const flow = useEnviarFlow({ context, user: currentUser, services, loadLibrary: loadScoreLibrary, upload: uploadScore, smartFormatting });
+  const flow = useEnviarFlow({ context, user: currentUser, services, loadLibrary: loadScoreLibrary, upload: uploadScore, smartFormatting, lowBrass: FEATURE_FLAG_LOW_BRASS_ADAPTATION });
   return (
     <EnviarPageView
       state={flow.state}
@@ -44,6 +44,7 @@ export function EnviarPage() {
       onDismissError={flow.dismissError}
       onReset={flow.reset}
       smartFormatting={flow.smartFormatting}
+      lowBrass={flow.lowBrass}
     />
   );
 }

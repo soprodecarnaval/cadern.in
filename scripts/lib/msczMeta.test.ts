@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import AdmZip from "adm-zip";
 import { afterEach, describe, expect, it } from "vitest";
-import { copyMsczWithMeta, writeMetaTags } from "./msczMeta";
+import { copyMsczWithMeta, readMetaTag, writeMetaTags } from "./msczMeta";
 
 const temporaryDirectories: string[] = [];
 
@@ -58,6 +58,7 @@ describe("writeMetaTags", () => {
     copyMsczWithMeta(sourcePath, destinationPath, {
       title: "Updated title",
       composer: "Updated composer",
+      arranger: "",
       previousSource: "",
       poet: "",
     });
@@ -87,6 +88,7 @@ describe("writeMetaTags", () => {
     writeMetaTags(archivePath, {
       title: "Canção & Marcha",
       composer: "José <Silva>",
+      arranger: "Ana & Bia",
       previousSource: "Trecho 2",
       poet: "junina, arrasta-pé",
     });
@@ -105,6 +107,9 @@ describe("writeMetaTags", () => {
       '<Text><style>composer</style><text>José &lt;Silva&gt;</text></Text>',
     );
     expect(xml).toContain('<metaTag name="source">Trecho 2</metaTag>');
+    expect(xml).toContain('<metaTag name="arranger">Ana &amp; Bia</metaTag>');
+    expect(readMetaTag(archivePath, "arranger")).toBe("Ana & Bia");
+    expect(readMetaTag(archivePath, "translator")).toBe("");
     expect(xml).toContain(
       '<metaTag name="lyricist">junina, arrasta-pé</metaTag>',
     );
@@ -124,6 +129,7 @@ describe("writeMetaTags", () => {
     copyMsczWithMeta(sourcePath, destinationPath, {
       title: "New title",
       composer: "Composer",
+      arranger: "",
       previousSource: "",
       poet: "tag",
     });

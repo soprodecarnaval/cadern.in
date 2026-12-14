@@ -15,6 +15,10 @@ export interface LoadedScore extends ScoreMetadata {
   revisionId: string;
   latestRevisionId: string;
   publishedRevisionId: string | null;
+  /** The version the owner published directly, without a songbook. */
+  directPublishRevisionId: string | null;
+  /** Whether a published songbook also publishes it, at whichever version. */
+  publishedInSongbooks: boolean;
   forkedFrom: ScoreData["forkedFrom"];
   revisionNumber: number;
   uploaded: ScoreMetadata;
@@ -65,6 +69,8 @@ export async function loadScore(
     revisionId: resolvedRevisionId,
     latestRevisionId: song.latestRevisionId,
     publishedRevisionId: song.published?.revisionId ?? null,
+    directPublishRevisionId: song.directPublish?.revisionId ?? null,
+    publishedInSongbooks: (song.published?.songbookIds.length ?? 0) > 0,
     forkedFrom: song.forkedFrom,
     revisionNumber: rev.revisionNumber,
     ...resolveScoreMetadata(song),
