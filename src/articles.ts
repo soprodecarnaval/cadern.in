@@ -70,18 +70,26 @@ export const articles: Article[] = [
         text: "Para quem não sabe, o pirata são aqueles números que a gente coloca em cima das notas pra ajudar quem está começando, ou quem não quer/precisa ler partitura tradicional. Esses números indicam quais pistos apertar ou qual posição da vara usar no trombone para o som sair.",
       },
       { type: "heading", text: "Por que estamos fazendo essa mudança?" },
-      { type: "paragraph", text: "Por três motivos principais:" },
+      {
+        type: "figure",
+        src: "/assets/articles/novo-pirata-trompete/diff-piratas.png",
+        alt: "Comparação da mesma partitura no pirata antigo (acima) e pirata novo (abaixo).",
+        caption: "Comparação da mesma partitura no pirata antigo (acima) e pirata novo (abaixo). Repare como fica mais fáci de ler!",
+        size: "text",
+      },
+      { type: "paragraph", text: "Há várias vantagens da nova notação:" },
       {
         type: "list",
         items: [
-          "**Menos colisão na formatação:** o pirata por digitação costuma gerar muita colisão visual entre os elementos na partitura/folha, deixando a leitura apertada e confusa justamente quando você precisa bater o olho rápido.",
-          "**Legibilidade:** depois que todo mundo pegar a nova posição, ela funciona tão bem quanto a anterior, ou até melhor, já que permite números maiores e mais claros na página.",
-          "**Ponte para a notação tradicional:** pensar por posição aproxima todo mundo um pouco mais das referências musicais tradicionais, o que torna a leitura de cada pessoa mais versátil com o tempo.",
+          "**Menos colisão na formatação.** O pirata por digitação costuma gerar muita colisão visual entre os elementos na partitura/folha, deixando a leitura apertada e confusa justamente quando você precisa bater o olho rápido.",
+          "**Legibilidade.** Depois que todo mundo pegar a nova posição, ela funciona tão bem quanto a anterior, ou até melhor, já que permite números maiores e mais claros na página.",
+          "**Notação unificada**: Hoje em dia temos dois jeitos de escrever os piratas: por dedos nos pistos (trompete) e por posição (trombone). Com a nova notação unificada, trompetistas podem ler o pirata de trombone e vice-versa.",
+          "**Ponte para a notação tradicional.** Pensar por posição aproxima todo mundo um pouco mais das referências musicais tradicionais, o que torna a leitura de cada pessoa mais versátil com o tempo.",
         ],
       },
       {
         type: "paragraph",
-        text: "Essa notação já vem sendo adotada em outros lugares como, por exemplo, no Rio de Janeiro (obrigado pelas dicas, Arre@!).",
+        text: "Essa notação já é utilizada por outros coletivos, como a [Fanfarra Clandestina](https://we.riseup.net/ffclandestina/partituras) de SP. Também ficamos sabendo que tem gente no RJ usando (obrigado pelas dicas, Arre!)",
       },
       { type: "heading", text: "Qual é a mudança na prática?" },
       {
