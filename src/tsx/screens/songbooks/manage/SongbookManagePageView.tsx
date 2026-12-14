@@ -70,7 +70,7 @@ import { SearchField } from "../../builder/search/SearchField";
 import { createCollectionSearch } from "../../../../lib/collectionSearch";
 import { PaginationBar } from "../../../components/pagination/PaginationBar";
 import { SortMenuButton } from "../../../components/songbooks/editor/toolbar/SortMenuButton";
-import { parseSortValue } from "../../../components/scores/sortOptions";
+import { DEFAULT_SORT, parseSortValue } from "../../../components/scores/sortOptions";
 import { FilterMenuButton } from "../../builder/search/FilterMenuButton";
 import {
   filterCount,
@@ -1076,7 +1076,7 @@ function ScorePicker({
   }, [groups]);
   // Montar's "Filtrar" and "Ordenar por", beside the pages.
   const [filters, setFilters] = useState<ResultsFilters>(NO_FILTERS);
-  const [sortValue, setSortValue] = useState("");
+  const [sortValue, setSortValue] = useState(DEFAULT_SORT);
 
   useEffect(() => {
     let cancelled = false;
