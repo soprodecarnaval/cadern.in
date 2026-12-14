@@ -1,4 +1,4 @@
-// The "position(valves)" key printed beside a songbook page, for players who
+// The "position(valves)" key printed in a songbook page's footer, for players who
 // learned valve numbers: 1(0), 2(2), 3(1) …
 //
 // Stored pages don't say which notation they were drawn with, and older
