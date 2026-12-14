@@ -1,0 +1,74 @@
+# Novidades
+
+Mudanças do cadern.in publicadas em produção, da mais recente para a mais antiga.
+
+## 2026-12-14
+
+### Leitor de caderninhos
+
+- A lista de músicas rola junto com a página. No computador, o título e a busca
+  ficam fixos no topo. ([#506](https://github.com/soprodecarnaval/cadern.in/pull/506))
+- No celular e no tablet, a barra do topo não cobre mais a primeira linha da
+  partitura, e deslizar a partitura não troca mais de música. As setas, o
+  teclado e o zoom com pinça continuam funcionando. ([#506](https://github.com/soprodecarnaval/cadern.in/pull/506))
+- Novo botão de tela cheia, que ajusta a página para aparecer inteira. No
+  iPhone, onde os navegadores não permitem tela cheia, o botão explica como
+  adicionar o cadern.in à tela de início. ([#506](https://github.com/soprodecarnaval/cadern.in/pull/506))
+
+### Partituras
+
+- O dono do projeto pode publicar uma versão da partitura direto na página
+  dela, sem precisar colocá-la num caderninho publicado ("Publicar esta
+  versão" / "Despublicar versão"). ([#509](https://github.com/soprodecarnaval/cadern.in/pull/509))
+- A página do projeto marca as partituras que ainda não foram publicadas.
+  ([#509](https://github.com/soprodecarnaval/cadern.in/pull/509))
+- Novo campo opcional "Arranjador", no envio, na edição de metadados, nos
+  detalhes da partitura e no exportador. Ele é lido do arquivo do MuseScore.
+  ([#510](https://github.com/soprodecarnaval/cadern.in/pull/510))
+- O campo de letra se chama "Letra" em todas as telas e só aparece nos
+  detalhes quando a partitura tem letra. ([#510](https://github.com/soprodecarnaval/cadern.in/pull/510))
+- A formatação automática deixa as pautas maiores, com espaçamento justo e
+  uniforme entre as partes. ([#513](https://github.com/soprodecarnaval/cadern.in/pull/513))
+
+### Musicoteca e editor de caderninhos
+
+- As listas de partituras abrem em ordem alfabética (Título, A-Z).
+  ([#511](https://github.com/soprodecarnaval/cadern.in/pull/511))
+- Novas ordenações: "Mais recentes" e "Mais antigas".
+  ([#511](https://github.com/soprodecarnaval/cadern.in/pull/511))
+
+### Capas
+
+- Caderninhos sem capa mostram o próprio título em letras grandes na
+  Biblioteca e no carrossel da página inicial. ([#508](https://github.com/soprodecarnaval/cadern.in/pull/508))
+- O carrossel mostra a capa de um instrumento escolhido ao acaso a cada visita.
+  ([#508](https://github.com/soprodecarnaval/cadern.in/pull/508))
+- No PDF, capas com proporção diferente da página passam a preenchê-la inteira.
+  ([#508](https://github.com/soprodecarnaval/cadern.in/pull/508))
+
+### PDF do caderninho
+
+- Com "Página de número no verso" e mais de 80 músicas, o índice ocupa 2
+  páginas, com letra maior, em vez de ficar espremido numa só.
+  ([#515](https://github.com/soprodecarnaval/cadern.in/pull/515))
+- O verso ganhou o rodapé "A MÚSICA É SAGRADA" e foi realinhado com o painel
+  de patrocínio. Agora cabem números de 3 dígitos. ([#514](https://github.com/soprodecarnaval/cadern.in/pull/514))
+
+### Artigos
+
+- Novo artigo: "Vem aí um novo pirata para o trompete!".
+  ([#505](https://github.com/soprodecarnaval/cadern.in/pull/505))
+- Os artigos de exemplo saíram da página inicial e de Artigos.
+  ([#505](https://github.com/soprodecarnaval/cadern.in/pull/505))
+
+### E-mails
+
+- Os apps de e-mail não transformam mais "cadern.in" e endereços de e-mail em
+  links azuis, e o botão do convite para projeto voltou a ter a cor certa.
+  ([#507](https://github.com/soprodecarnaval/cadern.in/pull/507))
+
+### Em teste (desligado em produção)
+
+- Adaptar do arranjo de tuba: cria as partes de bombardino e tuba E♭ a partir
+  da tuba, no envio e na reformatação. Depende da flag
+  `FEATURE_FLAG_LOW_BRASS_ADAPTATION`. ([#513](https://github.com/soprodecarnaval/cadern.in/pull/513))
