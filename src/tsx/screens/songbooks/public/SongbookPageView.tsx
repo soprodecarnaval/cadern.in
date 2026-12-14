@@ -52,8 +52,6 @@ export type SongbookPageServices = {
   "getSongbook" | "getSongbookRevision"
 > & {
     loadPinnedScores: typeof import("../../../../lib/songbookScores").loadPinnedScores;
-    /** Counts the visit, for the Biblioteca's "Mais acessados" order. */
-    recordSongbookAccess?: (songbookId: string) => void;
   };
 
 export function SongbookPageView({
@@ -79,12 +77,7 @@ export function SongbookPageView({
       return;
     }
     setLoaded("loading");
-    void load(projectId, songbookSlug, services).then((result) => {
-      setLoaded(result);
-      if (result) {
-        services.recordSongbookAccess?.(result.songbook.id);
-      }
-    });
+    void load(projectId, songbookSlug, services).then(setLoaded);
   }, [projectId, songbookSlug, services]);
 
   if (loaded === "loading") {
