@@ -1,5 +1,5 @@
 // The "position(valves)" key printed beside a songbook page, for players who
-// learned valve numbers: "1(0)  2(2)  3(1) …".
+// learned valve numbers: 1(0), 2(2), 3(1) …
 //
 // Stored pages don't say which notation they were drawn with, and older
 // trumpet parts are numbered by valves, so the notation is read from the
@@ -22,8 +22,10 @@ export const pageFingerings = (svg: string): string[] =>
     .map(([, content]) => content.replace(/<[^>]*>/g, "").trim())
     .filter(Boolean);
 
+export type LegendEntry = { position: number; valves: string };
+
 /** The key's entries for a page, or none when it isn't a valve part numbered by positions. */
-export function positionLegend(svg: string, instrument: Instrument): string[] {
+export function positionLegend(svg: string, instrument: Instrument): LegendEntry[] {
   const family = chosenFamily(instrument);
   // Trombone positions are the slide's.
   if (!family || family === "trombone") {return [];}
@@ -36,5 +38,5 @@ export function positionLegend(svg: string, instrument: Instrument): string[] {
   return [...VALVES]
     .filter(([position]) => position <= last)
     .sort(([a], [b]) => a - b)
-    .map(([position, valves]) => `${position}(${valves})`);
+    .map(([position, valves]) => ({ position, valves }));
 }

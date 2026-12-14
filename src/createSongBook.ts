@@ -36,11 +36,16 @@ const SPONSOR_COLUMN_WIDTH = pageWidth - 0.84 * POINTS_PER_CM - SPONSOR_COLUMN_X
 const ROBOTO_CAP_HEIGHT = 1456 / 2048;
 const ROBOTO_ASCENT = 1900 / 2048;
 
-// The position key runs up the left margin, outside the score's frame, so the
-// music keeps its size.
-const LEGEND_FONT_SIZE = 7;
-const LEGEND_BASELINE_X = 0.345 * POINTS_PER_CM;
-const LEGEND_CENTER_Y = (2.55 + 9.82 / 2) * POINTS_PER_CM;
+// The position key runs down the right margin, outside the score's frame, so
+// the music keeps its size: each position with its valves under it.
+const LEGEND_POSITION_SIZE = 9;
+const LEGEND_VALVES_SIZE = 6;
+const LEGEND_CENTER_X = 17.81 * POINTS_PER_CM;
+// The margin is 3.9 mm wide; wider text is condensed to this.
+const LEGEND_MAX_WIDTH = 0.29 * POINTS_PER_CM;
+const LEGEND_TOP = 2.55 * POINTS_PER_CM;
+const LEGEND_HEIGHT = 9.82 * POINTS_PER_CM;
+const LEGEND_MAX_PITCH = 28;
 
 // TODO: use SongBook type instead of CreateSongBookOptions
 export interface CreateSongBookOptions {
@@ -233,14 +238,25 @@ const download = (doc: PDFKit.PDFDocument, fileName: string): Promise<void> =>
   });
 
 const drawPositionLegend = (doc: PDFKit.PDFDocument, svg: string, instrument: Instrument) => {
-  const text = positionLegend(svg, instrument).join("   ");
-  if (!text) {return;}
-  doc.save().font("Roboto-Bold").fontSize(LEGEND_FONT_SIZE).fillColor("black");
-  const x = LEGEND_BASELINE_X - doc.widthOfString(text) / 2;
-  doc
-    .rotate(-90, { origin: [LEGEND_BASELINE_X, LEGEND_CENTER_Y] })
-    .text(text, x, LEGEND_CENTER_Y, { baseline: "alphabetic", lineBreak: false })
-    .restore();
+  const entries = positionLegend(svg, instrument);
+  if (!entries.length) {return;}
+  const line = (text: string, size: number, baseline: number) => {
+    doc.save().font("Roboto-Bold").fontSize(size).fillColor("black");
+    const width = doc.widthOfString(text);
+    doc
+      .translate(LEGEND_CENTER_X, baseline)
+      .scale(Math.min(1, LEGEND_MAX_WIDTH / width), 1)
+      .text(text, -width / 2, 0, { baseline: "alphabetic", lineBreak: false })
+      .restore();
+  };
+  const pitch = Math.min(LEGEND_MAX_PITCH, LEGEND_HEIGHT / entries.length);
+  const pairHeight = ROBOTO_CAP_HEIGHT * LEGEND_POSITION_SIZE + LEGEND_VALVES_SIZE;
+  const top = LEGEND_TOP + (LEGEND_HEIGHT - pitch * entries.length + pitch - pairHeight) / 2;
+  entries.forEach(({ position, valves }, index) => {
+    const baseline = top + index * pitch + ROBOTO_CAP_HEIGHT * LEGEND_POSITION_SIZE;
+    line(String(position), LEGEND_POSITION_SIZE, baseline);
+    line(`(${valves})`, LEGEND_VALVES_SIZE, baseline + LEGEND_VALVES_SIZE);
+  });
 };
 
 const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, instrument: Instrument): Promise<void> => {
