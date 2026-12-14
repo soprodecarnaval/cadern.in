@@ -9,6 +9,7 @@ import {
 import { Accordion, Dropdown } from "react-bootstrap";
 import { Link } from "react-router-dom";
 
+import { PlaceholderCover } from "../../components/songbooks/PlaceholderCover";
 import type { SongbookDoc } from "../../../../types/docs";
 import { ARTICLES_PATH, type ArticleCard } from "../../../articles";
 import type { WithId } from "../../../lib/db";
@@ -44,7 +45,12 @@ import "./LandingPage.css";
 export type LandingArticle = ArticleCard;
 
 /** A published songbook and, when it has one, a cover image to show. */
-export type LandingSongbook = WithId<SongbookDoc> & { coverUrl?: string };
+/** A featured songbook and, once loaded, its cover. `coversLoaded` tells a
+    songbook without a cover from one whose cover is still loading. */
+export type LandingSongbook = WithId<SongbookDoc> & {
+  coverUrl?: string;
+  coversLoaded?: boolean;
+};
 
 export type LandingSongbooks =
   | { status: "loading" }
@@ -461,6 +467,12 @@ export function SongbookCarousel({ songbooks }: { songbooks: LandingSongbooks })
                 key={songbook.id}
                 className="landing-caderno"
                 to={publicSongbookPath(songbook.projectId, songbook.slug)}
+                // The placeholder cover is hidden from screen readers.
+                aria-label={
+                  !songbook.coverUrl && songbook.coversLoaded
+                    ? songbook.title
+                    : undefined
+                }
               >
                 <div className="landing-caderno-spiral" />
                 {songbook.coverUrl ? (
@@ -472,7 +484,10 @@ export function SongbookCarousel({ songbooks }: { songbooks: LandingSongbooks })
                       {songbook.title}
                     </span>
                   </div>
+                ) : songbook.coversLoaded ? (
+                  <PlaceholderCover title={songbook.title} />
                 ) : (
+                  // Cover still loading.
                   <div className="landing-caderno-cover">
                     <span className="landing-caderno-title">
                       {songbook.title}
