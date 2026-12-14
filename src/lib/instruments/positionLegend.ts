@@ -43,3 +43,15 @@ export function positionLegend(svg: string, player: Instrument): LegendEntry[] {
     .sort(([a], [b]) => a - b)
     .map(([position, valves]) => ({ position, valves }));
 }
+
+/**
+ * The page as `player` should see it. An Eb tuba reading a trombone part as its fallback gets no
+ * fingerings: the trombone's are for Bb and would play other notes.
+ */
+export function pageForPlayer(svg: string, part: Instrument, player: Instrument): string {
+  if (player !== "tuba eb" || chosenFamily(part) !== "trombone") {return svg;}
+  return svg
+    .replace(/<g\b[^>]*\sclass="fing"[^>]*>[\s\S]*?<\/text>\s*<\/g>/g, "")
+    // MuseScore exports draw each fingering as a path.
+    .replace(/<path\b[^>]*\sclass="Fingering"[^>]*?(?:\/>|>\s*<\/path>)/g, "");
+}

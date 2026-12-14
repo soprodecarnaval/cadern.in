@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Instrument } from "../../../types/instrument";
-import { pageFingerings, positionLegend } from "./positionLegend";
+import { pageFingerings, pageForPlayer, positionLegend } from "./positionLegend";
 
 const key = (svg: string, player: Instrument) =>
   positionLegend(svg, player).map(({ position, valves }) => `${position}(${valves})`);
@@ -41,5 +41,23 @@ describe("positionLegend", () => {
     expect(key(page("1", "4"), "trombone pirata")).toEqual([]);
     expect(key(page("1", "4"), "sax alto")).toEqual([]);
     expect(key("<svg/>", "trompete")).toEqual([]);
+  });
+});
+
+describe("pageForPlayer", () => {
+  const trombone = page("1", "4").replace("</svg>",
+    '<path class="Note" d="M0 0"/><path class="Fingering" d="M1 1"/><path class="Fingering" d="M2 2"></path><path class="Stem" d="M3 3"/></svg>');
+
+  it("hides a trombone part's fingerings, and so the key, from an Eb tuba", () => {
+    const shown = pageForPlayer(trombone, "trombone pirata", "tuba eb");
+    expect(shown).toBe('<svg><g class="tempo"><text>120</text></g><path class="Note" d="M0 0"/><path class="Stem" d="M3 3"/></svg>');
+    expect(positionLegend(shown, "tuba eb")).toEqual([]);
+  });
+
+  it("keeps the Eb tuba's own part and everyone else's pages", () => {
+    expect(pageForPlayer(trombone, "tuba eb", "tuba eb")).toBe(trombone);
+    for (const player of ["bombardino", "tuba", "trombone"] as const) {
+      expect(pageForPlayer(trombone, "trombone pirata", player)).toBe(trombone);
+    }
   });
 });

@@ -8,7 +8,7 @@ import { Section } from "./lib/pdfGeneration";
 import { COVER_LAYOUT, POINTS_PER_CM, carnivalCoverUrl } from "./lib/pdfPreview";
 import { REMOVED_SCORES_NOTE } from "./lib/songbook";
 import { indexLayout } from "./lib/songbookIndexLayout";
-import { positionLegend } from "./lib/instruments/positionLegend";
+import { pageForPlayer, positionLegend } from "./lib/instruments/positionLegend";
 
 interface PDFBlobStream extends NodeJS.WritableStream {
   toBlobURL(type: string): string;
@@ -259,10 +259,10 @@ const drawPositionLegend = (doc: PDFKit.PDFDocument, svg: string, instrument: In
   });
 };
 
-const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, instrument: Instrument): Promise<void> => {
+const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, part: Instrument, instrument: Instrument): Promise<void> => {
   try {
     const resp = await fetch(url);
-    const svg = await resp.text();
+    const svg = pageForPlayer(await resp.text(), part, instrument);
     doc.switchToPage(page);
     // Saved part SVGs can run to the right edge of their viewport.
     const width = (17.17 - 0.15) * cm2pt;
@@ -712,7 +712,7 @@ const addSongPage = async (
       );
 
     promises.push(
-      drawSvg(doc, part.svg[svgPageIdx], currentPage, instrument),
+      drawSvg(doc, part.svg[svgPageIdx], currentPage, part.instrument, instrument),
     );
   }
 
