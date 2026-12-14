@@ -17,10 +17,12 @@ dela, sem precisar colocá-la em um caderninho publicado.
 - **Quem:** só o dono do projeto, como na publicação de caderninhos.
 - **Qual versão:** a versão aberta na página ("Publicar esta versão"). Novas
   versões continuam privadas até serem publicadas de novo.
-- **Precedência:** a decisão mais recente vale. Entre a publicação direta
-  (`publishedAt`) e as fixações de caderninhos publicados (`createdAt` da
-  versão do caderninho), a mais recente define a versão pública — a mesma
-  regra que já valia entre caderninhos.
+- **Precedência:** vale a mais recente entre a publicação direta
+  (`publishedAt`) e as versões dos caderninhos publicados que fixam a
+  partitura (`createdAt` da versão do caderninho) — a mesma regra que já valia
+  entre caderninhos. Publicar ou republicar um caderninho não conta como
+  decisão nova: uma versão de caderninho criada antes da publicação direta
+  continua perdendo para ela, mesmo que o caderninho seja publicado depois.
 
 ## Requisitos e plano
 
@@ -37,6 +39,11 @@ dela, sem precisar colocá-la em um caderninho publicado.
   direta); a linhagem mostra "Publicada avulsa".
 - Página da partitura: botão "Publicar esta versão" / "Despublicar versão"
   para o dono, com aviso de que leva alguns segundos (consistência eventual).
+  "Despublicar versão" só aparece quando a versão aberta é a pública pela
+  publicação direta; se um caderninho mais recente a sobrepõe, o botão volta a
+  ser "Publicar esta versão". Ao despublicar com um caderninho publicado, a
+  página não marca nenhuma versão como publicada até recarregar, porque só o
+  servidor sabe qual fixação passa a valer.
 - Tudo que já lê `published` (Montar, página pública da partitura, leitura de
   comentários) passa a incluir as partituras publicadas diretamente sem
   mudanças.

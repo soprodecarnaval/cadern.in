@@ -169,8 +169,9 @@ export async function recomputePublished(
           projectId: score.get("projectId") });
       }
       if (matches.length > 0) {
-        // The most recent decision wins, whether a songbook revision or the
-        // owner's direct publish.
+        // The newest wins: a songbook revision by its `createdAt`, the
+        // owner's direct publish by its `publishedAt`. Publishing a songbook
+        // doesn't make its revision newer.
         const newest = matches.reduce((a, b) =>
           b.createdAt > a.createdAt ? b : a);
         after = {

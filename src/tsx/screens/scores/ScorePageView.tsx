@@ -28,6 +28,14 @@ export type ScorePageServices = Pick<
   "softDeleteScore" | "setScoreDirectPublish" | "getComments" | "getMemberRole"
 > & { loadScore: typeof import("../../../lib/loadScore").loadScore } & EditCopyButtonServices;
 
+// Whether the public sees the shown version through the owner's direct
+// publish. A newer songbook revision can shadow it; publishing again makes the
+// direct publish the newest.
+function isDirectlyPublic(score: LoadedScore): boolean {
+  return score.directPublishRevisionId === score.revisionId &&
+    score.publishedRevisionId === score.revisionId;
+}
+
 export function ScorePageView({
   services,
   currentUser,
@@ -127,13 +135,12 @@ export function ScorePageView({
   };
 
   // Publishes the shown version without a songbook, or withdraws it (task
-  // 027). The server recomputes `published`; mirror its rule locally: the
-  // newest decision wins, and withdrawing leaves any songbook's publication.
+  // 027). The server recomputes `published` a few seconds later.
   const handleToggleDirectPublish = async () => {
     if (!score) {
       return;
     }
-    const withdraw = score.directPublishRevisionId === score.revisionId;
+    const withdraw = isDirectlyPublic(score);
     setPublishing(true);
     setPublishNote("");
     try {
@@ -144,13 +151,16 @@ export function ScorePageView({
       setScore({
         ...score,
         directPublishRevisionId: withdraw ? null : score.revisionId,
-        publishedRevisionId: withdraw
-          ? (score.publishedInSongbooks ? score.publishedRevisionId : null)
-          : score.revisionId,
+        // A fresh direct publish is the newest, so it wins. Withdrawn, any
+        // published songbook's pin takes over, at a version only the server
+        // knows: show none as published until the page reloads.
+        publishedRevisionId: withdraw ? null : score.revisionId,
       });
-      setPublishNote(withdraw
-        ? "Publicação retirada. Pode levar alguns segundos para sumir do site."
-        : "Versão publicada. Pode levar alguns segundos para aparecer no site.");
+      setPublishNote(!withdraw
+        ? "Versão publicada. Pode levar alguns segundos para aparecer no site."
+        : score.publishedInSongbooks
+          ? "Publicação retirada. Em alguns segundos, vale a versão fixada no caderninho publicado."
+          : "Publicação retirada. Pode levar alguns segundos para sumir do site.");
     } catch (e: unknown) {
       setPublishNote(e instanceof Error ? e.message : "Erro ao publicar");
     } finally {
@@ -241,7 +251,7 @@ export function ScorePageView({
               disabled={publishing}
               onClick={() => void handleToggleDirectPublish()}
             >
-              {score.directPublishRevisionId === score.revisionId
+              {isDirectlyPublic(score)
                 ? "Despublicar versão"
                 : "Publicar esta versão"}
             </Button>

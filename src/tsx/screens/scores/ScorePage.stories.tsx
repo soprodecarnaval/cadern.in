@@ -129,6 +129,46 @@ export const DirectlyPublished: Story = {
     },
   },
 };
+// Withdrawn, a published songbook's pin takes over; the page can't tell which
+// version until it reloads.
+export const WithdrawWithSongbook: Story = {
+  args: {
+    services: {
+      ...services,
+      loadScore: () => Promise.resolve({
+        ...loadedScore, directPublishRevisionId: loadedScore.revisionId, publishedInSongbooks: true,
+      }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Despublicar versão" }));
+    await expect(await canvas.findByRole("status")).toHaveTextContent("caderninho publicado");
+    await expect(canvas.queryByText("publicada")).not.toBeInTheDocument();
+    await expect(canvas.getByRole("button", { name: "Publicar esta versão" })).toBeVisible();
+  },
+};
+// A newer songbook pin shadows this direct publish; publishing again wins.
+export const DirectPublishShadowed: Story = {
+  args: {
+    services: {
+      ...services,
+      loadScore: () => Promise.resolve({
+        ...loadedScore,
+        directPublishRevisionId: loadedScore.revisionId,
+        publishedRevisionId: "songbook-pin",
+        publishedInSongbooks: true,
+      }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Publicar esta versão" }));
+    await expect(await canvas.findByRole("status")).toHaveTextContent("Versão publicada");
+    await expect(canvas.getByText("publicada")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Despublicar versão" })).toBeVisible();
+  },
+};
 export const PublishFailed: Story = {
   args: {
     services: {
