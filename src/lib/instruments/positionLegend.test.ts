@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Instrument } from "../../../types/instrument";
 import { pageFingerings, positionLegend } from "./positionLegend";
 
-const key = (svg: string, instrument: Instrument) =>
-  positionLegend(svg, instrument).map(({ position, valves }) => `${position}(${valves})`);
+const key = (svg: string, part: Instrument, player?: Instrument) =>
+  positionLegend(svg, part, player).map(({ position, valves }) => `${position}(${valves})`);
 
 const page = (...texts: string[]) => `<svg>${texts.map((text, i) =>
   `<g id="f${i}" class="fing" data-startid="#n${i}"><text x="1" y="2"><tspan class="text">\n<tspan font-size="290px">${text}</tspan></tspan></text></g>`).join("")}` +
@@ -35,6 +35,14 @@ describe("positionLegend", () => {
 
   it("leaves out numbers the arranger wrote in another way", () => {
     expect(key(page("3", "1-2"), "trompete")).toEqual([]);
+  });
+
+  it.each(["bombardino", "tuba"] as const)("gives %s the valves when it reads a trombone part", (player) => {
+    expect(key(page("1", "4"), "trombone pirata", player)).toEqual(THREE_VALVES);
+  });
+
+  it("leaves out an Eb tuba reading a trombone part, whose positions are for Bb", () => {
+    expect(key(page("1", "4"), "trombone pirata", "tuba eb")).toEqual([]);
   });
 
   it("leaves out slide and woodwind parts, and pages without fingerings", () => {

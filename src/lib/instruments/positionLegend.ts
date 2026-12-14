@@ -24,11 +24,21 @@ export const pageFingerings = (svg: string): string[] =>
 
 export type LegendEntry = { position: number; valves: string };
 
-/** The key's entries for a page, or none when it isn't a valve part numbered by positions. */
-export function positionLegend(svg: string, instrument: Instrument): LegendEntry[] {
-  const family = chosenFamily(instrument);
-  // Trombone positions are the slide's.
-  if (!family || family === "trombone") {return [];}
+/** Whether a part's positions are valve positions for whoever plays it. */
+function playedWithValves(part: Instrument, player: Instrument): boolean {
+  const family = chosenFamily(part);
+  if (family !== "trombone") {return family !== null;}
+  // Slide positions, unless a Bb valve instrument reads the part as its fallback: both
+  // lower Bb by a semitone each. On an Eb tuba the same numbers are other notes.
+  return player === "bombardino" || player === "tuba";
+}
+
+/**
+ * The key's entries for a page of `part`, or none when it isn't numbered by valve positions.
+ * `player` is the songbook's instrument, which may read another instrument's part.
+ */
+export function positionLegend(svg: string, part: Instrument, player: Instrument = part): LegendEntry[] {
+  if (!playedWithValves(part, player)) {return [];}
   const fingerings = pageFingerings(svg);
   const positions = fingerings.map(Number);
   if (!positions.every((position) => VALVES.has(position))) {return [];}

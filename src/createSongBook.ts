@@ -237,8 +237,8 @@ const download = (doc: PDFKit.PDFDocument, fileName: string): Promise<void> =>
     doc.end();
   });
 
-const drawPositionLegend = (doc: PDFKit.PDFDocument, svg: string, instrument: Instrument) => {
-  const entries = positionLegend(svg, instrument);
+const drawPositionLegend = (doc: PDFKit.PDFDocument, svg: string, part: Instrument, player: Instrument) => {
+  const entries = positionLegend(svg, part, player);
   if (!entries.length) {return;}
   const line = (text: string, size: number, baseline: number) => {
     doc.save().font("Roboto-Bold").fontSize(size).fillColor("black");
@@ -259,7 +259,7 @@ const drawPositionLegend = (doc: PDFKit.PDFDocument, svg: string, instrument: In
   });
 };
 
-const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, instrument: Instrument): Promise<void> => {
+const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, part: Instrument, player: Instrument): Promise<void> => {
   try {
     const resp = await fetch(url);
     const svg = await resp.text();
@@ -273,7 +273,7 @@ const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, instr
       preserveAspectRatio: "xMinYMin meet",
       fontCallback: textFontCallback(sharedFonts.get(doc) ?? new Set()),
     });
-    drawPositionLegend(doc, svg, instrument);
+    drawPositionLegend(doc, svg, part, player);
   } catch (e) {
     console.error(e);
   }
@@ -712,7 +712,7 @@ const addSongPage = async (
       );
 
     promises.push(
-      drawSvg(doc, part.svg[svgPageIdx], currentPage, part.instrument),
+      drawSvg(doc, part.svg[svgPageIdx], currentPage, part.instrument, instrument),
     );
   }
 
