@@ -15,11 +15,13 @@ import {
 import { Offcanvas, Spinner } from "react-bootstrap";
 import { useSearchParams } from "react-router-dom";
 import {
-  BsAspectRatio,
+  BsBoxArrowUp,
   BsChevronDown,
   BsChevronLeft,
   BsChevronRight,
   BsDownload,
+  BsFullscreen,
+  BsFullscreenExit,
   BsSearch,
   BsX,
 } from "react-icons/bs";
@@ -107,7 +109,6 @@ function buildBook(items: NumberedSongbookItemViewModel[]) {
 
 const SONG_PARAM = "musica";
 const BAR_HIDE_MS = 3500;
-const SWIPE_MIN_PX = 50;
 const MAX_ZOOM = 4;
 
 // The primary pointer is a finger: phones and tablets, not laptops with a
@@ -137,8 +138,8 @@ const normalize = (s: string) =>
 /**
  * The public way to read a songbook: an index with collapsible sections is the
  * landing view; opening a song shows its score for the chosen instrument,
- * always in landscape. Swipe turns the page, a tap toggles the top bar, pinch
- * zooms. Phones show the score full screen and search through a drawer over
+ * always in landscape. The arrows change the song, a tap toggles the top bar,
+ * pinch zooms. Phones show the score full screen and search through a drawer over
  * it; wide screens open the score in a landscape modal over the index. With a
  * MIDI player, the top bar plays the part and a yellow band follows it.
  */
@@ -187,10 +188,15 @@ export function SongbookReader({
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [lastOpened, setLastOpened] = useState<number | null>(null);
   const [drawer, setDrawer] = useState(false);
-  const [fit, setFit] = useState<"w" | "h">("w");
   const [bar, setBar] = useState(true);
+  // Full screen shows the whole page; otherwise the page fills the width.
+  const [fit, setFit] = useState<"w" | "h">("w");
+  const [fullscreen, setFullscreen] = useState(false);
+  const [homeScreenHelp, setHomeScreenHelp] = useState(false);
 
   const rootRef = useRef<HTMLDivElement>(null);
+  // Wide screens: the modal's bar and score, the part that goes full screen.
+  const modalScoreRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   // The score's scroll area mounts in the page on phones and in a modal on
   // wide screens, so gestures attach through a callback ref.
@@ -231,9 +237,8 @@ export function SongbookReader({
   }, []);
 
   // Desktop only: tablets get the phone layout (full-screen score, no modal)
-  // whatever their size. Measured against the height the wide reader would
-  // have (the viewport below the navbar), since the narrow index grows with
-  // its songs.
+  // whatever their size. Measured against the viewport below the navbar,
+  // since the index grows with its songs.
   const touch = useMediaQuery(TOUCH_QUERY);
   const wide =
     !touch && size.w >= 900 && size.w > Math.max(360, viewportH - top);
@@ -285,6 +290,65 @@ export function SongbookReader({
     [cur, songs, openSong],
   );
 
+  // Full screen. Phones and tablets put the whole reader on the screen (it
+  // already shows only the score); wide screens, the modal's bar and score.
+  useEffect(() => {
+    const onChange = () => setFullscreen(fullscreenElement() !== null);
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+    };
+  }, []);
+  const toggleFullscreen = () => {
+    if (fullscreenElement()) {
+      exitFullscreen();
+      return;
+    }
+    const target = wide ? modalScoreRef.current : rootRef.current;
+    if (target) {
+      enterFullscreen(target);
+    }
+  };
+  // Leaving the score leaves full screen too.
+  useEffect(() => {
+    if (cur === null && fullscreenElement()) {
+      exitFullscreen();
+    }
+  }, [cur]);
+  useEffect(
+    () => () => {
+      if (fullscreenElement()) {
+        exitFullscreen();
+      }
+    },
+    [],
+  );
+  // In full screen, fit the page's width or height, whichever shows all of it.
+  useEffect(() => {
+    const paper = paperEl;
+    if (!fullscreen || !paper) {
+      setFit("w");
+      return;
+    }
+    const measure = () => {
+      const img = paper.querySelector("img");
+      const ratio = img?.naturalWidth
+        ? img.naturalWidth / img.naturalHeight
+        : PAGE_RATIO;
+      setFit(paper.clientWidth / paper.clientHeight > ratio ? "h" : "w");
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(paper);
+    paper.addEventListener("load", measure, true);
+    return () => {
+      ro.disconnect();
+      paper.removeEventListener("load", measure, true);
+    };
+  }, [fullscreen, paperEl]);
+
   // Top bar: hides itself on phones a moment after it's shown.
   const hideTimer = useRef<number>();
   const wideRef = useRef(wide);
@@ -315,6 +379,8 @@ export function SongbookReader({
       paper.scrollTop = (top + focus[1]) * scale - focus[1];
     }
   }, []);
+  // A new fit starts unzoomed.
+  useEffect(() => setZoom(1), [fit, setZoom]);
 
   const curNumber = cur?.number ?? null;
   const curSection = cur?.section ?? null;
@@ -340,26 +406,26 @@ export function SongbookReader({
     hideSoon();
   }, [curNumber, curSection, setZoom, hideSoon]);
 
-  // Back on the index, keep the last opened song in view.
+  // Back on the index, keep the last opened song in view. The index scrolls
+  // with the page, so move it only if the song is off screen.
   useEffect(() => {
     if (curNumber === null) {
-      scrollToCurrent(indexListRef.current);
+      scrollToCurrent(indexListRef.current, true);
     }
   }, [curNumber]);
 
   // Gestures. Handlers read the latest values through a ref so the listeners
   // stay attached for as long as the score is open.
-  const lastSwipe = useRef(0);
-  const live = useRef({ go, rotated, setZoom });
-  live.current = { go, rotated, setZoom };
+  // When the last pinch ended: its lifted fingers aren't a tap.
+  const lastPinch = useRef(0);
+  const live = useRef({ rotated, setZoom });
+  live.current = { rotated, setZoom };
   const hasCur = cur !== null;
   useEffect(() => {
     const paper = paperEl;
     if (!paper) {
       return;
     }
-    let sx: number | null = null;
-    let sy = 0;
     let pinch: { d: number; z: number } | null = null;
 
     const local = (cx: number, cy: number): [number, number] => {
@@ -377,35 +443,9 @@ export function SongbookReader({
       );
     const clampZoom = (z: number) => Math.max(1, Math.min(MAX_ZOOM, z));
 
-    const start = (x: number, y: number) => {
-      sx = x;
-      sy = y;
-    };
-    const end = (x: number, y: number) => {
-      if (sx === null) {
-        return;
-      }
-      let dx = x - sx;
-      let dy = y - sy;
-      sx = null;
-      if (zoomRef.current > 1.05) {
-        return;
-      }
-      if (live.current.rotated) {
-        [dx, dy] = [dy, -dx];
-      }
-      if (Math.abs(dx) > SWIPE_MIN_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) {
-        lastSwipe.current = Date.now();
-        live.current.go(dx < 0 ? 1 : -1);
-      }
-    };
-
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
-        sx = null;
         pinch = { d: dist(e.touches), z: zoomRef.current };
-      } else if (e.touches.length === 1 && !pinch) {
-        start(e.touches[0].clientX, e.touches[0].clientY);
       }
     };
     const onTouchMove = (e: TouchEvent) => {
@@ -420,18 +460,14 @@ export function SongbookReader({
     };
     const onTouchEnd = (e: TouchEvent) => {
       if (pinch) {
-        lastSwipe.current = Date.now();
+        lastPinch.current = Date.now();
         if (e.touches.length === 0) {
           pinch = null;
         }
-        return;
       }
-      const t = e.changedTouches[0];
-      end(t.clientX, t.clientY);
     };
     const onTouchCancel = () => {
       pinch = null;
-      sx = null;
     };
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) {
@@ -443,16 +479,6 @@ export function SongbookReader({
         local(e.clientX, e.clientY),
       );
     };
-    const onMouseDown = (e: MouseEvent) => {
-      if (e.button === 0) {
-        start(e.clientX, e.clientY);
-      }
-    };
-    const onMouseUp = (e: MouseEvent) => {
-      if (e.button === 0) {
-        end(e.clientX, e.clientY);
-      }
-    };
     const onGestureStart = (e: Event) => e.preventDefault();
 
     paper.addEventListener("touchstart", onTouchStart, { passive: true });
@@ -460,8 +486,6 @@ export function SongbookReader({
     paper.addEventListener("touchend", onTouchEnd, { passive: true });
     paper.addEventListener("touchcancel", onTouchCancel);
     paper.addEventListener("wheel", onWheel, { passive: false });
-    paper.addEventListener("mousedown", onMouseDown);
-    paper.addEventListener("mouseup", onMouseUp);
     paper.addEventListener("gesturestart", onGestureStart);
     return () => {
       paper.removeEventListener("touchstart", onTouchStart);
@@ -469,8 +493,6 @@ export function SongbookReader({
       paper.removeEventListener("touchend", onTouchEnd);
       paper.removeEventListener("touchcancel", onTouchCancel);
       paper.removeEventListener("wheel", onWheel);
-      paper.removeEventListener("mousedown", onMouseDown);
-      paper.removeEventListener("mouseup", onMouseUp);
       paper.removeEventListener("gesturestart", onGestureStart);
     };
   }, [paperEl]);
@@ -497,7 +519,7 @@ export function SongbookReader({
   }, [hasCur, drawer, go]);
 
   const handlePaperClick = () => {
-    if (wide || Date.now() - lastSwipe.current < 400) {
+    if (wide || Date.now() - lastPinch.current < 400) {
       return;
     }
     const show = !bar;
@@ -742,17 +764,30 @@ export function SongbookReader({
       >
         <BsChevronRight />
       </Button>
-      <Button
-        variant="text"
-        className="reader-icon"
-        aria-label={fit === "w" ? "Ajustar à altura" : "Ajustar à largura"}
-        onClick={() => {
-          setFit(fit === "w" ? "h" : "w");
-          setZoom(1);
-        }}
-      >
-        <BsAspectRatio />
-      </Button>
+      {canFullscreen() ? (
+        <Button
+          variant="text"
+          className="reader-icon"
+          aria-label={fullscreen ? "Sair da tela cheia" : "Tela cheia"}
+          aria-pressed={fullscreen}
+          onClick={toggleFullscreen}
+        >
+          {fullscreen ? <BsFullscreenExit /> : <BsFullscreen />}
+        </Button>
+      ) : (
+        IPHONE &&
+        !isStandalone() && (
+          <Button
+            variant="text"
+            className="reader-icon"
+            aria-label="Tela cheia"
+            aria-haspopup="dialog"
+            onClick={() => setHomeScreenHelp(true)}
+          >
+            <BsFullscreen />
+          </Button>
+        )
+      )}
     </>
   );
 
@@ -764,10 +799,8 @@ export function SongbookReader({
         wide ? "wide" : "narrow",
         immersive ? "immersive" : "",
       ].join(" ")}
-      // Wide: the reader fills the viewport below the navbar, index and score
-      // side by side. Narrow: the index flows with the page, so the footer
-      // comes after the last song.
-      style={wide ? { height: `calc(100dvh - ${top}px)` } : undefined}
+      // The index flows with the page, so the footer comes after the last
+      // song; wide screens open the score in a modal over it.
     >
       {showIndex && (
         <aside className="reader-index" ref={indexListRef}>
@@ -778,7 +811,7 @@ export function SongbookReader({
         <div className="reader-main">
           <div
             ref={stageRef}
-            className="reader-stage"
+            className={`reader-stage${barShown ? " bar-shown" : ""}`}
             style={
               rotated
                 ? {
@@ -849,7 +882,7 @@ export function SongbookReader({
           aria-labelledby="reader-modal-title"
         >
           {modalSong && (
-            <>
+            <div ref={modalScoreRef} className="reader-modal-score">
               <div className="reader-bar static">
                 {songTitle(modalSong, "reader-modal-title")}
                 {player}
@@ -868,18 +901,109 @@ export function SongbookReader({
                   {sheet(modalSong)}
                 </div>
               </div>
-            </>
+            </div>
           )}
         </Modal>
       )}
+      <Modal
+        show={homeScreenHelp}
+        onHide={() => setHomeScreenHelp(false)}
+        centered
+        className="reader-home-screen"
+        aria-labelledby="reader-home-screen-title"
+      >
+        <Modal.Header closeButton closeLabel="Fechar">
+          <Modal.Title id="reader-home-screen-title">
+            Partituras em tela cheia
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <p>
+            Adicione o cadern.in à sua tela de início para poder acessar as
+            partituras em tela cheia. É fácil:
+          </p>
+          <ol className="mb-0">
+            <li>
+              Clique em <b>Compartilhar</b>{" "}
+              <BsBoxArrowUp aria-label="(o quadrado com a seta para cima)" />{" "}
+              no navegador.
+            </li>
+            <li>
+              Escolha <b>Adicionar à Tela de Início</b>.
+            </li>
+            <li>Entre pelo novo ícone na tela de início.</li>
+          </ol>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button onClick={() => setHomeScreenHelp(false)}>Entendi</Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
 }
 
-function scrollToCurrent(container: HTMLElement | null) {
-  container
-    ?.querySelector('[aria-current="true"]')
-    ?.scrollIntoView({ block: "center" });
+// Score pages are about 1.75 times as wide as tall.
+const PAGE_RATIO = 1.75;
+
+// iPhones allow full screen only for videos, in every browser (they all use
+// Safari's engine). Opened from the home screen, the site has no browser bars.
+const IPHONE =
+  typeof navigator !== "undefined" && /iPhone|iPod/.test(navigator.userAgent);
+
+function isStandalone() {
+  return (
+    (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+    window.matchMedia("(display-mode: standalone)").matches
+  );
+}
+
+// Safari before 16.4 only has the prefixed full screen API.
+type WebkitDocument = Document & {
+  webkitFullscreenEnabled?: boolean;
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => void;
+};
+
+function canFullscreen() {
+  const doc = document as WebkitDocument;
+  return Boolean(doc.fullscreenEnabled || doc.webkitFullscreenEnabled);
+}
+
+function fullscreenElement() {
+  const doc = document as WebkitDocument;
+  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+}
+
+function enterFullscreen(el: HTMLElement) {
+  const webkit = el as HTMLElement & { webkitRequestFullscreen?: () => void };
+  if (el.requestFullscreen) {
+    void el.requestFullscreen().catch(() => undefined);
+  } else {
+    webkit.webkitRequestFullscreen?.();
+  }
+}
+
+function exitFullscreen() {
+  const doc = document as WebkitDocument;
+  if (doc.exitFullscreen) {
+    void doc.exitFullscreen().catch(() => undefined);
+  } else {
+    doc.webkitExitFullscreen?.();
+  }
+}
+
+function scrollToCurrent(container: HTMLElement | null, ifHidden = false) {
+  const row = container?.querySelector('[aria-current="true"]');
+  if (!row) {
+    return;
+  }
+  if (ifHidden) {
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top >= 0 && bottom <= window.innerHeight) {
+      return;
+    }
+  }
+  row.scrollIntoView({ block: "center" });
 }
 
 function SongIndex({
