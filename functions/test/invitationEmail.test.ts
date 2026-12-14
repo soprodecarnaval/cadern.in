@@ -52,6 +52,9 @@ it("sends the branded email once for duplicate events", async () => {
   expect(html).toContain(`href="${site}/"`);
   expect(html).toContain(`src="${site}/email/logo.png"`);
   expect(html).not.toMatch(/Forged|{{|[Cc]rie uma nova/);
+  // Mail apps don't turn the address or the site's name into blue links.
+  expect(html).toContain("invitee@\u200Cexample\u200C.com");
+  expect(html).not.toMatch(/<body[\s\S]*>[^<]*(invitee@example|cadern\.in)/);
   expect((await invite().get()).data()).toEqual(pending);
 });
 

@@ -21,6 +21,17 @@ export const escapeHtml = (value: string) => value
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
   .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
+/**
+ * Mail apps turn anything that looks like an address (an email, or a name
+ * such as "cadern.in") into a blue link. An invisible zero-width non-joiner
+ * after each @ and before each dot inside a word stops that; the text reads
+ * the same. Only for text, never for URLs.
+ * @param {string} value Text shown in an email.
+ * @return {string} The same text, no longer detected as an address.
+ */
+export const unlinkText = (value: string) => value
+  .replace(/@/g, "@\u200C").replace(/\.(?=[^\s.])/g, "\u200C.");
+
 export const transactionalSmtp = defineJsonSecret<Partial<SmtpConfig>>(
   "TRANSACTIONAL_SMTP",
 );
