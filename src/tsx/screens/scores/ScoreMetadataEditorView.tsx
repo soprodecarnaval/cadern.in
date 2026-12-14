@@ -11,14 +11,15 @@ type Field = keyof ScoreMetadata;
 const LABELS: Record<Field, string> = {
   title: "Título",
   composer: "Compositor",
-  sub: "Trecho",
+  arranger: "Arranjador",
+  sub: "Letra",
   tags: "Tags",
 };
 
-const FIELDS: Field[] = ["title", "composer", "sub", "tags"];
+const FIELDS: Field[] = ["title", "composer", "arranger", "sub", "tags"];
 
 const toInput = (meta: ScoreMetadata, field: Field): string =>
-  field === "tags" ? meta.tags.join(", ") : meta[field];
+  field === "tags" ? meta.tags.join(", ") : (meta[field] ?? "");
 
 const tagsFrom = (input: string): string[] =>
   input

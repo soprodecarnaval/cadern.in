@@ -34,6 +34,8 @@ export async function uploadScore(
   const metadata = {
     title: parsed.title,
     composer: parsed.composer,
+    // Only when there is one: scores without it keep the field absent.
+    ...(parsed.arranger ? { arranger: parsed.arranger } : {}),
     sub: parsed.sub,
     tags: parsed.tags,
   };

@@ -31,6 +31,8 @@ export const zMetajson = z.object({
   /** The identity found in the exported .mscz, when it carries one. */
   source: zScoreIdentity.optional(),
   composer: z.string(),
+  /** MuseScore's "arranger" property. Absent from sidecars written before it. */
+  arranger: z.string().optional(),
   previousSource: z.string(),
   poet: z.string(),
   parts: z.array(zMetajsonPart),

@@ -69,6 +69,8 @@ export type ProjectMemberDoc = z.infer<typeof zProjectMemberDoc>;
 export const zScoreMetadata = z.object({
   title: z.string(),
   composer: z.string(),
+  // "Arranjador". Optional: scores saved before it existed have none.
+  arranger: z.string().optional(),
   sub: z.string(),
   tags: z.array(z.string()),
 });

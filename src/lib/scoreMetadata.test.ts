@@ -29,4 +29,17 @@ describe("resolveScoreMetadata", () => {
       resolveScoreMetadata({ ...legacy, metadataOverride: { sub: "", tags: [] } }),
     ).toEqual({ ...legacy, sub: "", tags: [] });
   });
+
+  it("resolves the arranger, which older scores lack", () => {
+    const withArranger = { ...cached, arranger: "Ana" };
+    expect(resolveScoreMetadata({ ...legacy, cachedMetadata: withArranger }).arranger).toBe("Ana");
+    expect(
+      resolveScoreMetadata({
+        ...legacy,
+        cachedMetadata: withArranger,
+        metadataOverride: { arranger: "Bia" },
+      }).arranger,
+    ).toBe("Bia");
+    expect(resolveScoreMetadata(legacy).arranger).toBeUndefined();
+  });
 });

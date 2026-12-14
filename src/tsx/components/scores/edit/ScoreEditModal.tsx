@@ -92,7 +92,7 @@ const ScoreEditModal = ({ show, score, onHide, onSave }: ScoreEditModalProps) =>
           </Form.Group>
 
           <Form.Group className="mb-3" controlId="score-edit-sub">
-            <Form.Label>Subtitulo / Letra</Form.Label>
+            <Form.Label>Letra</Form.Label>
             <Form.Control as={Input}
               type="text"
               value={sub}

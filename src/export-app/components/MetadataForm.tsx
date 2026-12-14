@@ -3,6 +3,7 @@ import { Input } from "../../tsx/atoms/Input";
 export interface MetadataValues {
   title: string;
   composer: string;
+  arranger: string;
   previousSource: string;
   poet: string;
 }
@@ -19,7 +20,8 @@ const fields: Array<{
 }> = [
   { key: "title", label: "Título", mapping: "nome do arquivo" },
   { key: "composer", label: "Compositor", mapping: "composer" },
-  { key: "previousSource", label: "Trecho", mapping: "previousSource" },
+  { key: "arranger", label: "Arranjador", mapping: "arranger" },
+  { key: "previousSource", label: "Letra", mapping: "previousSource" },
   { key: "poet", label: "Tags", mapping: "poet" },
 ];
 

@@ -263,7 +263,12 @@ export async function commitScoreRevision(
     tx.update(scoreRef(scoreId), {
       latestRevisionId: revisionId,
       cachedMetadata: revision.metadata,
-      ...revision.metadata,
+      // The legacy top-level copy has these fields only (the rules allow no
+      // others); newer ones, like the arranger, live in cachedMetadata.
+      title: revision.metadata.title,
+      composer: revision.metadata.composer,
+      sub: revision.metadata.sub,
+      tags: revision.metadata.tags,
     });
     return { revisionNumber };
   });

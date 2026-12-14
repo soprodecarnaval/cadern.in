@@ -126,6 +126,7 @@ export type RenderOptions = {
 
 const metajsonFields = (tags: Readonly<Record<string, string>>) => ({
   composer: tags.composer ?? "",
+  arranger: tags.arranger ?? "",
   previousSource: tags.source ?? "",
   poet: tags.lyricist ?? "",
 });
@@ -309,7 +310,12 @@ export async function renderForUpload(
       fileMap.set("mscz", new File([archive], `${title}.mscz`, { type: "application/octet-stream" }));
       const source = readMsczIdentityBytes(archive);
       const fields = options.metadata
-        ? { composer: options.metadata.composer, previousSource: options.metadata.sub, poet: options.metadata.tags.join(", ") }
+        ? {
+          composer: options.metadata.composer,
+          arranger: options.metadata.arranger ?? "",
+          previousSource: options.metadata.sub,
+          poet: options.metadata.tags.join(", "),
+        }
         : metajsonFields(tags);
       const metajson: Metajson = {
         version: METAJSON_VERSION,
@@ -329,6 +335,7 @@ export async function renderForUpload(
         parsed: {
           title,
           composer: fields.composer,
+          arranger: fields.arranger,
           sub: fields.previousSource,
           // As parseUploadedFiles reads the .metajson.
           tags: options.metadata ? [...options.metadata.tags] : fields.poet.split(",").map((tag) => tag.trim()),
