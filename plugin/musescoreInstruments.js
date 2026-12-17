@@ -10,7 +10,6 @@ function hasEbInPartName(part) {
 function tubaSettings(tuning, mode, nativeTranspose, canResetInstrument) {
     return {
         griffFn: Fingerings.griff_tuba,
-        oneCharFn: Fingerings.griff_tuba_onechar,
         // The table is indexed as a C tuba: sounding Bb/Eb open notes map to C.
         transposition: tuning === "Eb" ? -3 : 2,
         tubaPolicy: {
@@ -53,7 +52,7 @@ function getInstrumentSettings(instrumentId, part) {
     case "euphonium-treble":
     case "brass.euphonium":
     case "euphonium":
-        return { griffFn: Fingerings.griff_euphonium, oneCharFn: Fingerings.griff_euphonium_onechar, transposition: 2 };
+        return { griffFn: Fingerings.griff_euphonium, transposition: 2 };
     case "c-trumpet":
         return { griffFn: Fingerings.griff_trumpet, transposition: 0 };
     default:
@@ -66,7 +65,7 @@ function getTubaPolicy(instrumentId, part) {
     return settings && settings.tubaPolicy ? settings.tubaPolicy : null;
 }
 
-function getGriffFn(instrumentId, part, oneChar, breakLine, dynamicTrombone) {
+function getGriffFn(instrumentId, part, useValveFingerings, breakLine, dynamicTrombone) {
     var settings = getInstrumentSettings(instrumentId, part);
     if (!settings)
         return null;
@@ -76,8 +75,10 @@ function getGriffFn(instrumentId, part, oneChar, breakLine, dynamicTrombone) {
             return picker.pick(midi + settings.transposition);
         };
     }
-    var griffFn = oneChar && settings.oneCharFn ? settings.oneCharFn : settings.griffFn;
+    // The valve option applies to valved instruments, not the trombone slide.
+    var usePositions = !settings.dynamicTrombone && !useValveFingerings;
     return function(midi) {
-        return griffFn(midi + settings.transposition, breakLine);
+        var fingering = settings.griffFn(midi + settings.transposition, !usePositions && breakLine);
+        return usePositions ? Fingerings.valvePosition(fingering) : fingering;
     };
 }

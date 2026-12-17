@@ -24,7 +24,9 @@ preserving recent repository improvements. Plan approved 2026-11-09.
 - Import `sousaphone` and `bb-sousaphone` fingering aliases from the installed copy.
 - Restore the optional debug-log checkbox and collect window logs only when enabled,
   from `caderninhoFormatter-next.qml`. Console logging remains available.
-- Keep one-char fingerings available, off by default (explicit user decision).
+- Default to positions 1–7 for all supported brass. Valve combinations are
+  opt-in for valved instruments. This supersedes the original default
+  from task 000.
 - Preserve dynamic trombone selection, tie-continuation handling, translations
   and modular libraries. Task 000 replaces the earlier provisional Eb-tuba offset.
 - Exclude the abandoned in-plugin exporter and local MIDI-debug experiment.
@@ -48,8 +50,9 @@ it does not validate MuseScore APIs or render QML.
 Manual checks pending:
 
 - Load `plugin/caderninhoFormatter.qml` in MuseScore 4; confirm both locales.
-- Confirm one-char and dynamic trombone options start off and can be enabled.
-- Compare Bb tuba and both sousaphone IDs with one-char on/off.
+- Confirm valve fingerings and dynamic trombone start off and can be enabled.
+- Compare the default position output and valve output on trumpet, euphonium,
+  Bb and Eb tuba, and sousaphone; the slide trombone keeps positions in both modes.
 - Toggle debug logging, run formatting, disable to clear, then re-enable.
 - Verify tied notes do not receive duplicate fingerings; check all-parts mode.
 - Review Eb-tuba reference fingerings with musicians; automated/runtime checks
