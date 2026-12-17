@@ -127,8 +127,23 @@ Continuar substituindo a digitação escrita como `<fingering>`, sem tentar
 adivinhar a função de um texto livre. Configurações explícitas de limpeza
 continuam valendo. A regressão falhou antes do ajuste e passou depois;
 114 testes de `scoreRender` e `enviarState`, lint, TypeScript e a checagem
-de tipos do Storybook passaram. O próximo passo é validar o carregamento
-de revisões fixadas.
+de tipos do Storybook passaram. A história da opção de texto de pauta e a
+compilação do Storybook passaram; a suíte de histórias terminou com 346/347
+por uma falha em `PublicProjectPage/PrintWithFallback`.
+
+O carregamento da revisão, a abertura por MusicXML com mapa ou por `.mscz` e a
+seleção de partes da conversão já estão separados da tela `Enviar`. Um ensaio
+em Chromium com o motor real renderizou 33 piratas por posição de
+«Trompete 1» em cada origem: `test-scores/all-instruments.mscz` e o MusicXML
+mapeado desse arquivo. A referência à parte anterior permaneceu disponível.
+Os testes da seleção cobrem pirata desligado, trombone de vara e mapeamento
+ambíguo. A suíte Vitest completa passou: 856 testes em 107 arquivos.
+
+A seguir: reutilizar os arquivos das partes não reformatadas no envio e
+integrar a gravação de uma nova versão de caderninho. A ação na administração,
+o leitor e a impressão ainda não estão ligados à conversão. `npm run test:e2e`
+não iniciou os emuladores porque a porta 8080 já estava ocupada, mesmo usando
+Java 21; o ensaio em Chromium não verifica a gravação via Firebase.
 
 ## Validação
 
