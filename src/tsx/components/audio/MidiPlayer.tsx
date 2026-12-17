@@ -1,5 +1,6 @@
 import "html-midi-player";
 import { useEffect, useRef } from "react";
+import { setPlaybackAudioSession } from "./playbackAudioSession";
 import { PAUSE_ICON_PATH, PLAY_ICON_PATH } from "./playerIconPaths";
 import "./MidiPlayer.css";
 
@@ -22,6 +23,7 @@ type MidiElement = HTMLElement & {
   stop?: () => void;
   currentTime: number;
   duration: number;
+  playing: boolean;
   seeking?: boolean;
   seekBar?: HTMLInputElement;
   displayCurrentTime?: (seconds: number) => void;
@@ -39,13 +41,23 @@ export function MidiPlayer({ src, soundFont = "sgm_plus", onPlaybackTime }: Midi
   // html-midi-player draws its own play and pause ("stop") icons, inside its
   // shadow root and with no part to style: redraw them as the design's.
   useEffect(() => {
-    const root = ref.current?.shadowRoot;
+    const el = ref.current;
+    const root = el?.shadowRoot;
+    if (!el || !root) {return;}
     for (const [name, path] of [["play", PLAY_ICON_PATH], ["stop", PAUSE_ICON_PATH]]) {
-      const icon = root?.querySelector(`.${name}-icon svg`);
+      const icon = root.querySelector(`.${name}-icon svg`);
       // 12px, centered in the 24px box the player lays its icons out in.
       icon?.setAttribute("viewBox", "-12 -12 48 48");
       icon?.querySelector("path")?.setAttribute("d", path);
     }
+
+    // Set the session on the Play gesture, before the library starts Web Audio.
+    const playButton = root.querySelector('[part="play-button"]');
+    const preparePlayback = () => {
+      if (!el.playing) {setPlaybackAudioSession();}
+    };
+    playButton?.addEventListener("click", preparePlayback, true);
+    return () => playButton?.removeEventListener("click", preparePlayback, true);
   }, [src]);
 
   useEffect(() => {
