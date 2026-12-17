@@ -2,6 +2,46 @@
 
 Mudanças do cadern.in publicadas em produção, da mais recente para a mais antiga.
 
+## 2026-12-17
+
+### PDF do caderninho
+
+- Nos caderninhos de trompete, bombardino, tuba e tuba E♭, o rodapé mostra a
+  tradução das posições para pistos, como `1(0) 2(2) 3(1) 4(12)`. A legenda
+  aparece só nas páginas com digitação por posição.
+  ([#519](https://github.com/soprodecarnaval/cadern.in/pull/519))
+- O rodapé mostra o instrumento e o título à esquerda. Títulos longos ficam
+  menores ou são cortados com "…".
+  ([#519](https://github.com/soprodecarnaval/cadern.in/pull/519))
+- A tuba E♭ não usa mais a parte do trombone quando falta a parte dela, porque
+  as posições do trombone não correspondem à digitação da tuba E♭.
+  ([#519](https://github.com/soprodecarnaval/cadern.in/pull/519))
+
+### Plugin do MuseScore
+
+- Nova versão 3.4.0 do plugin, para baixar em [cadern.in/plugin](https://cadern.in/plugin).
+- Os piratas dos metais passam a ser gerados por posição (1 a 7). Para manter
+  a digitação antiga nos instrumentos de pisto, marque "Usar digitação de
+  pistos". ([#522](https://github.com/soprodecarnaval/cadern.in/pull/522))
+- A tuba usa a mesma correspondência entre pistos e posições do formatador do
+  site. ([#522](https://github.com/soprodecarnaval/cadern.in/pull/522))
+- Nova opção "Trombone com pirata dinâmico", que escolhe a posição mais
+  próxima da nota anterior e evita a 7ª posição quando possível.
+- A janela do plugin mostra os botões dos campos numéricos em telas com escala
+  de 125%. ([#427](https://github.com/soprodecarnaval/cadern.in/pull/427))
+
+### Áudio
+
+- No iPhone, o MIDI das partituras toca mesmo com o modo silencioso ativado,
+  nos navegadores que permitem isso.
+  ([#521](https://github.com/soprodecarnaval/cadern.in/pull/521))
+
+### Administração
+
+- Novo painel `/admin`, só para a conta do cadern.in, para consultar
+  partituras, projetos, caderninhos e perfis. O painel é somente leitura e não
+  mostra e-mails. ([#523](https://github.com/soprodecarnaval/cadern.in/pull/523))
+
 ## 2026-12-14
 
 ### Leitor de caderninhos

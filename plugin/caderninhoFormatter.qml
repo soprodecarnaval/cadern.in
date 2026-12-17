@@ -9,7 +9,7 @@ import "tubaNotation.js" as TubaNotation
 
 MuseScore {
     id: caderninhoFormatter
-    version: "3.3.2"
+    version: "3.4.0"
     description: "Different options for formatting the score for carnival"
     pluginType: "dialog"
     dockArea: "left"
