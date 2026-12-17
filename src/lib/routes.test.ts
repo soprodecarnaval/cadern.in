@@ -11,6 +11,7 @@ import {
   publicSongbookPath,
   scorePath,
   scoreRevisionPath,
+  siteAdminPath,
   songbookDetailsPath,
   songbookPath,
   songbookScorePath,
@@ -67,6 +68,14 @@ describe("route builders", () => {
     );
   });
 
+  it("builds the site administration route and section links", () => {
+    expect(siteAdminPath()).toBe("/admin");
+    expect(siteAdminPath("scores")).toBe("/admin");
+    expect(siteAdminPath("projects")).toBe("/admin?secao=projetos");
+    expect(siteAdminPath("songbooks")).toBe("/admin?secao=caderninhos");
+    expect(siteAdminPath("users")).toBe("/admin?secao=usuarios");
+  });
+
   it("encodes identifiers without changing slashes in the path", () => {
     expect(projectPath("bloco exemplo")).toBe("/bloco%20exemplo");
     expect(scorePath("score/1")).toBe("/partituras/score%2F1");
@@ -88,6 +97,7 @@ describe("reserved slugs", () => {
       "montar",
       "biblioteca",
       "curadoria",
+      "admin",
       "plugin",
       "assets",
       "browser-score",

@@ -37,6 +37,7 @@ import { LandingChrome } from "./screens/landing/LandingChrome";
 import { LandingPage } from "./screens/landing/LandingPage";
 import { LibraryPage } from "./screens/library/LibraryPage";
 import { HomeCurationPage } from "./screens/home-curation/HomeCurationPage";
+import { SiteAdminPage } from "./screens/site-admin/SiteAdminPage";
 
 /** Year-only URLs belonged to the old static songbook pages. Project slugs
     cannot use them. Until each static page is removed, the static file wins;
@@ -201,6 +202,7 @@ function App() {
         {FEATURE_FLAG_COLLAB_FLOW && (
           <>
             <Route path={ROUTE_PATTERNS.homeCuration} element={<HomeCurationPage />} />
+            <Route path={ROUTE_PATTERNS.siteAdmin} element={<SiteAdminPage />} />
             <Route path={ROUTE_PATTERNS.projects} element={<MeusProjetosPage />} />
             <Route path={ROUTE_PATTERNS.newProject} element={<CreateProjectPage />} />
             <Route

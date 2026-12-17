@@ -56,7 +56,7 @@ export function LandingPage(props: {
       {...props}
       currentUser={currentUser}
       collabEnabled={collabEnabled}
-      canEditFeatured={!!caderninUid && currentUser?.uid === caderninUid}
+      canManageSite={!!caderninUid && currentUser?.uid === caderninUid}
       collection={collection}
       songbooks={songbooks}
       articles={articles}

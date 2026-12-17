@@ -26,6 +26,7 @@ import {
   publicSongbookPath,
   projectsPath,
   scorePath,
+  siteAdminPath,
 } from "../../../lib/routes";
 import { ArticleCards } from "../articles/ArticleCards";
 import type { ProfileTab } from "../account/ProfileModalView";
@@ -98,7 +99,7 @@ export function MoreLink({ to, children }: { to: string; children: ReactNode }) 
 export function LandingPageView({
   currentUser,
   collabEnabled,
-  canEditFeatured = false,
+  canManageSite = false,
   inboxCount,
   collection,
   songbooks,
@@ -108,7 +109,7 @@ export function LandingPageView({
 }: {
   currentUser: import("firebase/auth").User | null;
   collabEnabled: boolean;
-  canEditFeatured?: boolean;
+  canManageSite?: boolean;
   inboxCount: number;
   collection: CollectionContextValue;
   songbooks: LandingSongbooks;
@@ -153,8 +154,11 @@ export function LandingPageView({
 
         <SongbookCarousel songbooks={songbooks} />
         <MoreLink to={libraryPath()}>biblioteca</MoreLink>
-        {canEditFeatured && (
-          <Link to={homeCurationPath()} className="d-inline-block mt-2">Editar destaques</Link>
+        {canManageSite && (
+          <div className="d-flex flex-wrap gap-3 mt-2">
+            <Link to={homeCurationPath()}>Editar destaques</Link>
+            <Link to={siteAdminPath()}>Administração</Link>
+          </div>
         )}
 
         <section className="landing-section">

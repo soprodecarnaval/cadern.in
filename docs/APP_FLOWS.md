@@ -9,6 +9,7 @@ flowchart TD
     Home["Landing · /"]
     Home --> Library["Biblioteca · /biblioteca"]
     Home -->|"Editar destaques, cadern.in only"| Curation["Homepage curation · /curadoria"]
+    Home -->|"Administração, cadern.in only"| Admin["Administração · /admin"]
     Curation -->|"Save the public carousel selection"| Home
     Home --> Builder["Caderninho builder · /montar"]
     Home --> Articles["Articles · /artigos"]
@@ -23,6 +24,12 @@ flowchart TD
 account configured in `_meta/site.caderninUid`. The save function checks the
 current UID independently of the route. Visitors see the saved order of
 still-public songbooks; `/biblioteca` is not filtered by the carousel selection.
+
+`/admin` segue o mesmo flag e a mesma conta verificada. A função de
+consulta confere o UID a cada chamada; papéis em projetos não dão acesso.
+O painel é somente leitura e lista partituras, projetos, caderninhos e perfis
+(sem e-mails). As outras contas não veem o link e recebem a página não
+encontrada ao abrir a rota diretamente.
 
 ## Projects, scores, and review
 
