@@ -1,5 +1,12 @@
 .pragma library
 
+// One position per semitone below the open note (same as the browser formatter).
+var valvePositions = { "0": "1", "2": "2", "1": "3", "12": "4", "23": "5", "13": "6", "123": "7" };
+
+function valvePosition(combination) {
+    return valvePositions[combination] || "";
+}
+
 // Takes written MIDI pitch of a C trumpet (concert pitch). Bb trumpet callers add 2 before calling.
 function griff_trumpet(midi, breakLine) {
     var lb = breakLine ? "\n" : "";
@@ -158,45 +165,6 @@ function griff_tuba(midi, breakLine) {
     }
 }
 
-function griff_tuba_onechar(midi) {
-    switch (midi) {
-    case 30: return "7";
-    case 31: return "6";
-    case 32: return "5";
-    case 33: return "4";
-    case 34: return "3";
-    case 35: return "2";
-    case 36: return "1";
-    case 37: return "7";
-    case 38: return "6";
-    case 39: return "5";
-    case 40: return "4";
-    case 41: return "3";
-    case 42: return "2";
-    case 43: return "1";
-    case 44: return "5";
-    case 45: return "4";
-    case 46: return "4";
-    case 47: return "2";
-    case 48: return "1";
-    case 49: return "4";
-    case 50: return "3";
-    case 51: return "2";
-    case 52: return "1";
-    case 53: return "3";
-    case 54: return "2";
-    case 55: return "1";
-    case 56: return "5";
-    case 57: return "4";
-    case 58: return "3";
-    case 59: return "2";
-    case 60: return "1";
-    case 61: return "2";
-    case 62: return "3";
-    default: return "";
-    }
-}
-
 function griff_euphonium(midi, breakLine) {
     var lb = breakLine ? "\n" : "";
     switch (midi) {
@@ -233,45 +201,6 @@ function griff_euphonium(midi, breakLine) {
     case 72: return "0";
     case 73: return "2";
     case 74: return "1";
-    default: return "";
-    }
-}
-
-function griff_euphonium_onechar(midi) {
-    switch (midi) {
-    case 42: return "7";
-    case 43: return "6";
-    case 44: return "5";
-    case 45: return "4";
-    case 46: return "3";
-    case 47: return "2";
-    case 48: return "1";
-    case 49: return "7";
-    case 50: return "6";
-    case 51: return "5";
-    case 52: return "4";
-    case 53: return "3";
-    case 54: return "2";
-    case 55: return "1";
-    case 56: return "5";
-    case 57: return "4";
-    case 58: return "3";
-    case 59: return "2";
-    case 60: return "1";
-    case 61: return "4";
-    case 62: return "3";
-    case 63: return "2";
-    case 64: return "1";
-    case 65: return "3";
-    case 66: return "2";
-    case 67: return "1";
-    case 68: return "5";
-    case 69: return "4";
-    case 70: return "3";
-    case 71: return "2";
-    case 72: return "1";
-    case 73: return "2";
-    case 74: return "3";
     default: return "";
     }
 }

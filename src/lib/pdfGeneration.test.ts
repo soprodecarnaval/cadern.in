@@ -71,7 +71,7 @@ describe("computeInstrumentStats", () => {
 });
 
 describe("trombone fallback (039)", () => {
-  it("covers tuba, tuba eb and bombardino with trombone parts", () => {
+  it("covers tuba and bombardino with trombone parts", () => {
     const scores = [
       item("a", ["tuba"], 1),
       item("b", ["trombone"], 2),
@@ -80,11 +80,16 @@ describe("trombone fallback (039)", () => {
     const tuba = stats.find((s) => s.instrument === "tuba");
     expect(tuba?.count).toBe(1);
     expect(tuba?.countWithFallback).toBe(2);
-    for (const instrument of ["tuba eb", "bombardino"] as const) {
-      const stat = stats.find((s) => s.instrument === instrument);
-      expect(stat?.count).toBe(0);
-      expect(stat?.countWithFallback).toBe(1);
-    }
+    const bombardino = stats.find((s) => s.instrument === "bombardino");
+    expect(bombardino?.count).toBe(0);
+    expect(bombardino?.countWithFallback).toBe(1);
+  });
+
+  it("doesn't offer trombone parts to the Eb tuba", () => {
+    const { stats } = computeInstrumentStats([item("a", ["trombone"], 1), item("b", ["tuba eb"], 2)]);
+    const tubaEb = stats.find((s) => s.instrument === "tuba eb");
+    expect(tubaEb?.count).toBe(1);
+    expect(tubaEb?.countWithFallback).toBeUndefined();
   });
 });
 

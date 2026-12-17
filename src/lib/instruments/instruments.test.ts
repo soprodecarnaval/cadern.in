@@ -21,7 +21,6 @@ type PluginPart = { partName?: string; longName?: string; shortName?: string };
 type GriffFn = (midi: number, breakLine?: boolean) => string;
 type PluginSettings = {
   griffFn: GriffFn;
-  oneCharFn?: GriffFn;
   transposition: number;
   tubaPolicy?: object;
   dynamicTrombone?: boolean;

@@ -1,0 +1,129 @@
+import type { Meta, StoryObj } from "@storybook/react";
+import { expect, fn, userEvent, waitFor, within } from "@storybook/test";
+import type { AdminScore } from "../../../../functions/src/siteAdminData";
+import { SiteAdminPageView } from "./SiteAdminPageView";
+
+const date = Date.UTC(2026, 10, 18, 12);
+const project = { id: "banda-do-coreto", name: "Banda do Coreto" };
+const march: AdminScore = {
+  id: "par_108", name: "Marcha da Manhã", composer: "Lia Campos", date, project,
+  published: true, versions: 4, forkedFrom: null,
+};
+const choro: AdminScore = {
+  id: "par_106", name: "Choro da Ladeira", composer: "Iara Reis", date: date - 86_400_000, project,
+  published: false, versions: 3,
+  forkedFrom: { scoreId: "par_099", name: "Choro da Ladeira (original)", revisionId: "v2", version: 2 },
+};
+
+const meta = {
+  title: "Screens/SiteAdminPage",
+  component: SiteAdminPageView,
+  parameters: { route: "/admin", routePath: "/admin", fullScreen: true },
+  args: {
+    section: "scores",
+    state: { status: "ready", data: { section: "scores", rows: [march, choro] } },
+    onRetry: fn(),
+  },
+} satisfies Meta<typeof SiteAdminPageView>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Scores: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("link", { name: "Partituras" })).toHaveAttribute("aria-current", "page");
+    await expect(canvas.getByRole("link", { name: "Projetos" })).toHaveAttribute("href", "/admin?secao=projetos");
+    const search = canvas.getByRole("searchbox");
+    await userEvent.type(search, "manha");
+    await expect(canvas.getByRole("rowheader", { name: /Marcha da Manhã/ })).toBeVisible();
+    await expect(canvas.queryByRole("rowheader", { name: /Choro/ })).not.toBeInTheDocument();
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Publicação" }), "unpublished");
+    await expect(canvas.getByRole("status")).toHaveTextContent("Nenhum resultado");
+    await userEvent.click(canvas.getByRole("button", { name: "Limpar busca e filtros" }));
+    await expect(search).toHaveFocus();
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Publicação" }), "unpublished");
+    const fork = within(canvas.getByRole("row", { name: /Choro da Ladeira/ }));
+    await expect(fork.getByRole("cell", { name: "3" })).toBeVisible();
+    await expect(fork.getByRole("cell", { name: "Derivada" })).toBeVisible();
+    const details = fork.getByRole("button", { name: "Detalhes: Choro da Ladeira" });
+    details.focus();
+    await userEvent.keyboard("{Enter}");
+    const body = within(canvasElement.ownerDocument.body);
+    const dialog = within(await body.findByRole("dialog", { name: "Choro da Ladeira" }));
+    await waitFor(() => expect(dialog.getByText("Choro da Ladeira (original) (par_099) · versão 2")).toBeVisible());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(details).toHaveFocus());
+  },
+};
+
+export const Pagination: Story = {
+  args: {
+    state: {
+      status: "ready",
+      data: {
+        section: "scores",
+        rows: Array.from({ length: 11 }, (_, i) => ({
+          ...march, id: `par_${i}`, name: `Partitura ${i + 1}`, date: date - i * 86_400_000,
+        })),
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("button", { name: "Página anterior" })).toBeDisabled();
+    await userEvent.click(canvas.getByRole("button", { name: "Próxima página" }));
+    await expect(canvas.getByRole("status")).toHaveTextContent("11–11 de 11 registros");
+    await expect(canvas.getByRole("button", { name: "Próxima página" })).toBeDisabled();
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Ordenar por" }), "old");
+    await expect(canvas.getAllByRole("rowheader")[0]).toHaveTextContent("Partitura 11");
+    await expect(canvas.getByRole("status")).toHaveTextContent("1–10 de 11 registros");
+  },
+};
+
+export const Projects: Story = {
+  args: {
+    section: "projects",
+    state: { status: "ready", data: { section: "projects", rows: [{
+      ...project, slug: project.id, members: 8, date,
+    }] } },
+  },
+};
+export const Songbooks: Story = {
+  args: {
+    section: "songbooks",
+    state: { status: "ready", data: { section: "songbooks", rows: [{
+      id: "cad_406", name: "Repertório do Coreto", project, published: true, date,
+    }] } },
+  },
+};
+export const Users: Story = {
+  args: {
+    section: "users",
+    state: { status: "ready", data: { section: "users", rows: [{
+      id: "demo_uid", name: "cadern.in", siteAccount: true, date,
+    }] } },
+  },
+};
+export const Empty: Story = {
+  args: { state: { status: "ready", data: { section: "scores", rows: [] } } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole("status")).toHaveTextContent("Ainda não há registros");
+  },
+};
+export const Loading: Story = { args: { state: { status: "loading" } } };
+export const Error: Story = {
+  args: { state: { status: "error" } },
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Tentar novamente" }));
+    await expect(args.onRetry).toHaveBeenCalledOnce();
+  },
+};
+export const Denied: Story = {
+  args: { state: { status: "denied" } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
+    await expect(canvas.queryByRole("table")).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("navigation")).not.toBeInTheDocument();
+  },
+};

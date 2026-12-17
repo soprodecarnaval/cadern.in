@@ -8,6 +8,7 @@ import { Section } from "./lib/pdfGeneration";
 import { COVER_LAYOUT, POINTS_PER_CM, carnivalCoverUrl } from "./lib/pdfPreview";
 import { REMOVED_SCORES_NOTE } from "./lib/songbook";
 import { indexLayout } from "./lib/songbookIndexLayout";
+import { positionLegend, type LegendEntry } from "./lib/instruments/positionLegend";
 
 interface PDFBlobStream extends NodeJS.WritableStream {
   toBlobURL(type: string): string;
@@ -34,6 +35,17 @@ const SPONSOR_COLUMN_WIDTH = pageWidth - 0.84 * POINTS_PER_CM - SPONSOR_COLUMN_X
 // Roboto's cap (and digit) height and ascent as fractions of the font size.
 const ROBOTO_CAP_HEIGHT = 1456 / 2048;
 const ROBOTO_ASCENT = 1900 / 2048;
+
+// Footer of a song page, under the score's frame.
+const FOOTER_X = 0.44 * POINTS_PER_CM;
+const FOOTER_WIDTH = 17.1 * POINTS_PER_CM;
+const FOOTER_FONT_SIZE = 9;
+const FOOTER_MIN_FONT_SIZE = 6;
+const FOOTER_BASELINE = 12.5 * POINTS_PER_CM + ROBOTO_ASCENT * FOOTER_FONT_SIZE;
+const FOOTER_GAP = 0.4 * POINTS_PER_CM;
+// The position key with the tuba's low positions (up to 12) is set smaller.
+const LONG_LEGEND_ENTRIES = 8;
+const LONG_LEGEND_FONT_SIZE = 7;
 
 // TODO: use SongBook type instead of CreateSongBookOptions
 export interface CreateSongBookOptions {
@@ -226,10 +238,69 @@ const download = (doc: PDFKit.PDFDocument, fileName: string): Promise<void> =>
     doc.end();
   });
 
-const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number): Promise<void> => {
+type FooterRun = { font: "Roboto-Bold" | "Roboto-Medium"; text: string };
+
+interface SongFooter {
+  instrument: Instrument;
+  title: string;
+  /** " · página (1/2)", or empty for a single page. */
+  pageLabel: string;
+  section: string;
+  number: string;
+}
+
+/**
+ * "instrument | title" on the left; on the right, the song number after the position key, or after
+ * the section on pages without one.
+ */
+const drawFooter = (doc: PDFKit.PDFDocument, footer: SongFooter, legend: LegendEntry[]) => {
+  const widthOf = (runs: FooterRun[], size: number) =>
+    runs.reduce((sum, { font, text }) => sum + doc.font(font).fontSize(size).widthOfString(text), 0);
+  const draw = (runs: FooterRun[], size: number, left: number) => {
+    let x = left;
+    for (const { font, text } of runs) {
+      doc.font(font).fontSize(size).text(text, x, FOOTER_BASELINE, { baseline: "alphabetic", lineBreak: false });
+      x += doc.widthOfString(text);
+    }
+  };
+  doc.save().fillColor("black");
+
+  const right = FOOTER_X + FOOTER_WIDTH;
+  const number: FooterRun[] = [{ font: "Roboto-Medium", text: footer.number }];
+  const numberX = right - widthOf(number, FOOTER_FONT_SIZE);
+  draw(number, FOOTER_FONT_SIZE, numberX);
+
+  const beside: FooterRun[] = legend.length
+    ? legend.flatMap(({ position, valves }, index): FooterRun[] => [
+      { font: "Roboto-Bold", text: `${index ? "  " : ""}${position}` },
+      { font: "Roboto-Medium", text: `(${valves})` },
+    ])
+    : [{ font: "Roboto-Medium", text: footer.section.toUpperCase() }];
+  const besideSize = legend.length >= LONG_LEGEND_ENTRIES ? LONG_LEGEND_FONT_SIZE : FOOTER_FONT_SIZE;
+  const besideX = numberX - FOOTER_GAP - widthOf(beside, besideSize);
+  draw(beside, besideSize, besideX);
+
+  const available = besideX - FOOTER_GAP - FOOTER_X;
+  const left = (title: string): FooterRun[] => [
+    { font: "Roboto-Bold", text: footer.instrument.toUpperCase() },
+    { font: "Roboto-Medium", text: `  |  ${title}${footer.pageLabel}` },
+  ];
+  let size = FOOTER_FONT_SIZE;
+  while (size > FOOTER_MIN_FONT_SIZE && widthOf(left(footer.title), size) > available) {size -= 0.5;}
+  let title = footer.title;
+  for (let end = title.length - 1; end > 0 && widthOf(left(title), size) > available; end--) {
+    title = `${footer.title.slice(0, end).trimEnd()}…`;
+  }
+  draw(left(title), size, FOOTER_X);
+  doc.restore();
+};
+
+const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, footer: SongFooter): Promise<void> => {
+  let legend: LegendEntry[] = [];
   try {
     const resp = await fetch(url);
     const svg = await resp.text();
+    legend = positionLegend(svg, footer.instrument);
     doc.switchToPage(page);
     // Saved part SVGs can run to the right edge of their viewport.
     const width = (17.17 - 0.15) * cm2pt;
@@ -243,6 +314,8 @@ const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number): Prom
   } catch (e) {
     console.error(e);
   }
+  doc.switchToPage(page);
+  drawFooter(doc, footer, legend);
 };
 
 const loadImage = (url: string): Promise<string> => {
@@ -655,37 +728,17 @@ const addSongPage = async (
     }); // Compositor
 
     doc.rect(0.44 * cm2pt, 2.55 * cm2pt, 17.17 * cm2pt, 9.82 * cm2pt).stroke(); // Retângulo da partitura
-    doc
-      .fontSize(9)
-      .fillColor("black")
-      .text(instrument.toUpperCase(), 0.44 * cm2pt, 12.5 * cm2pt); // Nome do instrumento
+    doc.fillColor("black");
 
-    // Centro do rodapé: "$título: $parte · página ($páginaAtual/$totalPáginas)"
-    const bottomCenterLabel = isMultiPage
-      ? `${displayTitle} · página (${svgPageIdx + 1}/${totalSvgPages})`
-      : displayTitle;
-    doc
-      .font("Roboto-Medium")
-      .fontSize(9)
-      .text(bottomCenterLabel, 0, 12.5 * cm2pt, {
-        align: "center",
-      });
-
-    // Direita do rodapé: "$estilo  $índiceMúsica.$índiceParte"
-    doc
-      .fontSize(9)
-      .text(
-        `${sectionTitle.toUpperCase()}   ${displayNumber}`,
-        0.44 * cm2pt,
-        12.5 * cm2pt,
-        {
-          align: "right",
-          width: 17.1 * cm2pt,
-        },
-      );
-
+    // The footer waits for the page, whose fingerings say whether it gets the position key.
     promises.push(
-      drawSvg(doc, part.svg[svgPageIdx], currentPage),
+      drawSvg(doc, part.svg[svgPageIdx], currentPage, {
+        instrument,
+        title: displayTitle,
+        pageLabel: isMultiPage ? ` · página (${svgPageIdx + 1}/${totalSvgPages})` : "",
+        section: sectionTitle,
+        number: displayNumber,
+      }),
     );
   }
 

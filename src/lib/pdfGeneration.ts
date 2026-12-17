@@ -10,9 +10,9 @@ import { isSongbookSection, getScoreRevision } from "./songbook";
 // Fallback instrument mapping: when primary instrument is missing, use fallback
 export const instrumentFallbacks: Partial<Record<Instrument, Instrument>> = {
   clarinete: "sax tenor",
-  // Low brass read the trombone's bass-clef part (039).
+  // Bb low brass read the trombone's bass-clef part (039). Not the Eb tuba: the
+  // part's positions are for Bb.
   tuba: "trombone",
-  "tuba eb": "trombone",
   bombardino: "trombone",
 };
 

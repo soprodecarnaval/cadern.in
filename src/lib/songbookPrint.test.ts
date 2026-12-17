@@ -63,6 +63,11 @@ describe("printableInstruments", () => {
       .toEqual([{ instrument: "trompete" }]);
   });
 
+  it("ignores a saved Eb tuba fallback, no longer offered", () => {
+    expect(printableInstruments(section(["trombone"]), { print: { ...print, fallbacks: ["tuba eb"] } }))
+      .toEqual([{ instrument: "trombone" }]);
+  });
+
   it("ignores deleted scores", () => {
     const sections = section(["trombone"]);
     sections[0].scores[0].deleted = true;

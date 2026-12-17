@@ -39,14 +39,23 @@ type Story = StoryObj<typeof LandingPageView>;
 
 export const SignedOut: Story = {
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole("link", { name: "Editar destaques" })).not.toBeInTheDocument();
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole("link", { name: "Editar destaques" })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("link", { name: "Administração" })).not.toBeInTheDocument();
   },
 };
-export const SignedIn: Story = { args: { currentUser: user, inboxCount: 2 } };
-export const CanCurate: Story = {
-  args: { currentUser: user, canEditFeatured: true },
+export const SignedIn: Story = {
+  args: { currentUser: user, inboxCount: 2 },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("link", { name: "Editar destaques" })).toHaveAttribute("href", "/curadoria");
+    await expect(within(canvasElement).queryByRole("link", { name: "Administração" })).not.toBeInTheDocument();
+  },
+};
+export const CanCurate: Story = {
+  args: { currentUser: user, canManageSite: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("link", { name: "Editar destaques" })).toHaveAttribute("href", "/curadoria");
+    await expect(canvas.getByRole("link", { name: "Administração" })).toHaveAttribute("href", "/admin");
   },
 };
 export const AccountMenuOpen: Story = {

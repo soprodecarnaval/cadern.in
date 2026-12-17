@@ -44,6 +44,7 @@ function sendVerification(user: User) {
 interface AuthContextValue {
   currentUser: User | null;
   pendingUser: User | null;
+  authReady: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
@@ -73,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // pendingUser so the UI can show a "verify your email" screen with resend.
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [pendingUser, setPendingUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -83,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setCurrentUser(user);
         setPendingUser(null);
       }
+      setAuthReady(true);
     });
     return unsubscribe;
   }, []);
@@ -205,6 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         currentUser,
         pendingUser,
+        authReady,
         login,
         logout,
         resetPassword,

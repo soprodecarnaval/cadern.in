@@ -1,3 +1,5 @@
+import type { AdminSection } from "../../functions/src/siteAdminData";
+
 /**
  * Canonical application routes. Keep path generation here so navigation,
  * shared links, stories and copy cannot drift from the router.
@@ -7,6 +9,7 @@ export const ROUTE_PATTERNS = {
   builder: "/montar",
   library: "/biblioteca",
   homeCuration: "/curadoria",
+  siteAdmin: "/admin",
   articles: "/artigos",
   contribute: "/apoie",
   // The page's old address: redirects to contribute, for links already shared.
@@ -48,6 +51,7 @@ const RESERVED_PROJECT_SLUGS = new Set([
   "montar",
   "biblioteca",
   "curadoria",
+  "admin",
   "plugin",
   "exportador",
   "assets",
@@ -98,6 +102,16 @@ export const builderSearchPath = () => `${ROUTE_PATTERNS.builder}?pesquisar`;
 export const libraryPath = () => ROUTE_PATTERNS.library;
 
 export const homeCurationPath = () => ROUTE_PATTERNS.homeCuration;
+
+export const ADMIN_SECTION_SLUGS = {
+  scores: "partituras",
+  projects: "projetos",
+  songbooks: "caderninhos",
+  users: "usuarios",
+} satisfies Record<AdminSection, string>;
+
+export const siteAdminPath = (section: AdminSection = "scores") => section === "scores" ?
+  ROUTE_PATTERNS.siteAdmin : `${ROUTE_PATTERNS.siteAdmin}?secao=${ADMIN_SECTION_SLUGS[section]}`;
 
 export const articlesPath = () => ROUTE_PATTERNS.articles;
 
