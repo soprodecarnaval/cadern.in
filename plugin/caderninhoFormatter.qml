@@ -288,15 +288,9 @@ MuseScore {
         }
 
         CheckBox {
-            id: oneCharFingeringCheckbox
+            id: valveFingeringsCheckbox
             checked: false
-
-            Text {
-                text: t("oneCharFingering")
-                color: textColor
-                anchors.left: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-            }
+            text: t("valveFingerings")
         }
 
         CheckBox {
@@ -538,7 +532,7 @@ MuseScore {
     function griffScore(score) {
         var cursor = score.newCursor();
         var partsNum = cursor.score.parts.length;
-        var oneChar = oneCharFingeringCheckbox.checked;
+        var useValveFingerings = valveFingeringsCheckbox.checked;
         log("Adding fingering for " + partsNum + " parts");
         for (var i = 0; i < partsNum; i++) {
             var part = cursor.score.parts[i];
@@ -548,10 +542,10 @@ MuseScore {
             log("Part " + i + " - tracks " + startTrack + " to " + endTrack + ". Instrument ID: " + instrumentId);
             for (var j = 0; j < (endTrack - startTrack) / 4; j++) {
                 var staffIdx = startTrack / 4 + j;
-                var fn = MsInstruments.getGriffFn(instrumentId, part, oneChar, breakLine, dynamicTromboneCheckbox.checked);
+                var fn = MsInstruments.getGriffFn(instrumentId, part, useValveFingerings, breakLine, dynamicTromboneCheckbox.checked);
                 if (!fn)
                     continue;
-                log("instrumentId: " + instrumentId + "; oneChar: " + oneChar);
+                log("instrumentId: " + instrumentId + "; useValveFingerings: " + useValveFingerings);
                 griffStaff(score, staffIdx, fn);
             }
         }

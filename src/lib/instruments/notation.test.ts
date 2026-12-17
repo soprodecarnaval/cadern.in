@@ -1,6 +1,6 @@
 // LOW TUBA TABLE SIGN-OFF: PENDING. A brass player has not yet reviewed
-// TUBA_LOW_VALVES (4-valve pistons), the valve-trombone rule or the tuba-46 exception (ticket
-// 008). Record the reviewer and date here when they do.
+// TUBA_LOW_VALVES (4-valve pistons) or the valve-trombone rule (ticket 008).
+// Record the reviewer and date here when they do.
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
@@ -22,8 +22,8 @@ const plugin = (name: string, imports: object = {}): Record<string, unknown> => 
 };
 const Fingerings = plugin("fingerings.js");
 const MsInstruments = plugin("musescoreInstruments.js", { Fingerings });
-const pluginFn = (id: string, oneChar: boolean, dynamic = false) =>
-  (MsInstruments.getGriffFn as (...a: unknown[]) => GriffFn)(id, null, oneChar, false, dynamic);
+const pluginFn = (id: string, useValveFingerings?: boolean, dynamic = false) =>
+  (MsInstruments.getGriffFn as (...a: unknown[]) => GriffFn)(id, null, useValveFingerings, false, dynamic);
 
 const notation = (overrides: Partial<FingeringNotation>): FingeringNotation => ({
   notation: "positions",
@@ -43,9 +43,9 @@ const tubaLow = (id: string, pitch: number, notation: "positions" | "valves" = "
 const VALVE_IDS = ["bb-trumpet", "c-trumpet", "bb-tuba", "bass-eb-tuba", "bb-tuba-treble", "eb-tuba-treble", "sousaphone", "euphonium", "euphonium-treble"];
 
 describe("valves", () => {
-  it.each(VALVE_IDS)("matches the plugin's default output for %s", (id) => {
+  it.each(VALVE_IDS)("matches the plugin's valve output for %s in the shared range", (id) => {
     const ours = fn(id, { notation: "valves" });
-    const theirs = pluginFn(id, false);
+    const theirs = pluginFn(id, true);
     for (const pitch of PITCHES) {expect(ours(pitch), `${pitch}`).toBe(tubaLow(id, pitch) ?? theirs(pitch));}
   });
 
@@ -70,23 +70,11 @@ describe("positions", () => {
     expect(fingeringFunction(instrumentSettings("bb-trumpet"))!(62)).toBe("4");
   });
 
-  it.each(["bb-tuba", "bass-eb-tuba", "bb-tuba-treble", "eb-tuba-treble", "sousaphone", "euphonium", "euphonium-treble"])(
-    "matches the plugin's one-char output for %s, but for the tuba-46 exception",
-    (id) => {
-      const ours = fn(id);
-      const theirs = pluginFn(id, true);
-      const shift = instrumentSettings(id)!.transpositionForTable;
-      for (const pitch of PITCHES) {
-        if (id !== "euphonium" && id !== "euphonium-treble" && pitch + shift === 46) {
-          // griff_tuba_onechar(46) is 4, but griff_tuba(46) is valve 1: position 3.
-          expect(theirs(pitch)).toBe("4");
-          expect(ours(pitch)).toBe("3");
-        } else {
-          expect(ours(pitch), `${pitch}`).toBe(tubaLow(id, pitch, "positions") ?? theirs(pitch));
-        }
-      }
-    },
-  );
+  it.each(VALVE_IDS)("matches the plugin's default output for %s in the shared range", (id) => {
+    const ours = fn(id);
+    const theirs = pluginFn(id);
+    for (const pitch of PITCHES) {expect(ours(pitch), `${pitch}`).toBe(tubaLow(id, pitch, "positions") ?? theirs(pitch));}
+  });
 
   it("gives trumpet positions from its valve table", () => {
     const ours = fn("bb-trumpet");
