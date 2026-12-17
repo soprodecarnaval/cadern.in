@@ -17,7 +17,7 @@ export type CleanupOptions = {
 export const DEFAULT_CLEANUP: Readonly<CleanupOptions> = Object.freeze({
   credits: true,
   fingerings: true,
-  staffText: true,
+  staffText: false,
 });
 
 export type PartCleanup = {

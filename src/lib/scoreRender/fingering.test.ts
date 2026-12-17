@@ -81,6 +81,18 @@ describe("transformPartMusicXml", () => {
     expect(fingeringsOf(codec.parse(plain.musicXml)).every((f) => f === null)).toBe(true);
   });
 
+  it("preserves staff directions when replacing fingerings with the default profile", () => {
+    const marked = PART.replace(note("C", 4), `
+      <direction placement="above"><direction-type><words>Solo</words></direction-type></direction>
+      <direction placement="above"><direction-type><words>2x</words></direction-type></direction>
+      ${note("C", 4, "<notations><technical><fingering>0</fingering></technical></notations>")}
+    `);
+    const { musicXml } = transformPartMusicXml(marked, trumpet, DEFAULT_FORMATTING_PROFILE, codec);
+    const formatted = codec.parse(musicXml);
+    expect(Array.from(formatted.getElementsByTagName("words"), ({ textContent }) => textContent)).toEqual(["Solo", "2x"]);
+    expect(Array.from(formatted.getElementsByTagName("fingering"), ({ textContent }) => textContent)).toEqual(["1", "1", "6", "3"]);
+  });
+
   it("follows the profile: valves, and fingerings off for one part", () => {
     const profile = zFormattingProfile.parse({ profileVersion: 1, fingering: { notation: "valves" }, parts: { Outro: { fingering: { enabled: false } } } });
     const valves = transformPartMusicXml(PART, trumpet, profile, codec);

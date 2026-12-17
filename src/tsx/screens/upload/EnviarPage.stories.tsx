@@ -363,7 +363,10 @@ export const FileFingerings: Story = {
     // The clean-up no longer has its own switch for the file's fingerings.
     const cleanup = within(canvas.getByRole("group", { name: "Limpeza" }));
     await expect(cleanup.queryByRole("checkbox", { name: /dedilhados/ })).toBeNull();
-    await expect(cleanup.getByRole("checkbox", { name: "Tirar textos de pauta" })).toBeChecked();
+    const removeStaffText = cleanup.getByRole("checkbox", { name: "Tirar textos de pauta" });
+    await expect(removeStaffText).not.toBeChecked();
+    await userEvent.click(removeStaffText);
+    await expect(removeStaffText).toBeChecked();
   },
 };
 

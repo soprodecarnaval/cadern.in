@@ -94,8 +94,8 @@ describe("cleanupMusicXml", () => {
     expect(report.parts[0].fingerings).toBe(2);
   });
 
-  it("drops staff text but keeps tempo, jumps, segno/coda, rehearsal, expressions and dynamics", () => {
-    const { document, report } = run();
+  it("drops staff text only on request, keeping tempo, jumps, rehearsal, expressions and dynamics", () => {
+    const { document, report } = run({ staffText: true });
     expect(report.parts[0].staffText).toEqual(["12", "solo"]);
     expect(wordsOf(document)).toEqual([
       "Allegro",
@@ -118,8 +118,8 @@ describe("cleanupMusicXml", () => {
     const fingerings = run({ fingerings: false });
     expect(count(fingerings.document, "fingering")).toBe(2);
     expect(fingerings.report.parts[0].fingerings).toBe(0);
-    const staffText = run({ staffText: false });
-    expect(wordsOf(staffText.document)).toContain("solo");
+    const staffText = run();
+    expect(wordsOf(staffText.document)).toEqual(expect.arrayContaining(["solo", "12"]));
     expect(staffText.report.parts[0].staffText).toEqual([]);
   });
 

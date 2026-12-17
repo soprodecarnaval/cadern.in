@@ -1,0 +1,154 @@
+---
+title: Adotar piratas por posição
+status: in-progress
+type: feature
+milestone: musescore-plugin
+---
+
+# 029 — Adotar piratas por posição
+
+## Objetivo
+
+Usar posições de 1 a 7 por padrão no plugin do MuseScore e migrar um
+caderninho existente para novas versões das partituras, com uma opção de
+impressão de transição para trompete.
+
+## Plugin do MuseScore
+
+- O plugin de distribuição (`plugin/`) usa posições em todos os metais que já
+  suporta. No trombone, a posição da vara e a opção dinâmica não mudam.
+- A opção «Usar digitação de pistos» restaura as combinações de pistos para os
+  instrumentos valvulados. A correspondência entre combinações e posições segue
+  a do editor no navegador: de 0 → 1 a 123 → 7, sem mudar a tessitura do plugin.
+  Isso também corrige a exceção da tabela antiga de tuba: o pistão 1 passa a
+  corresponder à posição 3 em toda a tabela.
+- O código do plugin entrou na [PR #522](https://github.com/soprodecarnaval/cadern.in/pull/522).
+  A [PR #524](https://github.com/soprodecarnaval/cadern.in/pull/524) atualizou
+  o ZIP e a página de download para 3.4.0 em `main`. A conversão do caderninho
+  não altera o plugin, a pasta histórica `plugins/` nem o ZIP.
+
+## Conversão de caderninho
+
+A ação atua no mesmo caderninho, sem criar outra cópia ou mudar sua URL. Cada
+execução concluída salva novas versões das partituras reformatadas e gera
+uma nova versão do caderninho com as fixações correspondentes. Nenhuma
+versão anterior é sobrescrita.
+
+```text
+v1 do caderninho: base fixada na primeira conversão
+  ├─ 1ª execução, a partir dos arquivos de v1 → v2 das partituras → v2 do caderninho
+  └─ 2ª execução, a partir dos arquivos de v1 → v3 das partituras → v3 do caderninho
+```
+
+### Requisitos
+
+- Fixar a última versão do caderninho anterior à primeira conversão bem-sucedida
+  como base. Em todas as rodadas, ler as versões das partituras fixadas nessa
+  base, nunca a versão mais recente da partitura nem a saída da rodada anterior.
+  O histórico continua linear: v3 sucede v2, embora use v1 para reformatar.
+- Usar a versão corrente para montar a saída. Preservar seções, ordem, capas
+  e configurações de impressão. Reformatar só as músicas que ainda estão no
+  caderninho e têm versão na base. Não recolocar músicas removidas; manter as
+  fixações das músicas adicionadas depois da base e listá-las como não
+  convertidas.
+- Se o caderninho já estiver publicado, a nova versão corrente fica pública
+  assim que a conversão termina. Avisar disso antes da confirmação. Não mudar
+  o estado de publicação nem criar um fluxo separado de rascunho.
+- Reusar a reformatação existente para as partes valvuladas com pirata.
+  Preservar partes sem pirata por escolha explícita, trombone de vara,
+  instrumentos não valvulados, metadados e demais configurações. Manter as
+  posições 8–12 da extensão grave da tuba. Gerar SVGs novos sem regravar os
+  piratas no `.mscz` baixável. Para partituras de outro projeto, seguir o fluxo
+  de reformatação existente, que usa a cópia da partitura no projeto de destino.
+- **Trompete:** a parte por posição fica em **Trompete**, o instrumento padrão.
+  **Trompete (pirata antigo)** aparece como opção adicional no leitor do
+  caderninho convertido e usa a parte da base exatamente como estava, inclusive
+  se não contiver digitação de pistos. Não é um instrumento selecionável no
+  envio comum. **Duplicar** conserva as partes padrão e não leva a variante
+  antiga nem a base de conversão.
+- **Impressão:** para Trompete, oferecer **Pirata antigo no verso** quando há a
+  variante antiga. A opção gera um PDF de frente e verso mesmo se a página de
+  número no verso estiver desativada: partitura por posição na frente, parte
+  correspondente da base atrás, no lugar da página de número. Não oferecer um
+  PDF avulso de **Trompete (pirata antigo)**. Sem essa opção, Trompete imprime
+  normalmente. Outros instrumentos mantêm o fluxo e as opções de impressão
+  atuais, incluindo a página de número no verso.
+
+### Plano revisto sobre `main` em `e2e05ad3`
+
+1. **Provar o reaproveitamento da reformatação.** Extrair do fluxo
+   [Reformatar](../015-browser-score-upload/TASK.md) o carregamento da versão
+   fixada, o mapeamento das partes e a renderização, sem duplicar a lógica da
+   tela `Enviar`. Usar MusicXML com mapa de partes quando disponível; em
+   arquivos antigos, usar `.mscz` apenas se o mapeamento for inequívoco. Ensaiar
+   um arquivo do plugin e um envio do navegador. Não aplicar a limpeza de texto
+   genérica a marcações alheias à digitação (ver
+   [#520](https://github.com/soprodecarnaval/cadern.in/issues/520)). Manter os
+   arquivos das partes fora da conversão, sem renderizá-los novamente.
+2. **Base e versões.** Registrar o ID da base com o primeiro resultado e
+   preservá-lo nas edições comuns, nunca na duplicação. Cruzar as entradas
+   correntes com as fixações da base pela identidade da partitura, incluindo
+   o vínculo entre a partitura de outro projeto e sua derivação local. Validar
+   permissões, arquivos e mapeamento antes dos envios e mostrar progresso por
+   partitura. Só avançar a versão atual quando todos os envios acabarem e a
+   versão corrente e o estado de publicação ainda forem os confirmados. Se
+   um envio falhar, manter a versão corrente e indicar as versões de
+   partituras que já foram gravadas.
+3. **Partes e leitura.** Associar a variante antiga à parte lógica no resultado
+   da conversão, fora do catálogo global de instrumentos. O leitor público não
+   pode depender da leitura do documento de uma versão histórica privada:
+   disponibilizar a referência aos artefatos antigos junto ao resultado
+   publicado. Só o caderninho convertido habilita a variante; uma duplicação
+   que reutiliza as mesmas fixações não a habilita. Não parear pelo nome visível
+   nem pela posição na lista, inclusive quando o arquivo tem nomes repetidos.
+4. **PDF de transição.** Isolar a paginação dupla na opção de trompete, sem
+   alterar a paginação e a legenda de posições da impressão normal adicionada
+   pela [PR #519](https://github.com/soprodecarnaval/cadern.in/pull/519). Usar a
+   mesma música, parte e trecho em cada lado da folha; a contagem de páginas,
+   sozinha, não garante correspondência. Provar a paridade das folhas após
+   capa, índice e páginas extras antes de disponibilizar o PDF.
+
+### Impressão sem verso verificável
+
+Partituras antigas podem não ter informação suficiente para identificar
+o trecho de cada página. Permitir o PDF frente e verso quando
+cada par é verificável (incluindo partes inteiras de uma página); se uma
+parte não tiver verso correspondente ou as quebras de página não puderem
+ser verificadas, listar as partes que impedem a impressão e não gerar o
+PDF especial. A conversão, o leitor e o PDF normal continuam disponíveis.
+
+### Execução
+
+Começar pela regressão de texto de pauta ([#520](https://github.com/soprodecarnaval/cadern.in/issues/520)).
+O teste de `transformPartMusicXml` reproduz o defeito: a formatação padrão
+remove «Solo» e «2x» junto com os piratas. Tornar a limpeza de texto uma
+opção explícita, compartilhando o padrão entre formatação e interface.
+Continuar substituindo a digitação escrita como `<fingering>`, sem tentar
+adivinhar a função de um texto livre. Configurações explícitas de limpeza
+continuam valendo. A regressão falhou antes do ajuste e passou depois;
+114 testes de `scoreRender` e `enviarState`, lint, TypeScript e a checagem
+de tipos do Storybook passaram. O próximo passo é validar o carregamento
+de revisões fixadas.
+
+## Validação
+
+- Plugin: `node --test plugin/tests/*.test.mjs` e
+  `VITE_USE_EMULATORS=true npm test -- --run src/lib/instruments/notation.test.ts src/lib/instruments/instruments.test.ts`.
+  Ambos passaram (15 e 100 testes, respectivamente). Resta abrir o plugin no
+  MuseScore e inspecionar os piratas gerados com a opção de pistos desativada
+  e ativada nas duas línguas.
+- Baseline do plano (`e2e05ad3`): passaram os 34 testes de `renderForUpload`,
+  `songbookPrint`, `songbookIndexLayout` e `positionLegend`, executados com
+  `VITE_USE_EMULATORS=true`.
+- Conversão: executar duas vezes e provar que v2 e v3 leem v1, inclusive para
+  partituras de outro projeto, e que v1 e v2 não mudam. Testar nova ordenação
+  e capas entre rodadas, música removida e música adicionada cuja fixação é
+  preservada. Cobrir partes fora do escopo, pirata explicitamente desativado,
+  falha de envio e edição concorrente. Verificar regras e publicação nos
+  emuladores; testar confirmação, progresso e falha no Storybook.
+- Leitura e cópia: verificar que só o caderninho convertido expõe o pirata
+  antigo, mesmo quando o duplicado fixa a mesma versão da partitura.
+- Impressão: abrir e imprimir em frente e verso um exemplo com índice dividido,
+  duas partes de trompete na mesma música e uma parte com várias páginas.
+  Conferir pares de páginas, links do índice, opção de frente e verso com a
+  página de número desativada e saída normal para os outros instrumentos.
