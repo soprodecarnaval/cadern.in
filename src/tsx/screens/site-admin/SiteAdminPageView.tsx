@@ -1,0 +1,290 @@
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { TbBook, TbChevronLeft, TbChevronRight, TbFolder, TbLock, TbMusic, TbUsers } from "react-icons/tb";
+import { ADMIN_SECTIONS, type AdminData, type AdminSection } from "../../../../functions/src/siteAdminData";
+import { siteAdminPath } from "../../../lib/routes";
+import { Badge } from "../../atoms/Badge";
+import { Button } from "../../atoms/Button";
+import { Input } from "../../atoms/Input";
+import { Link } from "../../atoms/Link";
+import { Modal } from "../../atoms/Modal";
+import { Page } from "../../atoms/Page";
+import { Select } from "../../atoms/Select";
+import { NotFoundPage } from "../not-found/NotFoundPage";
+import "./SiteAdminPage.css";
+
+const SECTIONS = {
+  scores: {
+    title: "Partituras", icon: <TbMusic aria-hidden="true" />, first: "Partitura",
+    description: "Partituras de todos os projetos, publicadas ou não.",
+    placeholder: "Título, compositor ou projeto",
+    columns: ["Projeto", "Publicação", "Versões", "Origem", "Criada em"],
+  },
+  projects: {
+    title: "Projetos", icon: <TbFolder aria-hidden="true" />, first: "Projeto",
+    description: "Projetos ativos e o tamanho de cada equipe.",
+    placeholder: "Nome ou identificador do projeto",
+    columns: ["Membros", "Criado em"],
+  },
+  songbooks: {
+    title: "Caderninhos", icon: <TbBook aria-hidden="true" />, first: "Caderninho",
+    description: "Caderninhos publicados e não publicados, com o projeto de origem.",
+    placeholder: "Título ou projeto",
+    columns: ["Projeto", "Publicação", "Atualizado em"],
+  },
+  users: {
+    title: "Usuários", icon: <TbUsers aria-hidden="true" />, first: "Usuário",
+    description: "Perfis cadastrados no cadern.in, sem exibir endereços de e-mail.",
+    placeholder: "Nome ou UID",
+    columns: ["UID", "Cadastro"],
+  },
+} as const;
+
+export type SiteAdminState =
+  | { status: "checking" | "denied" | "loading" | "error" }
+  | { status: "ready"; data: AdminData };
+
+export function SiteAdminPageView({ section, state, onRetry }: {
+  section: AdminSection;
+  state: SiteAdminState;
+  onRetry?: () => void;
+}) {
+  if (state.status === "checking") {
+    return <Page><p role="status">Carregando…</p></Page>;
+  }
+  if (state.status === "denied") {
+    return <NotFoundPage />;
+  }
+
+  const info = SECTIONS[section];
+  return (
+    <Page className="site-admin" data-analytics-ignore>
+      <header className="site-admin-intro">
+        <div className="site-admin-eyebrow">
+          <span>Área interna</span>
+          <Badge><TbLock aria-hidden="true" /> Conta cadern.in</Badge>
+        </div>
+        <h1>Administração</h1>
+        <p>Consulte os registros do cadern.in, de todos os projetos, em um só lugar.</p>
+      </header>
+      <nav className="site-admin-tabs" aria-label="Seções da administração">
+        {ADMIN_SECTIONS.map((key) => (
+          <Link key={key} to={siteAdminPath(key)} variant={key === section ? "primary" : "secondary"}
+            size="sm" aria-current={key === section ? "page" : undefined}>
+            {SECTIONS[key].icon} {SECTIONS[key].title}
+          </Link>
+        ))}
+      </nav>
+      <section className="site-admin-panel" aria-labelledby="site-admin-section">
+        <div className="site-admin-panel-heading">
+          <h2 id="site-admin-section">{info.title}</h2>
+          <p>{info.description}</p>
+        </div>
+        {state.status === "loading" && (
+          <div className="site-admin-message" role="status">Carregando registros…</div>
+        )}
+        {state.status === "error" && (
+          <div className="site-admin-message">
+            <p role="alert">Não foi possível carregar os registros.</p>
+            <Button variant="secondary" onClick={onRetry}>Tentar novamente</Button>
+          </div>
+        )}
+        {state.status === "ready" && <AdminTable key={section} data={state.data} />}
+      </section>
+      <p className="site-admin-note"><TbLock aria-hidden="true" /> Somente leitura. Nenhum registro pode ser alterado por aqui.</p>
+    </Page>
+  );
+}
+
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" });
+const nameOrder = new Intl.Collator("pt-BR");
+const normalize = (value: string) => value.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{M}/gu, "");
+const PAGE_SIZE = 10;
+const NOT_PROVIDED = "Não informado";
+
+function displayDate(date: number | null) {
+  return date === null ? NOT_PROVIDED : <time dateTime={new Date(date).toISOString()}>{dateFormat.format(date)}</time>;
+}
+
+type TableRow = {
+  id: string;
+  name: string;
+  date: number | null;
+  subtitle?: string | null;
+  search: string[];
+  cells: ReactNode[];
+  published?: boolean;
+  source?: string;
+};
+
+function publication(published: boolean, feminine = false) {
+  const labels = feminine ? ["Publicada", "Não publicada"] : ["Publicado", "Não publicado"];
+  return <Badge variant={published ? "accent" : "muted"}>{labels[published ? 0 : 1]}</Badge>;
+}
+
+function describeRows(data: AdminData): TableRow[] {
+  switch (data.section) {
+    case "scores":
+      return data.rows.map(({ id, name, composer, project, published, date, versions, forkedFrom }) => ({
+        id, name: name || "Partitura sem título", subtitle: composer, date, published,
+        search: [project.name ?? "", project.id, composer ?? ""],
+        cells: [
+          project.name || project.id, publication(published, true), versions ?? NOT_PROVIDED,
+          forkedFrom ? <Badge>Derivada</Badge> : "Original", displayDate(date),
+        ],
+        source: forkedFrom ? [
+          forkedFrom.name ? `${forkedFrom.name} (${forkedFrom.scoreId})` : forkedFrom.scoreId,
+          forkedFrom.version !== null ? `versão ${forkedFrom.version}` : `ID da versão: ${forkedFrom.revisionId}`,
+        ].join(" · ") : undefined,
+      }));
+    case "projects":
+      return data.rows.map(({ id, name, slug, members, date }) => ({
+        id, name: name || "Projeto sem nome", subtitle: slug, date, search: [slug],
+        cells: [members ?? NOT_PROVIDED, displayDate(date)],
+      }));
+    case "songbooks":
+      return data.rows.map(({ id, name, project, published, date }) => ({
+        id, name: name || "Caderninho sem título", date, published,
+        search: [project.name ?? "", project.id],
+        cells: [project.name || project.id, publication(published), displayDate(date)],
+      }));
+    case "users":
+      return data.rows.map(({ id, name, date, siteAccount }) => ({
+        id, name: name || "Usuário sem nome", subtitle: siteAccount ? "Conta cadern.in" : null,
+        date, search: [], cells: [id, displayDate(date)],
+      }));
+  }
+}
+
+function AdminTable({ data }: { data: AdminData }) {
+  const info = SECTIONS[data.section];
+  const hasPublicationFilter = data.section === "scores" || data.section === "songbooks";
+  const rows = useMemo(() => describeRows(data), [data]);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const [sort, setSort] = useState("recent");
+  const [page, setPage] = useState(1);
+  const [details, setDetails] = useState<TableRow | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const summary = useRef<HTMLParagraphElement>(null);
+  const term = normalize(query.trim());
+  const matches = rows.filter((row) =>
+    (status === "all" || row.published === (status === "published")) &&
+    normalize([row.name, row.id, ...row.search].join(" ")).includes(term),
+  ).sort((a, b) => {
+    if (sort !== "name" && a.date !== b.date) {
+      if (a.date === null) { return 1; }
+      if (b.date === null) { return -1; }
+      return sort === "old" ? a.date - b.date : b.date - a.date;
+    }
+    return nameOrder.compare(a.name, b.name) || nameOrder.compare(a.id, b.id);
+  });
+  const totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const offset = (currentPage - 1) * PAGE_SIZE;
+
+  if (!rows.length) {
+    return <div className="site-admin-message" role="status">Ainda não há registros nesta seção.</div>;
+  }
+  return (
+    <>
+      <div className="site-admin-filters">
+        <label className="site-admin-search">Buscar
+          <Input ref={search} type="search" value={query} placeholder={info.placeholder}
+            onChange={(event) => { setQuery(event.target.value); setPage(1); }} />
+        </label>
+        {hasPublicationFilter && (
+          <label>Publicação
+            <Select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+              <option value="all">Todos os estados</option>
+              <option value="published">No ar</option>
+              <option value="unpublished">Sem publicação</option>
+            </Select>
+          </label>
+        )}
+        <label>Ordenar por
+          <Select value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}>
+            <option value="recent">Mais recentes</option>
+            <option value="old">Mais antigos</option>
+            <option value="name">Nome (A–Z)</option>
+          </Select>
+        </label>
+      </div>
+      {!matches.length ? (
+        <div className="site-admin-message">
+          <p role="status">Nenhum resultado. Tente outro termo{hasPublicationFilter ? " ou ajuste o filtro de publicação" : ""}.</p>
+          <Button variant="secondary" onClick={() => {
+            setQuery(""); setStatus("all"); setPage(1); search.current?.focus();
+          }}>Limpar busca e filtros</Button>
+        </div>
+      ) : (
+        <>
+          <p className="site-admin-scroll-hint">Deslize a tabela para ver as outras colunas.</p>
+          <div className="site-admin-scroll" role="region" aria-label={`Tabela: ${info.title}`} tabIndex={0}>
+            <table data-section={data.section}>
+              <thead>
+                <tr>
+                  <th scope="col">{info.first}</th>
+                  {info.columns.map((label) => <th key={label} scope="col">{label}</th>)}
+                  <th scope="col">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {matches.slice(offset, offset + PAGE_SIZE).map((row) => (
+                  <tr key={row.id}>
+                    <th scope="row">
+                      {row.name}
+                      {row.subtitle && <small>{row.subtitle}</small>}
+                    </th>
+                    {row.cells.map((cell, index) => <td key={info.columns[index]}>{cell}</td>)}
+                    <td><Button variant="text" size="sm" aria-label={`Detalhes: ${row.name}`}
+                      onClick={() => setDetails(row)}>Detalhes</Button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="site-admin-pagination">
+            <p ref={summary} tabIndex={-1} role="status">
+              {offset + 1}–{Math.min(offset + PAGE_SIZE, matches.length)} de {matches.length} {matches.length === 1 ? "registro" : "registros"}
+            </p>
+            {totalPages > 1 && (
+              <nav aria-label="Paginação">
+                <Button variant="secondary" size="sm" aria-label="Página anterior" disabled={currentPage === 1}
+                  onClick={() => { setPage(currentPage - 1); summary.current?.focus(); }}>
+                  <TbChevronLeft aria-hidden="true" />
+                </Button>
+                <span>{currentPage} / {totalPages}</span>
+                <Button variant="secondary" size="sm" aria-label="Próxima página" disabled={currentPage === totalPages}
+                  onClick={() => { setPage(currentPage + 1); summary.current?.focus(); }}>
+                  <TbChevronRight aria-hidden="true" />
+                </Button>
+              </nav>
+            )}
+          </div>
+        </>
+      )}
+      <Modal show={details !== null} onHide={() => setDetails(null)} aria-labelledby="site-admin-detail-title"
+        data-analytics-ignore centered>
+        {details && (
+          <>
+            <Modal.Header closeButton closeLabel="Fechar">
+              <Modal.Title id="site-admin-detail-title">{details.name}</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+              <dl className="site-admin-detail">
+                {data.section !== "users" && <div><dt>ID do registro</dt><dd>{details.id}</dd></div>}
+                {details.subtitle && data.section !== "users" && (
+                  <div><dt>{data.section === "scores" ? "Compositor" : "Identificador"}</dt><dd>{details.subtitle}</dd></div>
+                )}
+                {details.cells.map((cell, index) => (
+                  <div key={info.columns[index]}><dt>{info.columns[index]}</dt><dd>{cell}</dd></div>
+                ))}
+                {details.source && <div><dt>Partitura de origem</dt><dd>{details.source}</dd></div>}
+              </dl>
+            </Modal.Body>
+          </>
+        )}
+      </Modal>
+    </>
+  );
+}

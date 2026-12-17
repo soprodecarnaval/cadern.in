@@ -27,6 +27,7 @@ setGlobalOptions({ region: "southamerica-east1", maxInstances: 10 });
 export { swapSongbookEntryToFork } from "./swapSongbookEntry";
 export { changeScoreReviewRequest } from "./scoreReviewRequests";
 export { saveFeaturedSongbooks } from "./saveFeaturedSongbooks";
+export { listSiteAdminData } from "./siteAdministration";
 
 export const transferProjectOwnership = onCall(async ({ auth, data }) => {
   await transferProjectOwnershipHandler(auth?.uid, data);
