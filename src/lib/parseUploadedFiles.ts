@@ -6,6 +6,7 @@ import {
   type ScoreIdentity,
 } from "../../types/metajson";
 import type { Warning } from "../result";
+import type { PartData } from "../../types/docs";
 
 export type ParsedPlayback = { midi: string; timing: string };
 export type ParsedArrangement = { svg: string[]; playback?: ParsedPlayback };
@@ -22,6 +23,7 @@ export interface ParsedPart {
   svg: string[];
   midi: string;
   playback?: ParsedPlayback;
+  legacyTrumpet?: PartData["legacyTrumpet"];
 }
 
 export interface ParsedScore {

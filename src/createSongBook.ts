@@ -1,4 +1,6 @@
 import { partInstrumentLabel } from "./lib/preferredInstrument";
+import { needsTrumpetDuplexBlank, trumpetBack, unverifiedTrumpetParts } from "./lib/trumpetDuplex";
+import type { FingeringOrigin } from "../types/docs";
 import { safeFilename } from "./lib/partFiles";
 import SVGtoPDF from "svg-to-pdfkit";
 import { loadTextFonts, pdfFontName, textFontCallback } from "./lib/sharedFonts";
@@ -55,6 +57,7 @@ export interface CreateSongBookOptions {
   sections: Section[];
   coverImageUrl: string;
   backSheetPageNumber: boolean;
+  trumpetDuplex?: FingeringOrigin;
   carnivalMode: boolean;
   antiAssedioPages: boolean;
   debugBoundingBoxes?: boolean;
@@ -89,6 +92,11 @@ const debugRect = (
 };
 
 export const createSongBook = async (opts: CreateSongBookOptions) => {
+  if (opts.trumpetDuplex) {
+    if (opts.instrument !== "trompete") {throw new Error("O verso de transição é exclusivo do trompete.");}
+    const unverified = unverifiedTrumpetParts(opts.sections, opts.trumpetDuplex);
+    if (unverified.length) {throw new Error(`Sem verso verificável: ${unverified.join("; ")}.`);}
+  }
   const doc = createDoc();
   await loadFonts(doc);
 
@@ -134,6 +142,14 @@ export const createSongBook = async (opts: CreateSongBookOptions) => {
     doc.addPage();
     pageNumber++;
     promises.push(drawImage(doc, "/assets/anti_assedio_2026_4.png", pageNumber));
+  }
+
+  if (opts.trumpetDuplex) {
+    pageNumber = doc.bufferedPageRange().count - 1;
+    if (needsTrumpetDuplexBlank(pageNumber)) {
+      doc.addPage();
+      pageNumber++;
+    }
   }
 
   const { outline } = doc;
@@ -295,10 +311,11 @@ const drawFooter = (doc: PDFKit.PDFDocument, footer: SongFooter, legend: LegendE
   doc.restore();
 };
 
-const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, footer: SongFooter): Promise<void> => {
+const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, footer: SongFooter, strict = false): Promise<void> => {
   let legend: LegendEntry[] = [];
   try {
     const resp = await fetch(url);
+    if (strict && !resp.ok) {throw new Error(`Não foi possível ler a página de ${footer.title}.`);}
     const svg = await resp.text();
     legend = positionLegend(svg, footer.instrument);
     doc.switchToPage(page);
@@ -312,6 +329,7 @@ const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, foote
       fontCallback: textFontCallback(sharedFonts.get(doc) ?? new Set()),
     });
   } catch (e) {
+    if (strict) {throw e;}
     console.error(e);
   }
   doc.switchToPage(page);
@@ -509,6 +527,7 @@ const addSongPage = async (
   {
     instrument,
     backSheetPageNumber,
+    trumpetDuplex,
     debugBoundingBoxes,
   }: CreateSongBookOptions,
 ): Promise<[number, Promise<void>[]]> => {
@@ -522,7 +541,7 @@ const addSongPage = async (
 
   const hasSponsor = true;
 
-  if (backSheetPageNumber) {
+  if (backSheetPageNumber && !trumpetDuplex) {
     const fontSize = hasSponsor ? 6.3 * cm2pt : 9 * cm2pt;
     const titleSpacing = 6 * cm2pt;
     const numberSpacing = 0;
@@ -592,8 +611,10 @@ const addSongPage = async (
 
   const totalSvgPages = part.svg.length;
   const isMultiPage = totalSvgPages > 1;
+  const back = trumpetDuplex ? trumpetBack(part, trumpetDuplex) : undefined;
+  const pages = back ? [part.svg[0], back] : part.svg;
 
-  for (let svgPageIdx = 0; svgPageIdx < totalSvgPages; svgPageIdx++) {
+  for (let svgPageIdx = 0; svgPageIdx < pages.length; svgPageIdx++) {
     doc.addPage();
     currentPage++;
 
@@ -730,23 +751,27 @@ const addSongPage = async (
     doc.rect(0.44 * cm2pt, 2.55 * cm2pt, 17.17 * cm2pt, 9.82 * cm2pt).stroke(); // Retângulo da partitura
     doc.fillColor("black");
 
+    if (trumpetDuplex && doc.bufferedPageRange().count !== currentPage + 1) {
+      throw new Error(`A paginação de “${score.title}” não mantém a frente e o verso na mesma folha.`);
+    }
+
     // The footer waits for the page, whose fingerings say whether it gets the position key.
     promises.push(
-      drawSvg(doc, part.svg[svgPageIdx], currentPage, {
+      drawSvg(doc, pages[svgPageIdx], currentPage, {
         instrument,
-        title: displayTitle,
+        title: back && svgPageIdx === 1 ? `${displayTitle} (pirata antigo)` : displayTitle,
         pageLabel: isMultiPage ? ` · página (${svgPageIdx + 1}/${totalSvgPages})` : "",
         section: sectionTitle,
         number: displayNumber,
-      }),
+      }, !!trumpetDuplex),
     );
   }
 
   return [currentPage - initialPage, promises];
 };
 
-const createFileName = ({ title, instrument }: CreateSongBookOptions) => {
-  return `${title.replace(/[ -]/g, "_")}_${instrument}.pdf`;
+const createFileName = ({ title, instrument, trumpetDuplex }: CreateSongBookOptions) => {
+  return `${title.replace(/[ -]/g, "_")}_${instrument}${trumpetDuplex ? "_frente-e-verso" : ""}.pdf`;
 };
 
 const addIndexPage = (

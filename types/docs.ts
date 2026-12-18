@@ -12,12 +12,18 @@ export type StorageFile = z.infer<typeof zStorageFile>;
 
 const zPlaybackFiles = z.object({ midi: zStorageFile, timing: zStorageFile });
 
-export const zPartData = z.object({
-  name: z.string(),
-  instrument: zInstrument,
+const zPartFiles = z.object({
   svg: z.array(zStorageFile),
   midi: zStorageFile,
   playback: zPlaybackFiles.optional(),
+});
+const zFingeringOrigin = z.object({ songbookId: z.string(), baseRevisionId: z.string() });
+export type FingeringOrigin = z.infer<typeof zFingeringOrigin>;
+export const zPartData = zPartFiles.extend({
+  name: z.string(),
+  instrument: zInstrument,
+  /** Original trumpet pages from a songbook's first conversion base. */
+  legacyTrumpet: zPartFiles.extend({ origin: zFingeringOrigin }).optional(),
 });
 export type PartData = z.infer<typeof zPartData>;
 
@@ -248,6 +254,8 @@ export const zSongbookRevisionContent = z.object({
   covers: z.record(zInstrument, zCoverFile),
   // Print settings. Admin-only; carried over by every other write.
   print: zSongbookPrintSettings.optional(),
+  /** Immutable starting revision for position conversion reruns; not inherited by duplicates. */
+  fingeringBaseRevisionId: z.string().optional(),
 });
 export type SongbookRevisionContent = z.infer<typeof zSongbookRevisionContent>;
 

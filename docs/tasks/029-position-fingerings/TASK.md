@@ -99,8 +99,11 @@ v1 do caderninho: base fixada na primeira conversão
    pode depender da leitura do documento de uma versão histórica privada:
    disponibilizar a referência aos artefatos antigos junto ao resultado
    publicado. Só o caderninho convertido habilita a variante; uma duplicação
-   que reutiliza as mesmas fixações não a habilita. Não parear pelo nome visível
-   nem pela posição na lista, inclusive quando o arquivo tem nomes repetidos.
+   que reutiliza as mesmas fixações não a habilita. Guardar o verso junto da
+   parte convertida, com o ID do caderninho e da base que o originaram. Não
+   parear frente e verso pelo nome visível nem pela posição na lista. Se a
+   origem antiga não identificar uma parte sem ambiguidade, relatar no
+   diagnóstico antes de gravar.
 4. **PDF de transição.** Isolar a paginação dupla na opção de trompete, sem
    alterar a paginação e a legenda de posições da impressão normal adicionada
    pela [PR #519](https://github.com/soprodecarnaval/cadern.in/pull/519). Usar a
@@ -139,11 +142,34 @@ mapeado desse arquivo. A referência à parte anterior permaneceu disponível.
 Os testes da seleção cobrem pirata desligado, trombone de vara e mapeamento
 ambíguo. A suíte Vitest completa passou: 856 testes em 107 arquivos.
 
-A seguir: reutilizar os arquivos das partes não reformatadas no envio e
-integrar a gravação de uma nova versão de caderninho. A ação na administração,
-o leitor e a impressão ainda não estão ligados à conversão. `npm run test:e2e`
-não iniciou os emuladores porque a porta 8080 já estava ocupada, mesmo usando
-Java 21; o ensaio em Chromium não verifica a gravação via Firebase.
+A ação na administração, a gravação, o leitor e o PDF de transição estão
+integrados. O carregamento de uma nova versão preserva a publicação e a
+base da conversão; o envio reaproveita, sem renderizar de novo, os arquivos
+das partes fora do escopo e do arranjo. A duplicação comum não leva a base e
+o leitor e a impressão só mostram o pirata antigo do próprio caderninho.
+
+- Em um ensaio Chromium com Firebase isolado (`demo-cadernin`), uma conversão
+  e uma repetição a partir da mesma base confirmaram publicação, preservação
+  byte a byte da flauta, referência ao SVG original de trompete, edição de
+  seção entre rodadas, música adicionada fora da base e duplicação comum. O
+  segundo cenário confirmou a criação da derivação local de uma partitura
+  externa e a reutilização dessa derivação na rodada seguinte. Passaram
+  130 testes de regras e os 5 testes da troca de partitura por derivação
+  nos mesmos emuladores isolados.
+- `npm run test:e2e` continua indisponível nas portas padrão porque 8080 já
+  está em uso. O ensaio de conversão e os testes de regras usaram portas
+  temporárias, sem modificar a configuração de implantação.
+- O teste de PDF gera um arquivo com dois trompetes, com e sem a configuração
+  de verso numerado, e verifica os pares frente/verso e os destinos do
+  índice. Partes de várias páginas sem mapa que comprove a correspondência
+  impedem apenas o PDF especial. A prova em papel permanece pendente.
+- Vitest: 877 testes passaram. Também passaram lint, TypeScript, o build
+  do site e a checagem de tipos do Storybook. As histórias novas cobrem
+  confirmação, progresso e erro, o leitor da edição convertida e da
+  duplicada, e o bloqueio apenas do verso de transição. A suíte Storybook
+  mantém a falha anterior em `PublicProjectPage/PrintWithFallback`.
+  O lint geral das Functions aponta linhas longas já presentes em
+  `functions/test/siteAdministration.test.ts`.
 
 ## Validação
 

@@ -118,6 +118,7 @@ export async function uploadScore(
       ),
       midi: storageFiles.get(part.midi) ?? missing(part.midi),
       ...(part.playback ? { playback: playbackFiles(part.playback) } : {}),
+      ...(part.legacyTrumpet ? { legacyTrumpet: part.legacyTrumpet } : {}),
     }));
 
     await commitScoreRevision(scoreId, revId, {

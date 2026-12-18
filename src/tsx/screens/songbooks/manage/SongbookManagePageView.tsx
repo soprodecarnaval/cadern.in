@@ -23,6 +23,7 @@ import { projectPath, publicSongbookPath, scorePath, songbookScorePath } from ".
 import { Link as ButtonLink } from "../../../atoms/Link";
 import { uploadPath } from "../../../../lib/uploadPath";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
+import { ConvertSongbookButton } from "../../../components/songbooks/ConvertSongbookButton";
 import {
   canDeleteSongbook,
   canDuplicateSongbook,
@@ -132,6 +133,7 @@ async function load(
  */
 export type SongbookManagePageServices = {
   generateSongbookPdfs: typeof import("../../../../lib/generateSongbookPdfs").generateSongbookPdfs;
+  convertSongbook?: typeof import("../../../../lib/convertSongbookBrowser").convertSongbookInBrowser;
 } & Pick<
   typeof import("../../../../lib/db"),
   | "createSongbookRevision"
@@ -334,6 +336,7 @@ export function SongbookManagePageView({
         title={songbook.title}
         badges={badges}
         items={items}
+        fingeringOrigin={revision.fingeringBaseRevisionId ? { songbookId: songbook.id, baseRevisionId: revision.fingeringBaseRevisionId } : undefined}
         actions={
           <ProjectBreadcrumb
             member={isMember}
@@ -400,6 +403,24 @@ export function SongbookManagePageView({
             <div className="d-flex flex-wrap gap-2 mb-3">
               {canDuplicateSongbook(role) && (
                 <DuplicateSongbookButton songbook={songbook} user={currentUser} services={services} />
+              )}
+              {canEditSongbook(role) && browserUpload && currentUser && services.convertSongbook && (
+                <ConvertSongbookButton
+                  isPublished={songbook.isPublished}
+                  rerun={!!revision.fingeringBaseRevisionId}
+                  onConvert={(onProgress, signal) => services.convertSongbook!({
+                    songbookId: songbook.id, revisionId: revision.id, isPublished: songbook.isPublished,
+                  }, currentUser, { onProgress, signal })}
+                  onDone={() => {
+                    if (revisionParam) {
+                      const next = new URLSearchParams(searchParams);
+                      next.delete("versao");
+                      setSearchParams(next, { replace: true });
+                    } else {
+                      setReloads((n) => n + 1);
+                    }
+                  }}
+                />
               )}
               {canEditSongbook(role) && (
                 <Button

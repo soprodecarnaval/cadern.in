@@ -34,6 +34,7 @@ export function positionConversionParts(
     const valved = family === "trumpet" || family === "tuba" || family === "euphonium" ||
       (family === "trombone" && fingering.notation === "valves");
     const convert = valved && !off;
+    if (family === "trumpet") {legacyTrumpets.set(part.ordinal, original);}
     choices.push({ ordinal: part.ordinal, name: original.name, instrument: original.instrument, ...(convert ? { fingerings: true } : {}) });
     if (!convert) {
       untouched.set(part.ordinal, original);
@@ -42,10 +43,9 @@ export function positionConversionParts(
     const override = partOverride(profile, part);
     overrides[partKey(part)] = {
       ...override,
-      cleanup: { ...override.cleanup, fingerings: true },
+      cleanup: { ...override.cleanup, fingerings: true, staffText: false },
       fingering: { ...override.fingering, enabled: true, notation: "positions" },
     };
-    if (family === "trumpet") {legacyTrumpets.set(part.ordinal, original);}
   }
   return { profile: { ...profile, parts: overrides }, choices, untouched, legacyTrumpets };
 }

@@ -43,6 +43,7 @@ flowchart TD
     Project -->|"Open public songbook"| Reader["Public songbook reader · /:slug/:songbookSlug"]
     Project -->|"Manage or create a songbook"| Manage["Manage songbook · /:slug/:songbookSlug/gerenciar"]
     Manage -->|"View public page"| Reader
+    Manage -->|"Convert fingering notation · admin and browser upload only"| Manage
     Manage -->|"Review a pinned score"| Review["Songbook score review · /:slug/:songbookSlug/gerenciar/partituras/:scoreId"]
     Project --> Score["Score detail · /partituras/:scoreId"]
     Score -->|"Publicar esta versão, owner only"| Score

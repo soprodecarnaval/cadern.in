@@ -8,7 +8,11 @@ import { ScoreCard } from "../../../components/scores/card/ScoreCard";
 import { SongbookPrintSettingsSection } from "../../../components/songbooks/generation/SongbookPrintSettingsSection";
 import { SongbookManagePageView } from "./SongbookManagePageView";
 import { PlayableSongbookReader } from "../../../components/songbooks/reader/PlayableSongbookReader";
-const services = { ...db, loadPinnedScores, generateSongbookPdfs };
+const services = {
+  ...db, loadPinnedScores, generateSongbookPdfs,
+  convertSongbook: (...args: Parameters<typeof import("../../../../lib/convertSongbookBrowser").convertSongbookInBrowser>) =>
+    import("../../../../lib/convertSongbookBrowser").then(({ convertSongbookInBrowser }) => convertSongbookInBrowser(...args)),
+};
 const components = {
   ScoreCard,
   SongbookPrintSettingsSection,

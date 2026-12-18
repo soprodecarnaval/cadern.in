@@ -18,13 +18,14 @@ describe("positionConversionParts", () => {
     const catalog = parts.map(({ name }, index) => ({ name, ordinal: index + 1 })).reverse();
     const result = positionConversionParts(parts, catalog, {
       profileVersion: 1,
+      cleanup: { staffText: true },
       parts: {
         "Trompete 1": { staffSize: 2.4, fingering: { notation: "file" }, cleanup: { fingerings: false } },
         Bombardino: { fingering: { enabled: false } },
       },
     });
     expect([...result.untouched.values()]).toEqual([parts[1], parts[3], parts[4], parts[5]]);
-    expect([...result.legacyTrumpets]).toEqual([[1, parts[0]]]);
+    expect([...result.legacyTrumpets]).toEqual([[1, parts[0]], [2, parts[1]]]);
     expect(result.choices.map(({ ordinal, fingerings }) => [ordinal, fingerings === true]))
       .toEqual([[1, true], [2, false], [3, true], [4, false], [5, false], [6, false]]);
     expect(resolvePartFormatting(result.profile, { name: "Trompete 1", ordinal: 1 })).toMatchObject({

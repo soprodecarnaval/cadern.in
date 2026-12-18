@@ -745,17 +745,25 @@ export async function createSongbookRevision(
     note: string;
     // Known up front when files are uploaded under the revision's path first.
     revisionId?: string;
+    /** Required by batch operations whose inputs were confirmed before rendering. */
+    expected?: { revisionId: string; isPublished: boolean };
   },
 ): Promise<string> {
   return runTransaction(db, async (tx) => {
     const songbookSnap = await tx.get(songbookRef(id));
     const songbook = zSongbookDoc.parse(songbookSnap.data());
+    if (input.expected && (songbook.deletedAt ||
+        songbook.currentRevisionId !== input.expected.revisionId ||
+        songbook.isPublished !== input.expected.isPublished)) {
+      throw new Error("O caderninho mudou durante a conversão. Confira a versão atual e tente de novo.");
+    }
     const prevSnap = await tx.get(
       songbookRevisionRef(id, songbook.currentRevisionId),
     );
     const prev = zSongbookRevisionDoc.parse(prevSnap.data());
     const revisionId =
       input.revisionId ?? newSongbookRevisionId(songbook.title);
+    const fingeringBaseRevisionId = prev.fingeringBaseRevisionId ?? content.fingeringBaseRevisionId;
     tx.set(songbookRevisionRef(id, revisionId), {
       ...zSongbookRevisionData.parse({
         ...content,
@@ -763,6 +771,7 @@ export async function createSongbookRevision(
         // re-pin, cover or editor save never drops them. Left out when there
         // are none: Firestore rejects undefined.
         ...((content.print ?? prev.print) ? { print: content.print ?? prev.print } : {}),
+        ...(fingeringBaseRevisionId ? { fingeringBaseRevisionId } : {}),
         revisionNumber: prev.revisionNumber + 1,
         prevRevisionId: songbook.currentRevisionId,
         createdBy: input.createdBy,

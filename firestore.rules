@@ -399,19 +399,25 @@ service cloud.firestore {
           return !exists(songbookPath(songbookId)) &&
             request.resource.data.prevRevisionId == null &&
             request.resource.data.revisionNumber == 1 &&
+            !('fingeringBaseRevisionId' in request.resource.data) &&
             isAdmin(getAfter(songbookPath(songbookId)).data.projectId);
         }
 
         // Builds on the current revision. Admins change anything; editors only
-        // re-pin, so `entries`, `covers` and `print` must match the current
-        // revision (`print` may be absent on both).
+        // re-pin. The fingering base may be recorded once, by an admin,
+        // and must name the revision the first conversion started from.
         function extendsCurrent(songbookId) {
           let songbook = get(songbookPath(songbookId)).data;
           let current = get(songbookRevisionPath(songbookId, songbook.currentRevisionId)).data;
+          let base = current.get('fingeringBaseRevisionId', null);
+          let nextBase = request.resource.data.get('fingeringBaseRevisionId', null);
           return request.resource.data.prevRevisionId == songbook.currentRevisionId &&
             request.resource.data.revisionNumber == current.revisionNumber + 1 &&
-            (isAdmin(songbook.projectId) || (
+            (!('fingeringBaseRevisionId' in request.resource.data) || nextBase is string) &&
+            ((isAdmin(songbook.projectId) &&
+              (nextBase == base || (base == null && nextBase == songbook.currentRevisionId))) || (
               isEditor(songbook.projectId) &&
+              nextBase == base &&
               request.resource.data.entries == current.entries &&
               request.resource.data.covers == current.covers &&
               request.resource.data.get('print', null) == current.get('print', null)

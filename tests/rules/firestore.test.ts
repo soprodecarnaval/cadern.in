@@ -767,7 +767,7 @@ describe("songbooks", () => {
   /** What createSongbookRevision commits. */
   function reviseBatch(
     db: Firestore,
-    data: ReturnType<typeof revision> & { print?: unknown },
+    data: ReturnType<typeof revision> & { print?: unknown; fingeringBaseRevisionId?: string | null },
     rev = "r2",
   ) {
     const batch = writeBatch(db);
@@ -817,6 +817,30 @@ describe("songbooks", () => {
     await seedSongbook();
     const changed = { ...revision(2, "r1"), entries: [] };
     await assertSucceeds(reviseBatch(as(ADMIN), changed).commit());
+  });
+
+  it("only lets admins set the conversion base to the current revision, and preserves it on later saves", async () => {
+    await seedSongbook(true);
+    await assertFails(reviseBatch(as(EDITOR), {
+      ...revision(2, "r1", EDITOR), fingeringBaseRevisionId: null,
+    }).commit());
+    await assertFails(reviseBatch(as(EDITOR), {
+      ...revision(2, "r1", EDITOR), fingeringBaseRevisionId: "r1",
+    }).commit());
+    await assertFails(reviseBatch(as(ADMIN), {
+      ...revision(2, "r1"), fingeringBaseRevisionId: "unrelated",
+    }).commit());
+    await assertSucceeds(reviseBatch(as(ADMIN), {
+      ...revision(2, "r1"), fingeringBaseRevisionId: "r1",
+    }).commit());
+    await assertSucceeds(getDoc(revRef(as(null), "r2")));
+    await assertFails(reviseBatch(as(ADMIN), {
+      ...revision(3, "r2"), fingeringBaseRevisionId: "r2",
+    }, "r3").commit());
+    await assertFails(reviseBatch(as(EDITOR), revision(3, "r2", EDITOR), "r3").commit());
+    await assertSucceeds(reviseBatch(as(EDITOR), {
+      ...revision(3, "r2", EDITOR, { [SCORE]: "2" }), fingeringBaseRevisionId: "r1",
+    }, "r3").commit());
   });
 
   it("lets an editor re-pin, and nothing else", async () => {
