@@ -3,7 +3,6 @@ import { availableScoreDoc, score } from "../../../../../.storybook/fixtures/scr
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fireEvent, fn, screen, userEvent, within, waitFor } from "@storybook/test";
 import { SongbookManagePageView } from "./SongbookManagePageView";
-import { SongbookReader } from "../../../components/songbooks/reader/SongbookReader";
 import {
   bookRevision,
   generate,
@@ -17,8 +16,9 @@ const meta = {
   title: "Screens/SongbookManagePage",
   component: SongbookManagePageView,
   parameters: {
-    route: "/bloco-exemplo/carnaval/gerenciar?detalhes",
-    routePath: "/:slug/:songbookSlug/gerenciar",
+    route: "/bloco-exemplo/carnaval/gerenciar",
+    // Both /gerenciar and /editar render this page.
+    routePath: "/:slug/:songbookSlug/:view",
   },
   args: {
     services: { ...services, generateSongbookPdfs: generate },
@@ -102,7 +102,7 @@ export const Sections: Story = {
   },
 };
 export const DirectEdit: Story = {
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
+  parameters: { route: "/bloco-exemplo/carnaval/editar" },
   play: async ({ canvasElement }) => {
     // The toolbar's save button opens "Salvar versão" with the note.
     await userEvent.click(await within(canvasElement).findByRole("button", { name: "Salvar versão" }));
@@ -124,7 +124,7 @@ export const PrintSettings: Story = {
   },
 };
 export const EditorSendScore: Story = {
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
+  parameters: { route: "/bloco-exemplo/carnaval/editar" },
   args: { browserUpload: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -143,7 +143,7 @@ export const EditorSendScore: Story = {
   },
 };
 export const EditorNoSendWithoutFlag: Story = {
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
+  parameters: { route: "/bloco-exemplo/carnaval/editar" },
   args: { browserUpload: false },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -157,21 +157,28 @@ export const EditorNoSendWithoutFlag: Story = {
 export const EditorRoleNoPrintSettings: Story = {
   // Editors may open ?editar but get the details page, without print settings.
   args: { role: "editor" },
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
+  parameters: { route: "/bloco-exemplo/carnaval/editar" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(/versão #/)).toBeVisible();
     await expect(canvas.queryByRole("region", { name: "Configurações de PDF e impressão" })).toBeNull();
   },
 };
-export const Reader: Story = {
-  // The reader the caderninho's name opens: for reading only.
-  args: { components: { ...songbookComponents, SongbookReader } },
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar" },
+// Links shared before /editar still open the workspace and its editor.
+export const LegacyDetailsAddress: Story = {
+  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
-    await expect(canvas.queryByText(/^(Editar|Gerenciar|Duplicar)$/)).toBeNull();
+    await expect(await canvas.findByRole("button", { name: "Editar" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "abrir no leitor" })).toHaveAttribute("href", "/bloco-exemplo/carnaval");
+  },
+};
+export const LegacyEditAddress: Story = {
+  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/versão #/)).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Editar" })).toBeNull();
   },
 };
 export const AccessDenied: Story = {
@@ -417,7 +424,7 @@ const coveredRevision = {
 };
 const saveRevision = fn(() => Promise.resolve("book-revision-3"));
 export const EditorSaveKeepsCovers: Story = {
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
+  parameters: { route: "/bloco-exemplo/carnaval/editar" },
   args: {
     services: {
       ...services,
@@ -451,7 +458,7 @@ const manyScores: (typeof availableScoreDoc)[] = Array.from({ length: 12 }, (_, 
   },
 }));
 export const EditorPagedScores: Story = {
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
+  parameters: { route: "/bloco-exemplo/carnaval/editar" },
   args: {
     services: {
       ...services,

@@ -256,6 +256,14 @@ function App() {
               }
             />
             <Route
+              path={ROUTE_PATTERNS.songbookEdit}
+              element={
+                <ProjectRoute>
+                  <SongbookManagePage />
+                </ProjectRoute>
+              }
+            />
+            <Route
               path={ROUTE_PATTERNS.songbookScore}
               element={
                 <ProjectRoute>

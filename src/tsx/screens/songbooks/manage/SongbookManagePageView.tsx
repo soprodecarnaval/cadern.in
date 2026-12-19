@@ -13,13 +13,23 @@ import { TbPencil } from "react-icons/tb";
 import { Badge } from "../../../atoms/Badge";
 import {
   Link,
+  Navigate,
+  useMatch,
   useNavigate,
   useParams,
   useSearchParams,
 } from "react-router-dom";
 
 import type { WithId } from "../../../../lib/db";
-import { projectPath, publicSongbookPath, scorePath, songbookScorePath } from "../../../../lib/routes";
+import {
+  ROUTE_PATTERNS,
+  projectPath,
+  publicSongbookPath,
+  scorePath,
+  songbookEditPath,
+  songbookPath,
+  songbookScorePath,
+} from "../../../../lib/routes";
 import { Link as ButtonLink } from "../../../atoms/Link";
 import { uploadPath } from "../../../../lib/uploadPath";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
@@ -83,8 +93,6 @@ import { sortByColumn } from "../../../../utils/sort";
 import { SongbookEditorList, SongbookEditorToolbar } from "../../../components/songbooks/editor/SongbookEditor";
 import { useSongbookEditor } from "../../../components/songbooks/editor/useSongbookEditor";
 
-import { buildSongbookSections } from "../../../../lib/pdfGeneration";
-import { printOptions } from "../../../../lib/songbookPrint";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
 import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 import {
@@ -96,10 +104,10 @@ import {
   type SongbookNewVersionsModalServices,
 } from "../../../components/songbooks/new-versions/SongbookNewVersionsModal";
 
-// The songbook's table, print settings (037) and member tools (Gerenciar) live
-// under ?detalhes; the reader is the landing view.
-const DETAILS_PARAM = "detalhes";
-const EDIT_PARAM = "editar";
+// Addresses from before /editar: ?detalhes opened this page (the reader was
+// its landing view) and ?editar its editor.
+const LEGACY_DETAILS_PARAM = "detalhes";
+const LEGACY_EDIT_PARAM = "editar";
 
 interface Loaded {
   songbook: WithId<SongbookDoc>;
@@ -179,15 +187,15 @@ export function SongbookManagePageView({
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
     SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
-    SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 }) {
   const { slug: projectId, songbookSlug } = useParams<{
     slug: string;
     songbookSlug: string;
   }>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const revisionParam = searchParams.get("versao");
+  const onEditRoute = useMatch(ROUTE_PATTERNS.songbookEdit) !== null;
   const navigate = useNavigate();
   const [loaded, setLoaded] = useState<Loaded | null | "loading">("loading");
   const page = typeof loaded === "object" ? loaded : null;
@@ -236,6 +244,19 @@ export function SongbookManagePageView({
       );
   }, [projectId, isMember, reloads, services]);
 
+  if (
+    projectId && songbookSlug &&
+    (searchParams.has(LEGACY_DETAILS_PARAM) || searchParams.has(LEGACY_EDIT_PARAM))
+  ) {
+    const next = new URLSearchParams(searchParams);
+    next.delete(LEGACY_DETAILS_PARAM);
+    next.delete(LEGACY_EDIT_PARAM);
+    const pathname = onEditRoute || searchParams.has(LEGACY_EDIT_PARAM)
+      ? songbookEditPath(projectId, songbookSlug)
+      : songbookPath(projectId, songbookSlug);
+    return <Navigate replace to={{ pathname, search: next.toString() }} />;
+  }
+
   if (role === "loading") {
     return (
       <Page className="mt-4">
@@ -275,11 +296,17 @@ export function SongbookManagePageView({
   }
 
   const { songbook, revision, items } = loaded;
+  // Editing has its own address (/editar); leaving it replaces the entry.
   const setEditing = (on: boolean) => {
-    const next = new URLSearchParams(searchParams);
-    if (on) {next.set(EDIT_PARAM, "");}
-    else {next.delete(EDIT_PARAM);}
-    setSearchParams(next, { replace: !on });
+    void navigate(
+      {
+        pathname: on
+          ? songbookEditPath(projectId, songbook.slug)
+          : songbookPath(projectId, songbook.slug),
+        search: searchParams.toString(),
+      },
+      { replace: !on },
+    );
   };
   // Saved print settings make a version of their own: reload without the
   // spinner, which would unmount the section and drop its unsaved changes.
@@ -293,7 +320,7 @@ export function SongbookManagePageView({
     }
   };
   const isCurrent = revision.id === songbook.currentRevisionId;
-  const editing = isCurrent && canEditSongbook(role) && searchParams.has(EDIT_PARAM);
+  const editing = isCurrent && canEditSongbook(role) && onEditRoute;
   const stale = items.filter(
     (i): i is NumberedSongbookScoreViewModel =>
       !isSongbookSection(i) && hasNewerVersion(i),
@@ -348,19 +375,9 @@ export function SongbookManagePageView({
     refreshQuietly();
   };
 
-  // Keeps ?versao= when switching between the reader and the details page.
-  const withDetails = (on: boolean) => {
-    const next = new URLSearchParams(searchParams);
-    next.delete("musica");
-    next.delete(EDIT_PARAM);
-    if (on) {
-      next.set(DETAILS_PARAM, "");
-    } else {
-      next.delete(DETAILS_PARAM);
-    }
-    const query = next.toString().replace(/=(?=&|$)/g, "");
-    return query ? `?${query}` : "?";
-  };
+  // The public reader, which also shows members unpublished and old versions.
+  const readerPath = publicSongbookPath(projectId, songbook.slug) +
+    (isCurrent ? "" : `?versao=${encodeURIComponent(revision.id)}`);
 
   const badges = (
     <>
@@ -368,34 +385,6 @@ export function SongbookManagePageView({
       {!isCurrent && <Badge variant="accent">versão antiga</Badge>}
     </>
   );
-
-  if (!searchParams.has(DETAILS_PARAM)) {
-    return (
-      <components.SongbookReader
-        title={songbook.title}
-        badges={badges}
-        items={items}
-        actions={
-          <ProjectBreadcrumb
-            member={isMember}
-            project={{ id: songbook.projectId, title: loaded.projectTitle }}
-            songbook={{ slug: songbook.slug, title: songbook.title, member: true }}
-          />
-        }
-        onDownloadPdf={(instrument) =>
-          services.generateSongbookPdfs({
-            sections: buildSongbookSections(items),
-            instruments: [instrument],
-            title: songbook.title,
-            covers: { [instrument]: revision.covers[instrument]?.url ?? "" },
-            carnivalMode: false,
-            // The version's saved print settings (038).
-            ...printOptions(revision),
-          })
-        }
-      />
-    );
-  }
 
   return (
     <Page className="mt-4">
@@ -416,7 +405,7 @@ export function SongbookManagePageView({
         {/* At the right edge; not while editing: the breadcrumb leads back. */}
         {!editing && (
           <span className="text-muted ms-md-auto">
-            <Link to={withDetails(false)}>abrir no leitor</Link>
+            <Link to={readerPath}>abrir no leitor</Link>
             {" · "}
             <Link to={projectPath(projectId)}>caderninhos do projeto</Link>
           </span>
@@ -891,7 +880,6 @@ function SongbookEditor({
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
     SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
-    SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 
   projectId: string;
@@ -1110,7 +1098,6 @@ function ScorePicker({
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
     SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
-    SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 
   projectId: string;
@@ -1314,7 +1301,6 @@ function ScorePickerVersions({
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
     SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
-    SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 
   versions: PickerScore[];

@@ -43,7 +43,7 @@ describe("upload context on the web route", () => {
 
 describe("send launched from Editar", () => {
   it("leads back to Editar only for a songbook without a score", () => {
-    expect(uploadSongbookEditPath({ projectId: "p", songbookId: "p~carnaval" })).toBe("/p/carnaval/gerenciar?detalhes&editar");
+    expect(uploadSongbookEditPath({ projectId: "p", songbookId: "p~carnaval" })).toBe("/p/carnaval/editar");
     expect(uploadSongbookEditPath({ projectId: "p", scoreId: "s", songbookId: "p~carnaval" })).toBeNull();
     expect(uploadSongbookEditPath({ projectId: "p", songbookId: "q~carnaval" })).toBeNull();
     expect(uploadSongbookEditPath({ projectId: "p" })).toBeNull();

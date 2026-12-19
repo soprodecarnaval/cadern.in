@@ -43,9 +43,11 @@ flowchart TD
     New -->|"After creation"| Settings["Project settings · /:slug/config"]
     Projects --> Project["Project overview · /:slug"]
     Projects --> Settings
-    Project -->|"Open public songbook"| Reader["Public songbook reader · /:slug/:songbookSlug"]
-    Project -->|"Manage or create a songbook"| Manage["Manage songbook · /:slug/:songbookSlug/gerenciar"]
-    Manage -->|"View public page"| Reader
+    Project -->|"Songbook name, visitors"| Reader["Public songbook reader · /:slug/:songbookSlug"]
+    Project -->|"Songbook name or Gerenciar, members"| Manage["Manage songbook · /:slug/:songbookSlug/gerenciar"]
+    Project -->|"Editar or create a songbook"| Edit["Edit songbook · /:slug/:songbookSlug/editar"]
+    Manage -->|"abrir no leitor"| Reader
+    Manage <-->|"Editar / Salvar ou Cancelar"| Edit
     Manage -->|"Review a pinned score"| Review["Songbook score review · /:slug/:songbookSlug/gerenciar/partituras/:scoreId"]
     Project --> Score["Score detail · /partituras/:scoreId"]
     Score -->|"Publicar esta versão, owner only"| Score
@@ -82,6 +84,6 @@ flowchart TD
 - **Confirmação e recuperação:** com o envio personalizado ativo, os e-mails da Brevo levam a `/nova-senha`. A página trata `mode=resetPassword` e `mode=verifyEmail`; o Firebase valida o código. Sem o envio personalizado, o site pede os e-mails padrão ao Firebase, com a URL de ação configurada nele. Outros tipos de link continuam no Firebase.
 - [Como configurar a URL de ação e os modelos de e-mail no Firebase](email-templates/README.md).
 
-- **Flags and access:** Project and songbook routes are registered only with `FEATURE_FLAG_COLLAB_FLOW`; browser upload additionally requires `FEATURE_FLAG_BROWSER_UPLOAD`. The Exportador page is registered with the project routes; it downloads the desktop app (latest GitHub release) and opens or copies the `cadernin-export://` link for the same upload context. `/exportador` (the footer's "Exportador desktop") is the same page without a project: the downloads only, always registered. Route registration is not permission to view or edit a resource. The two score detail URLs render the same `ScorePage`; the explicit revision URL selects a specific revision. Songbook review is separate and shows the score in the context of that songbook.
+- **Flags and access:** Project and songbook routes are registered only with `FEATURE_FLAG_COLLAB_FLOW`; browser upload additionally requires `FEATURE_FLAG_BROWSER_UPLOAD`. The Exportador page is registered with the project routes; it downloads the desktop app (latest GitHub release) and opens or copies the `cadernin-export://` link for the same upload context. `/exportador` (the footer's "Exportador desktop") is the same page without a project: the downloads only, always registered. Route registration is not permission to view or edit a resource. The two score detail URLs render the same `ScorePage`; the explicit revision URL selects a specific revision. Songbook review is separate and shows the score in the context of that songbook. `/gerenciar` and `/editar` render the same member workspace; old links with `?detalhes` or `?editar` are redirected to them. The public reader also shows members unpublished songbooks and earlier versions (`?versao=`); visitors see only the current version of a published songbook.
 - **Same URL, different state:** Sign-in and profile/inbox open as app-level modals, not routes. File, parts, metadata, formatting, and submission are steps within the upload route. A reformat (`modo=reformatar`) keeps the stored revision's metadata. When the revision's MusicXML maps its parts, it starts from that file, keeps the stored parts and opens on formatting; otherwise it starts from the `.mscz` and opens on the parts step, so they can be remapped.
 - **Fallback:** Unmatched URLs show Not Found. Legacy year-only links redirect to `/` when handled by the SPA and no static page takes precedence; reserved names cannot resolve as project slugs.
