@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, userEvent, waitFor, within } from "@storybook/test";
-import type { AdminProject, AdminScore } from "../../../../functions/src/siteAdminData";
+import type { AdminProject, AdminScore, AdminSongbook } from "../../../../functions/src/siteAdminData";
 import { SiteAdminPageView } from "./SiteAdminPageView";
 
 const date = Date.UTC(2026, 10, 18, 12);
 const project = { id: "banda-do-coreto", name: "Banda do Coreto" };
 const projectRow: AdminProject = { ...project, slug: project.id, ownerName: "Lia Campos", members: 8, date };
+const songbooks: AdminSongbook[] = [
+  { id: "cad_406", name: "Repertório do Coreto", project, published: true, date },
+  { id: "cad_407", name: "Ensaios", project, published: false, date },
+];
 const march: AdminScore = {
   id: "par_108", name: "Marcha da Manhã", composer: "Lia Campos", date, project,
   published: true, versions: 4, forkedFrom: null,
@@ -26,6 +30,7 @@ const meta = {
     state: { status: "ready", data: { section: "scores", rows: [march, choro] } },
     onSectionChange: fn(),
     onRetry: fn(),
+    onUnpublishSongbook: fn<(id: string) => Promise<void>>(),
   },
 } satisfies Meta<typeof SiteAdminPageView>;
 export default meta;
@@ -127,11 +132,87 @@ export const Projects: Story = {
 export const Songbooks: Story = {
   args: {
     section: "songbooks",
-    state: { status: "ready", data: { section: "songbooks", rows: [{
-      id: "cad_406", name: "Repertório do Coreto", project, published: true, date,
-    }] } },
+    state: { status: "ready", data: { section: "songbooks", rows: songbooks } },
   },
 };
+
+function SongbookActions(args: ComponentProps<typeof SiteAdminPageView>) {
+  const [rows, setRows] = useState(songbooks);
+  return (
+    <SiteAdminPageView {...args} section="songbooks" state={{ status: "ready", data: { section: "songbooks", rows } }}
+      onUnpublishSongbook={async (id) => {
+        await args.onUnpublishSongbook?.(id);
+        setRows((previous) => previous.map((row) => row.id === id ? { ...row, published: false } : row));
+      }} />
+  );
+}
+
+export const UnpublishSongbook: Story = {
+  args: {
+    section: "songbooks",
+    onUnpublishSongbook: fn<(id: string) => Promise<void>>(),
+  },
+  render: (args) => <SongbookActions {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const unpublish = args.onUnpublishSongbook;
+    if (!unpublish) { throw new globalThis.Error("Missing unpublish callback"); }
+    const action = canvas.getByRole("button", { name: "Despublicar: Repertório do Coreto" });
+    await expect(canvas.queryByRole("button", { name: "Despublicar: Ensaios" })).not.toBeInTheDocument();
+    await userEvent.click(action);
+    const heading = { name: "Despublicar caderninho?" };
+    let dialog = within(await body.findByRole("dialog", heading));
+    await userEvent.click(dialog.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(body.queryByRole("dialog")).not.toBeInTheDocument());
+    await expect(unpublish).not.toHaveBeenCalled();
+
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Publicação" }), "published");
+    await userEvent.click(action);
+    dialog = within(await body.findByRole("dialog", heading));
+    let complete: () => void = () => { throw new globalThis.Error("Expected a pending request"); };
+    unpublish.mockImplementationOnce(() =>
+      new Promise<void>((resolve) => { complete = resolve; }));
+    await userEvent.click(dialog.getByRole("button", { name: "Despublicar" }));
+    await expect(dialog.getByRole("button", { name: "Despublicando…" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    await expect(dialog.getByRole("button", { name: "Despublicando…" })).toBeVisible();
+    complete();
+    await expect(await canvas.findByText(/foi despublicado/)).toBeVisible();
+    await expect(unpublish).toHaveBeenCalledWith("cad_406");
+    await expect(canvas.queryByRole("rowheader", { name: "Repertório do Coreto" })).not.toBeInTheDocument();
+    await expect(canvas.getByRole("combobox", { name: "Publicação" })).toHaveValue("published");
+    await waitFor(() => expect(canvas.getByRole("searchbox")).toHaveFocus());
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Publicação" }), "unpublished");
+    const row = within(canvas.getByRole("row", { name: /Repertório do Coreto/ }));
+    await expect(row.getByText("Não publicado")).toBeVisible();
+  },
+};
+
+export const UnpublishSongbookRetry: Story = {
+  args: { section: "songbooks", onUnpublishSongbook: fn<(id: string) => Promise<void>>() },
+  render: (args) => <SongbookActions {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const unpublish = args.onUnpublishSongbook;
+    if (!unpublish) { throw new globalThis.Error("Missing unpublish callback"); }
+    unpublish.mockRejectedValueOnce(new globalThis.Error("Emulando falha da escrita"));
+    await userEvent.click(canvas.getByRole("button", { name: "Despublicar: Repertório do Coreto" }));
+    const modal = await body.findByRole("dialog", { name: "Despublicar caderninho?" });
+    const dialog = within(modal);
+    const confirm = dialog.getByRole("button", { name: "Despublicar" });
+    await userEvent.click(confirm);
+    await expect(await dialog.findByRole("alert")).toHaveTextContent("Não foi possível despublicar");
+    // The row remains published until the server succeeds.
+    await expect(canvas.getByText("Publicado", { exact: true })).toBeInTheDocument();
+    await userEvent.click(confirm);
+    await expect(await canvas.findByText(/foi despublicado/)).toBeVisible();
+    await expect(unpublish).toHaveBeenCalledTimes(2);
+  },
+};
+
 export const Users: Story = {
   args: {
     section: "users",

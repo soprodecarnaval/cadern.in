@@ -2,7 +2,9 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ADMIN_SECTIONS, type AdminSection } from "../src/siteAdminData";
-import { listSiteAdminDataHandler } from "../src/siteAdministration";
+import {
+  listSiteAdminDataHandler, unpublishSiteAdminSongbookHandler,
+} from "../src/siteAdministration";
 import { SITE_IDENTITY_PATH } from "../src/siteIdentity";
 import { resetAuth, resetFirestore, useEmulators } from "./emulator";
 
@@ -75,7 +77,12 @@ beforeEach(async () => {
     deletedAt: null, isPublished: false,
   };
   batch.set(db.doc("songbooks/draft"), book);
-  batch.set(db.doc("songbooks/public"), { ...book, isPublished: true });
+  batch.set(db.doc("songbooks/public"), {
+    ...book, isPublished: true, currentRevisionId: "r1",
+  });
+  batch.set(db.doc("songbooks/public/songbookRevisions/r1"), {
+    title: "Choros", pins: { source: "original-head" },
+  });
   batch.set(db.doc("songbooks/deleted"), { ...book, deletedAt: when });
   batch.set(db.doc("songbooks/archived"), { ...book, projectId: "archived" });
   batch.set(db.doc("songbooks/orphaned"), {
@@ -215,5 +222,64 @@ describe("site administration", () => {
           date: Date.parse(unnamed.metadata.creationTime),
         },
       ]));
+    });
+});
+
+describe("unpublish site admin songbook", () => {
+  const unpublish = (songbookId: string) =>
+    unpublishSiteAdminSongbookHandler(site, { songbookId });
+
+  it("checks the current site UID even for verified project owners and admins",
+    async () => {
+      const data = { songbookId: "public", uid: site.uid };
+      await expect(unpublishSiteAdminSongbookHandler(undefined, data))
+        .rejects.toMatchObject({ code: "unauthenticated" });
+      for (const caller of [{ ...site, emailVerified: false },
+        ...["user", "project-admin", "owner"].map((uid) => ({ ...site, uid })),
+      ]) {
+        await expect(unpublishSiteAdminSongbookHandler(caller, data))
+          .rejects.toMatchObject({ code: "permission-denied" });
+      }
+      const db = getFirestore();
+      await db.doc(SITE_IDENTITY_PATH).set({ caderninUid: "new-site-account" });
+      await expect(unpublish("public"))
+        .rejects.toMatchObject({ code: "permission-denied" });
+      expect((await db.doc("songbooks/public").get()).get("isPublished"))
+        .toBe(true);
+    });
+
+  it("changes only publication and timestamp and is safe to repeat",
+    async () => {
+      const db = getFirestore();
+      const book = db.doc("songbooks/public");
+      const revision = book.collection("songbookRevisions").doc("r1");
+      const before = (await book.get()).data();
+      const contents = (await revision.get()).data();
+      const result = await unpublish("public");
+      const after = await book.get();
+      expect(after.data()).toEqual({
+        ...before, isPublished: false, updatedAt: after.get("updatedAt"),
+      });
+      expect(result.updatedAt).toBe(after.get("updatedAt").toMillis());
+      expect(after.get("updatedAt")).not.toEqual(before?.updatedAt);
+      expect((await revision.get()).data()).toEqual(contents);
+      await expect(unpublish("public")).resolves.toEqual(result);
+      await expect(unpublishSiteAdminSongbookHandler(site, {
+        songbookId: "draft", isPublished: true,
+      })).resolves.toEqual({ updatedAt: when.getTime() });
+      expect((await db.doc("songbooks/draft").get()).get("isPublished"))
+        .toBe(false);
+    });
+
+  it("rejects invalid IDs, missing or deleted songbooks and inactive projects",
+    async () => {
+      for (const id of ["", "public/songbookRevisions/r1"]) {
+        await expect(unpublish(id))
+          .rejects.toMatchObject({ code: "invalid-argument" });
+      }
+      for (const id of ["missing", "deleted", "archived", "orphaned"]) {
+        await expect(unpublish(id))
+          .rejects.toMatchObject({ code: "not-found" });
+      }
     });
 });

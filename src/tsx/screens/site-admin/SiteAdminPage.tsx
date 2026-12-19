@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { httpsCallable } from "firebase/functions";
-import { ADMIN_SECTIONS, type AdminData, type AdminSection } from "../../../../functions/src/siteAdminData";
+import {
+  ADMIN_SECTIONS, type AdminData, type AdminSection, type AdminSongbookUnpublishResult,
+} from "../../../../functions/src/siteAdminData";
 import { useAuth } from "../../../auth";
 import { functions } from "../../../firebase";
 import { ADMIN_SECTION_SLUGS, siteAdminPath } from "../../../lib/routes";
@@ -9,6 +11,9 @@ import { useCaderninUid } from "../../../lib/siteIdentity";
 import { SiteAdminPageView, type SiteAdminState } from "./SiteAdminPageView";
 
 const listSiteAdminData = httpsCallable<{ section: AdminSection }, AdminData>(functions, "listSiteAdminData");
+const unpublishSiteAdminSongbook = httpsCallable<{ songbookId: string }, AdminSongbookUnpublishResult>(
+  functions, "unpublishSiteAdminSongbook",
+);
 
 export function SiteAdminPage() {
   const { currentUser, authReady } = useAuth();
@@ -51,10 +56,34 @@ function SiteAdminSection({ section, onSectionChange }: {
     return () => { active = false; };
   }, [section, attempt]);
 
+  async function unpublishSongbook(songbookId: string) {
+    const { data: { updatedAt } } = await unpublishSiteAdminSongbook({ songbookId });
+    setResult((current) => {
+      if (current?.state.status !== "ready" || current.state.data.section !== "songbooks") {
+        return current;
+      }
+      return {
+        section: current.section,
+        state: {
+          status: "ready",
+          data: {
+            section: "songbooks",
+            rows: current.state.data.rows.map((row) => row.id === songbookId ?
+              { ...row, published: false, date: updatedAt } : row),
+          },
+        },
+      };
+    });
+  }
+
   // Keep the tabs mounted so moving between sections doesn't reset focus.
   const state: SiteAdminState = result?.section === section ? result.state : { status: "loading" };
-  return <SiteAdminPageView section={section} state={state} onSectionChange={onSectionChange} onRetry={() => {
-    setResult(null);
-    setAttempt((previous) => previous + 1);
-  }} />;
+  return (
+    <SiteAdminPageView section={section} state={state} onSectionChange={onSectionChange}
+      onUnpublishSongbook={unpublishSongbook}
+      onRetry={() => {
+        setResult(null);
+        setAttempt((previous) => previous + 1);
+      }} />
+  );
 }
