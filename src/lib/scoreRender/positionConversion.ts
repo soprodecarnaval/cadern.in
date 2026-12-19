@@ -64,12 +64,23 @@ const storedInstrument = ({ name, instrument }: Pick<PartData, "name" | "instrum
     ? `${instrument} pirata`
     : instrument;
 
-/** Parts from a saved revision, matched to the catalog opened from that revision's files. */
+/**
+ * Parts from a saved revision, matched to the catalog opened from that revision's files. Old
+ * exports saved a plain copy next to a pirata trumpet or trombone ("pete" and "pete pirata"); the
+ * plain copy is left out when it is the pirata's namesake or has no part of its own in the file.
+ */
 export function positionConversionParts(
-  stored: readonly PartData[],
+  saved: readonly PartData[],
   catalog: readonly CatalogPart[],
   storedProfile: FormattingProfile,
 ) {
+  const pirataOf = (part: PartData) => saved.filter((other) =>
+    (part.instrument === "trompete" || part.instrument === "trombone") &&
+    storedInstrument(part) === part.instrument && storedInstrument(other) === `${part.instrument} pirata`);
+  const pirataName = (name: string) => comparable(name).replace(/\b(com )?pirata\b/, "").trim();
+  const dropped = saved.filter((part) =>
+    pirataOf(part).some((pirata) => pirataName(pirata.name) === comparable(part.name)));
+  const stored = saved.filter((part) => !dropped.includes(part));
   const profile = keyedByOrdinal(storedProfile, catalog);
   const overrides = { ...profile.parts };
   const choices: PartChoice[] = [];
@@ -97,10 +108,10 @@ export function positionConversionParts(
     if (!part) {
       // A part that would be re-engraved must never be drawn from the wrong music.
       if (convert) {throw new Error(`Não foi possível identificar a parte “${original.name}” sem ambiguidade.`);}
-      unmatched.push(original);
+      (pirataOf(original).length ? dropped : unmatched).push(original);
       continue;
     }
-    if (family === "trumpet") {legacyTrumpets.set(part.ordinal, original);}
+    if (family === "trumpet" && convert) {legacyTrumpets.set(part.ordinal, original);}
     choices.push({ ordinal: part.ordinal, name: original.name, instrument, ...(convert ? { fingerings: true } : {}) });
     if (!convert) {
       untouched.set(part.ordinal, original);
@@ -113,5 +124,5 @@ export function positionConversionParts(
       fingering: { ...override.fingering, enabled: true, notation: "positions" },
     };
   }
-  return { profile: { ...profile, parts: overrides }, choices, untouched, unmatched, legacyTrumpets };
+  return { profile: { ...profile, parts: overrides }, choices, untouched, unmatched, dropped, legacyTrumpets };
 }

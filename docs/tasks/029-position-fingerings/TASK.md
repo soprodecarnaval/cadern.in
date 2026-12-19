@@ -187,12 +187,18 @@ pirata só no nome.
   «pete pirata» derivado do único trompete do arquivo fica com essa
   parte, e o trompete simples é copiado sem mudanças.
 - Uma parte salva com «pirata» no nome e instrumento `trompete` ou
-  `trombone` é tratada como pirata. O trombone continua sem conversão,
-  salvo quando a notação salva é de pistos.
+  `trombone` é tratada como pirata. O «bone pirata» antigo já mostra
+  posições de vara e não é convertido.
+- Quando há a versão pirata, a cópia simples do mesmo instrumento sai da
+  nova versão se tiver o mesmo nome («pete» e «pete pirata», «bone» e
+  «bone pirata») ou se não tiver parte própria no arquivo. Uma segunda
+  parte com parte própria («Trompete 2») é mantida. Só o trompete
+  convertido guarda o pirata antigo.
 - Partes fora da conversão que não encontram par são copiadas com seus
   arquivos; só uma parte a converter sem par único interrompe a partitura.
 - Uma simulação com as 119 versões fixadas e as partes dos `.mscz`
-  pareou todas: 303 partes a converter e 22 cópias sem par. Ainda falta
+  pareou todas: 303 partes a converter, 5 cópias simples removidas e
+  17 partes copiadas sem par. Ainda falta
   repetir a conversão no localhost contra staging, com o motor real.
 
 ## Validação

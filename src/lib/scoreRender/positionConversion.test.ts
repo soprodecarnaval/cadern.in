@@ -25,7 +25,7 @@ describe("positionConversionParts", () => {
       },
     });
     expect([...result.untouched.values()]).toEqual([parts[1], parts[3], parts[4], parts[5]]);
-    expect([...result.legacyTrumpets]).toEqual([[1, parts[0]], [2, parts[1]]]);
+    expect([...result.legacyTrumpets]).toEqual([[1, parts[0]]]);
     expect(result.choices.map(({ ordinal, fingerings }) => [ordinal, fingerings === true]))
       .toEqual([[1, true], [2, false], [3, true], [4, false], [5, false], [6, false]]);
     expect(resolvePartFormatting(result.profile, { name: "Trompete 1", ordinal: 1 })).toMatchObject({
@@ -82,11 +82,36 @@ describe("positionConversionParts", () => {
     expect(result.unmatched).toEqual([]);
   });
 
-  it("gives the file's only trumpet to the pirata part and copies the plain trumpet as it was", () => {
-    const parts = [part("trompete", "trompete"), part("pete pirata", "trompete"), part("flauta", "flauta")];
-    const result = positionConversionParts(parts, [catalogPart(1, "TROMPETE", "bb-trumpet")], DEFAULT_FORMATTING_PROFILE);
-    expect(result.choices).toEqual([{ ordinal: 1, name: "pete pirata", instrument: "trompete pirata", fingerings: true }]);
-    expect(result.unmatched).toEqual([parts[0], parts[2]]);
+  it("keeps only the pirata when a score has a plain and a pirata trumpet or trombone", () => {
+    const parts = [
+      part("trompete", "trompete"), part("pete pirata", "trompete"),
+      part("bone", "trombone"), part("bone pirata", "trombone"), part("flauta", "flauta"),
+    ];
+    const catalog = [catalogPart(1, "TROMPETE", "bb-trumpet"), catalogPart(2, "BONE", "trombone")];
+    const result = positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE);
+    expect(result.dropped).toEqual([parts[2], parts[0]]);
+    expect(result.choices).toEqual([
+      { ordinal: 1, name: "pete pirata", instrument: "trompete pirata", fingerings: true },
+      { ordinal: 2, name: "bone pirata", instrument: "trombone pirata" },
+    ]);
+    expect([...result.untouched.values()]).toEqual([parts[3]]);
+    expect(result.unmatched).toEqual([parts[4]]);
+  });
+
+  it("keeps a second trumpet that has its own part in the file", () => {
+    const parts = [part("Trompete 1", "trompete pirata"), part("Trompete 2", "trompete")];
+    const catalog = [catalogPart(1, "Trompete 1", "bb-trumpet"), catalogPart(2, "Trompete 2", "bb-trumpet")];
+    const result = positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE);
+    expect(result.dropped).toEqual([]);
+    expect([...result.untouched.values()]).toEqual([parts[1]]);
+  });
+
+  it("keeps a plain trumpet without a legacy copy when the score has no pirata", () => {
+    const parts = [part("pete", "trompete")];
+    const result = positionConversionParts(parts, [catalogPart(1, "PETE", "bb-trumpet")], DEFAULT_FORMATTING_PROFILE);
+    expect(result.dropped).toEqual([]);
+    expect([...result.untouched.values()]).toEqual(parts);
+    expect([...result.legacyTrumpets]).toEqual([]);
   });
 
   it("does not pair by instrument when two parts could be the same instrument", () => {
