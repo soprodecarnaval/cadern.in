@@ -6,6 +6,7 @@ import {
   hasNewerVersion,
   numberSongbookItems,
   pinnedToRevision,
+  repinNote,
   repinnedContent,
   songbookScore,
   songbookScoreVersionLabel,
@@ -119,6 +120,28 @@ describe("newer versions", () => {
       pins: { a: "a-r2", b: "b-r1", c: "c-r1" },
     });
     expect(note).toBe("atualiza: a");
+  });
+
+  it("saves the note given, trimmed, instead of the automatic one", () => {
+    const current = { entries: [], pins: { a: "a-r1" }, covers: {} };
+    const items = [pinned("a", "a-r2")];
+    expect(
+      repinnedContent(current, items, ["a"], "  Para o ensaio  ").note,
+    ).toBe("Para o ensaio");
+  });
+
+  it("falls back to the automatic note when the one given is blank", () => {
+    const current = { entries: [], pins: { a: "a-r1", b: "b-r1" }, covers: {} };
+    const items = [pinned("a", "a-r2"), pinned("b", "b-r2")];
+    expect(repinnedContent(current, items, ["a", "b"], "   ").note).toBe(
+      "atualiza: a, b",
+    );
+  });
+
+  it("names the scores in the automatic note", () => {
+    expect(repinNote(["Cidade Maravilhosa", "Mamãe Eu Quero"])).toBe(
+      "atualiza: Cidade Maravilhosa, Mamãe Eu Quero",
+    );
   });
 });
 
