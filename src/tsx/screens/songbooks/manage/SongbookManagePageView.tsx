@@ -292,8 +292,9 @@ export function SongbookManagePageView({
   const canRepin = isCurrent && canRepinSongbook(role);
 
   // One songbook version for the scores checked in "Novas versões". Reloads
-  // without the spinner, which would unmount the modal; resolves to the new
-  // version's number for its confirmation.
+  // without the spinner, which would unmount the modal, and only resolves
+  // after it: a next save must start from this version, not the one before.
+  // Resolves to the new version's number for its confirmation.
   const handleRepin = async (scoreIds: string[], written: string) => {
     if (!currentUser) {
       throw new Error("Not signed in");
@@ -304,7 +305,7 @@ export function SongbookManagePageView({
       note,
     });
     const created = await services.getSongbookRevision(songbook.id, id);
-    refreshQuietly();
+    setLoaded(await load(projectId, songbook.slug, revisionParam, services));
     return created?.revisionNumber ?? revision.revisionNumber + 1;
   };
   const openNewVersions = (focusScoreId: string | null) =>
