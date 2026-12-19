@@ -10,6 +10,7 @@ import { Page } from "../../atoms/Page";
 import { Select } from "../../atoms/Select";
 import { NotFoundPage } from "../not-found/NotFoundPage";
 import "./SiteAdminPage.css";
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 const SECTIONS = {
   scores: {
@@ -48,6 +49,8 @@ export function SiteAdminPageView({ section, state, onSectionChange, onRetry }: 
   onSectionChange: (section: AdminSection) => void;
   onRetry?: () => void;
 }) {
+  // Denied shows NotFoundPage, which names itself.
+  useDocumentTitle(...(state.status === "denied" ? [] : [SECTIONS[section].title, "Administração"]));
   const tabId = useId();
   if (state.status === "checking") {
     return <Page><p role="status">Carregando…</p></Page>;

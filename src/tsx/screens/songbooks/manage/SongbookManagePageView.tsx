@@ -86,6 +86,7 @@ import { useSongbookEditor } from "../../../components/songbooks/editor/useSongb
 import { buildSongbookSections } from "../../../../lib/pdfGeneration";
 import { printOptions } from "../../../../lib/songbookPrint";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
+import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 import {
   DuplicateSongbookButton,
   type DuplicateSongbookButtonServices,
@@ -100,6 +101,8 @@ interface Loaded {
   songbook: WithId<SongbookDoc>;
   revision: WithId<SongbookRevisionDoc>;
   items: NumberedSongbookItemViewModel[];
+  // Missing if the project could not be read: the breadcrumb shows its slug.
+  projectTitle?: string;
 }
 
 async function load(
@@ -108,7 +111,10 @@ async function load(
   revisionId: string | null,
   services: SongbookManagePageServices,
 ): Promise<Loaded | null> {
-  const songbook = await services.getSongbook(projectId, slug);
+  const [songbook, project] = await Promise.all([
+    services.getSongbook(projectId, slug),
+    services.getProjectBySlug(projectId).catch(() => null),
+  ]);
   if (!songbook || songbook.deletedAt) {
     return null;
   }
@@ -122,7 +128,7 @@ async function load(
     revision,
     await services.loadPinnedScores(revision),
   );
-  return { songbook, revision, items };
+  return { songbook, revision, items, projectTitle: project?.title };
 }
 
 /**
@@ -143,6 +149,7 @@ export type SongbookManagePageServices = {
   | "getScoreRevision"
   | "getSongbook"
   | "getSongbookRevision"
+  | "getProjectBySlug"
   | "getSongbookRevisions"
   | "renameSongbook"
   | "setSongbookPublished"
@@ -178,6 +185,8 @@ export function SongbookManagePageView({
   const revisionParam = searchParams.get("versao");
   const navigate = useNavigate();
   const [loaded, setLoaded] = useState<Loaded | null | "loading">("loading");
+  const page = typeof loaded === "object" ? loaded : null;
+  useDocumentTitle(page?.songbook.title, page?.projectTitle);
   const [reloads, setReloads] = useState(0);
   const [forks, setForks] = useState<Map<string, string>>(new Map());
   // Sections open in the list of songs, by key: all start folded. Kept here
@@ -337,7 +346,7 @@ export function SongbookManagePageView({
         actions={
           <ProjectBreadcrumb
             member={isMember}
-            project={{ id: songbook.projectId }}
+            project={{ id: songbook.projectId, title: loaded.projectTitle }}
             songbook={{ slug: songbook.slug, title: songbook.title, member: true }}
           />
         }
@@ -360,7 +369,7 @@ export function SongbookManagePageView({
     <Page className="mt-4">
       <ProjectBreadcrumb
         member={isMember}
-        project={{ id: songbook.projectId }}
+        project={{ id: songbook.projectId, title: loaded.projectTitle }}
         songbook={{ slug: songbook.slug, title: songbook.title, member: true }}
       />
       <div className="d-flex flex-wrap align-items-baseline column-gap-2 mb-3">

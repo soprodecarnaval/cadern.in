@@ -22,6 +22,7 @@ import { useMemberRoleValue } from "../../../lib/useMemberRoleValue";
 import { downloadAs, scoreDownloadName } from "../../../lib/scoreDownload";
 
 import type { ScorePin } from "../../components/scores/detail/ScoreDisplay";
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 export type ScorePageServices = Pick<
   typeof import("../../../lib/db"),
@@ -65,6 +66,7 @@ export function ScorePageView({
   const [deleting, setDeleting] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishNote, setPublishNote] = useState("");
+  useDocumentTitle(score?.title, score?.projectTitle);
   const role = useMemberRoleValue(
     collabEnabled ? score?.projectId : undefined,
     currentUser?.uid,

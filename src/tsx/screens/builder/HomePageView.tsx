@@ -21,6 +21,7 @@ import { DEFAULT_SORT, parseSortValue } from "../../components/scores/sortOption
 import type { ScoreViewModel } from "../../../../types/viewModels";
 import { isSongbookSection } from "../../../lib/songbook";
 
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 import "bootstrap/dist/css/bootstrap.css";
 import "../../../styles/app.css";
 
@@ -47,6 +48,7 @@ export function HomePageView({
   /** The column hidden on arrival, e.g. the Caderninho when only searching. */
   initialCollapsed?: CollapsedSide;
 }) {
+  useDocumentTitle("Criar caderninho");
   const [searchResults, setSearchResults] = useState<ScoreViewModel[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const handleSearchResults = useCallback(

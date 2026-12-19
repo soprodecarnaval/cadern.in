@@ -12,6 +12,7 @@ import {
   projectPath,
   projectSettingsPath,
 } from "../../../../lib/routes";
+import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 
 export type CreateProjectPageServices = Pick<
   typeof import("../../../../lib/db"),
@@ -25,6 +26,7 @@ export function CreateProjectPageView({
   services: CreateProjectPageServices;
   currentUser: import("firebase/auth").User | null;
 }) {
+  useDocumentTitle("Novo projeto");
   const navigate = useNavigate();
 
   const [title, setTitle] = useState("");

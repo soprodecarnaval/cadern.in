@@ -1,9 +1,9 @@
-import { useEffect } from "react";
 import { articleCards } from "../../../articles";
 import { useAuth } from "../../../auth";
 import { FEATURE_FLAG_COLLAB_FLOW as collabEnabled } from "../../../featureFlags";
 import { ArticlesPageView } from "./ArticlesPageView";
 import type { ProfileTab } from "../account/ProfileModalView";
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 export function ArticlesPage(props: {
   inboxCount: number;
@@ -11,13 +11,7 @@ export function ArticlesPage(props: {
 }) {
   const { currentUser, logout } = useAuth();
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "Artigos · cadern.in";
-    return () => {
-      document.title = previous;
-    };
-  }, []);
+  useDocumentTitle("Artigos");
 
   return (
     <ArticlesPageView
