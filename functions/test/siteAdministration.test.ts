@@ -1,9 +1,10 @@
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ADMIN_SECTIONS, type AdminSection } from "../src/siteAdminData";
 import { listSiteAdminDataHandler } from "../src/siteAdministration";
 import { SITE_IDENTITY_PATH } from "../src/siteIdentity";
-import { resetFirestore, useEmulators } from "./emulator";
+import { resetAuth, resetFirestore, useEmulators } from "./emulator";
 
 const site = { uid: "site-account", emailVerified: true };
 const when = new Date("2026-11-18T12:00:00Z");
@@ -18,13 +19,15 @@ beforeEach(async () => {
   batch.set(db.doc(SITE_IDENTITY_PATH), { caderninUid: site.uid });
   batch.set(db.doc("projects/ensemble"), {
     title: "Banda do Coreto", slug: "ensemble",
-    memberIds: ["owner", "project-admin"], createdAt: when,
+    memberIds: ["project-admin", "owner"], createdAt: when,
     deletedAt: null,
   });
   batch.set(db.doc("projects/ensemble/members/project-admin"), {
-    role: "admin",
+    role: "admin", displayName: "Rui Paiva",
   });
-  batch.set(db.doc("projects/ensemble/members/owner"), { role: "owner" });
+  batch.set(db.doc("projects/ensemble/members/owner"), {
+    role: "owner", displayName: "Lia Campos",
+  });
   batch.set(db.doc("projects/archived"), {
     title: "Projeto excluído", deletedAt: when,
   });
@@ -77,12 +80,6 @@ beforeEach(async () => {
   batch.set(db.doc("songbooks/archived"), { ...book, projectId: "archived" });
   batch.set(db.doc("songbooks/orphaned"), {
     ...book, projectId: "missing-project",
-  });
-  batch.set(db.doc(`users/${site.uid}`), {
-    displayName: "cadern.in", email: "site@example.test", createdAt: when,
-  });
-  batch.set(db.doc("users/user"), {
-    displayName: "Lia", email: "lia@example.test", createdAt: when,
   });
   await batch.commit();
 });
@@ -159,28 +156,64 @@ describe("site administration", () => {
     });
   });
 
-  it("projects only active projects and songbooks and returns user " +
-    "profiles without emails", async () => {
-    expect(await list("projects")).toEqual({ section: "projects", rows: [{
-      id: "ensemble", name: "Banda do Coreto", slug: "ensemble", members: 2,
-      date: when.getTime(),
-    }] });
-    expect(await list("songbooks")).toEqual({
-      section: "songbooks",
-      rows: ["draft", "public"].map((id) => ({
-        id, name: "Choros", date: when.getTime(), published: id === "public",
-        project: { id: "ensemble", name: "Banda do Coreto" },
-      })),
+  it("returns only active projects and songbooks, with the owner name",
+    async () => {
+      expect(await list("projects")).toEqual({ section: "projects", rows: [{
+        id: "ensemble", name: "Banda do Coreto", slug: "ensemble", members: 2,
+        date: when.getTime(), ownerName: "Lia Campos",
+      }] });
+      expect(await list("songbooks")).toEqual({
+        section: "songbooks",
+        rows: ["draft", "public"].map((id) => ({
+          id, name: "Choros", date: when.getTime(), published: id === "public",
+          project: { id: "ensemble", name: "Banda do Coreto" },
+        })),
+      });
     });
-    expect(await list("users")).toEqual({
-      section: "users",
-      rows: [
+
+  it("follows ownership transfers without relying on the member index order",
+    async () => {
+      const members = getFirestore()
+        .collection("projects/ensemble/members");
+      const batch = getFirestore().batch();
+      batch.update(members.doc("owner"), { role: "admin" });
+      batch.update(members.doc("project-admin"), { role: "owner" });
+      await batch.commit();
+      await expect(list("projects")).resolves.toMatchObject({
+        rows: [{ id: "ensemble", ownerName: "Rui Paiva" }],
+      });
+      await members.doc("project-admin").delete();
+      await expect(list("projects")).resolves.toMatchObject({
+        rows: [{ id: "ensemble", ownerName: null }],
+      });
+    });
+
+  it("lists Firebase Auth accounts without Firestore profiles or emails",
+    async () => {
+      await resetAuth();
+      await expect(list("users")).resolves.toEqual({
+        section: "users", rows: [],
+      });
+      const auth = getAuth();
+      const [owner, unnamed] = await Promise.all([
+        auth.createUser({
+          uid: site.uid, email: "site@example.test",
+          displayName: "Conta do site", emailVerified: true,
+        }),
+        auth.createUser({ uid: "user", email: "lia@example.test" }),
+      ]);
+      const result = await list("users");
+      expect(result.section).toBe("users");
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows).toEqual(expect.arrayContaining([
         {
-          id: site.uid, name: "cadern.in", date: when.getTime(),
-          siteAccount: true,
+          id: owner.uid, name: "Conta do site", siteAccount: true,
+          date: Date.parse(owner.metadata.creationTime),
         },
-        { id: "user", name: "Lia", date: when.getTime(), siteAccount: false },
-      ],
+        {
+          id: unnamed.uid, name: null, siteAccount: false,
+          date: Date.parse(unnamed.metadata.creationTime),
+        },
+      ]));
     });
-  });
 });

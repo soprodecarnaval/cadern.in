@@ -1,11 +1,10 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { TbBook, TbChevronLeft, TbChevronRight, TbFolder, TbLock, TbMusic, TbUsers } from "react-icons/tb";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Tab, Tabs } from "react-bootstrap";
+import { TbChevronLeft, TbChevronRight, TbLock } from "react-icons/tb";
 import { ADMIN_SECTIONS, type AdminData, type AdminSection } from "../../../../functions/src/siteAdminData";
-import { siteAdminPath } from "../../../lib/routes";
 import { Badge } from "../../atoms/Badge";
 import { Button } from "../../atoms/Button";
 import { Input } from "../../atoms/Input";
-import { Link } from "../../atoms/Link";
 import { Modal } from "../../atoms/Modal";
 import { Page } from "../../atoms/Page";
 import { Select } from "../../atoms/Select";
@@ -14,26 +13,26 @@ import "./SiteAdminPage.css";
 
 const SECTIONS = {
   scores: {
-    title: "Partituras", icon: <TbMusic aria-hidden="true" />, first: "Partitura",
+    title: "Partituras", first: "Partitura",
     description: "Partituras de todos os projetos, publicadas ou não.",
     placeholder: "Título, compositor ou projeto",
     columns: ["Projeto", "Publicação", "Versões", "Origem", "Criada em"],
   },
   projects: {
-    title: "Projetos", icon: <TbFolder aria-hidden="true" />, first: "Projeto",
-    description: "Projetos ativos e o tamanho de cada equipe.",
-    placeholder: "Nome ou identificador do projeto",
-    columns: ["Membros", "Criado em"],
+    title: "Projetos", first: "Projeto",
+    description: "Projetos ativos, seus donos e o tamanho de cada equipe.",
+    placeholder: "Nome, identificador ou dono",
+    columns: ["Dono", "Membros", "Criado em"],
   },
   songbooks: {
-    title: "Caderninhos", icon: <TbBook aria-hidden="true" />, first: "Caderninho",
+    title: "Caderninhos", first: "Caderninho",
     description: "Caderninhos publicados e não publicados, com o projeto de origem.",
     placeholder: "Título ou projeto",
     columns: ["Projeto", "Publicação", "Atualizado em"],
   },
   users: {
-    title: "Usuários", icon: <TbUsers aria-hidden="true" />, first: "Usuário",
-    description: "Perfis cadastrados no cadern.in, sem exibir endereços de e-mail.",
+    title: "Usuários", first: "Usuário",
+    description: "Contas cadastradas, sem exibir endereços de e-mail.",
     placeholder: "Nome ou UID",
     columns: ["UID", "Cadastro"],
   },
@@ -43,11 +42,13 @@ export type SiteAdminState =
   | { status: "checking" | "denied" | "loading" | "error" }
   | { status: "ready"; data: AdminData };
 
-export function SiteAdminPageView({ section, state, onRetry }: {
+export function SiteAdminPageView({ section, state, onSectionChange, onRetry }: {
   section: AdminSection;
   state: SiteAdminState;
+  onSectionChange: (section: AdminSection) => void;
   onRetry?: () => void;
 }) {
+  const tabId = useId();
   if (state.status === "checking") {
     return <Page><p role="status">Carregando…</p></Page>;
   }
@@ -66,30 +67,35 @@ export function SiteAdminPageView({ section, state, onRetry }: {
         <h1>Administração</h1>
         <p>Consulte os registros do cadern.in, de todos os projetos, em um só lugar.</p>
       </header>
-      <nav className="site-admin-tabs" aria-label="Seções da administração">
+      <Tabs id={tabId} className="ds-tabs site-admin-tabs"
+        aria-label="Seções da administração" activeKey={section} transition={false}
+        onSelect={(key) => {
+          const next = ADMIN_SECTIONS.find((name) => name === key);
+          if (next && next !== section) { onSectionChange(next); }
+        }}>
         {ADMIN_SECTIONS.map((key) => (
-          <Link key={key} to={siteAdminPath(key)} variant={key === section ? "primary" : "secondary"}
-            size="sm" aria-current={key === section ? "page" : undefined}>
-            {SECTIONS[key].icon} {SECTIONS[key].title}
-          </Link>
+          <Tab key={key} eventKey={key} title={SECTIONS[key].title}>
+            {key === section && (
+              <div className="site-admin-panel">
+                <div className="site-admin-panel-heading">
+                  <h2>{info.title}</h2>
+                  <p>{info.description}</p>
+                </div>
+                {state.status === "loading" && (
+                  <div className="site-admin-message" role="status">Carregando registros…</div>
+                )}
+                {state.status === "error" && (
+                  <div className="site-admin-message">
+                    <p role="alert">Não foi possível carregar os registros.</p>
+                    <Button variant="secondary" onClick={onRetry}>Tentar novamente</Button>
+                  </div>
+                )}
+                {state.status === "ready" && <AdminTable data={state.data} />}
+              </div>
+            )}
+          </Tab>
         ))}
-      </nav>
-      <section className="site-admin-panel" aria-labelledby="site-admin-section">
-        <div className="site-admin-panel-heading">
-          <h2 id="site-admin-section">{info.title}</h2>
-          <p>{info.description}</p>
-        </div>
-        {state.status === "loading" && (
-          <div className="site-admin-message" role="status">Carregando registros…</div>
-        )}
-        {state.status === "error" && (
-          <div className="site-admin-message">
-            <p role="alert">Não foi possível carregar os registros.</p>
-            <Button variant="secondary" onClick={onRetry}>Tentar novamente</Button>
-          </div>
-        )}
-        {state.status === "ready" && <AdminTable key={section} data={state.data} />}
-      </section>
+      </Tabs>
       <p className="site-admin-note"><TbLock aria-hidden="true" /> Somente leitura. Nenhum registro pode ser alterado por aqui.</p>
     </Page>
   );
@@ -137,9 +143,9 @@ function describeRows(data: AdminData): TableRow[] {
         ].join(" · ") : undefined,
       }));
     case "projects":
-      return data.rows.map(({ id, name, slug, members, date }) => ({
-        id, name: name || "Projeto sem nome", subtitle: slug, date, search: [slug],
-        cells: [members ?? NOT_PROVIDED, displayDate(date)],
+      return data.rows.map(({ id, name, slug, ownerName, members, date }) => ({
+        id, name: name || "Projeto sem nome", subtitle: slug, date, search: [slug, ownerName ?? ""],
+        cells: [ownerName ?? NOT_PROVIDED, members ?? NOT_PROVIDED, displayDate(date)],
       }));
     case "songbooks":
       return data.rows.map(({ id, name, project, published, date }) => ({

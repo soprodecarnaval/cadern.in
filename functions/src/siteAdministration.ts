@@ -1,10 +1,12 @@
+import { getAuth } from "firebase-admin/auth";
 import {
   type DocumentReference, type DocumentSnapshot, type Firestore,
   getFirestore, Timestamp,
 } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import {
-  ADMIN_SECTIONS, type AdminData, type AdminScore, type AdminSection,
+  ADMIN_SECTIONS, type AdminData, type AdminProject, type AdminScore,
+  type AdminSection, type AdminUser,
 } from "./siteAdminData";
 import { parseCaderninUid, SITE_IDENTITY_PATH } from "./siteIdentity";
 
@@ -153,9 +155,17 @@ const loaders = {
     const result = await db.collection("projects").select(
       "title", "slug", "createdAt", "deletedAt", "memberIds",
     ).get();
-    return {
-      section: "projects",
-      rows: result.docs.filter(live).map((doc) => {
+    const projects = result.docs.filter(live);
+    const rows: AdminProject[] = [];
+    // Membership roles, not memberIds, are the source of truth for ownership.
+    const batchSize = 20;
+    for (let i = 0; i < projects.length; i += batchSize) {
+      const batch = projects.slice(i, i + batchSize);
+      rows.push(...await Promise.all(batch.map(async (doc) => {
+        const owners = await doc.ref.collection("members")
+          .where("role", "==", "owner").select("displayName").limit(2).get();
+        const ownerName = owners.size === 1 ?
+          text(owners.docs[0].get("displayName"))?.trim() || null : null;
         const members: unknown = doc.get("memberIds");
         const memberCount = Array.isArray(members) ?
           new Set(members.filter((uid) => typeof uid === "string")).size : null;
@@ -163,10 +173,12 @@ const loaders = {
           id: doc.id, name: text(doc.get("title")),
           date: date(doc, "createdAt"),
           slug: text(doc.get("slug")) ?? doc.id,
+          ownerName,
           members: memberCount,
         };
-      }),
-    };
+      })));
+    }
+    return { section: "projects", rows };
   },
   songbooks: async (db: Firestore): Promise<AdminData> => {
     const result = await db.collection("songbooks").select(
@@ -181,16 +193,23 @@ const loaders = {
       })),
     };
   },
-  users: async (db: Firestore, uid: string): Promise<AdminData> => {
-    const result = await db.collection("users")
-      .select("displayName", "createdAt").get();
-    return {
-      section: "users",
-      rows: result.docs.map((doc) => ({
-        id: doc.id, name: text(doc.get("displayName")),
-        date: date(doc, "createdAt"), siteAccount: doc.id === uid,
-      })),
-    };
+  users: async (_db: Firestore, uid: string): Promise<AdminData> => {
+    const auth = getAuth();
+    const rows: AdminUser[] = [];
+    let pageToken: string | undefined;
+    do {
+      const page = await auth.listUsers(1000, pageToken);
+      for (const user of page.users) {
+        const createdAt = Date.parse(user.metadata.creationTime);
+        rows.push({
+          id: user.uid, name: user.displayName?.trim() || null,
+          date: Number.isFinite(createdAt) ? createdAt : null,
+          siteAccount: user.uid === uid,
+        });
+      }
+      pageToken = page.pageToken;
+    } while (pageToken);
+    return { section: "users", rows };
   },
 } satisfies Record<AdminSection, (db: Firestore, uid: string) =>
   Promise<AdminData>>;
