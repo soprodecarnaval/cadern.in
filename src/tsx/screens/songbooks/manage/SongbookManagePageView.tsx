@@ -13,7 +13,6 @@ import { TbPencil } from "react-icons/tb";
 import { Badge } from "../../../atoms/Badge";
 import {
   Link,
-  Navigate,
   useMatch,
   useNavigate,
   useParams,
@@ -103,11 +102,6 @@ import {
   SongbookNewVersionsModal,
   type SongbookNewVersionsModalServices,
 } from "../../../components/songbooks/new-versions/SongbookNewVersionsModal";
-
-// Addresses from before /editar: ?detalhes opened this page (the reader was
-// its landing view) and ?editar its editor.
-const LEGACY_DETAILS_PARAM = "detalhes";
-const LEGACY_EDIT_PARAM = "editar";
 
 interface Loaded {
   songbook: WithId<SongbookDoc>;
@@ -243,19 +237,6 @@ export function SongbookManagePageView({
         ),
       );
   }, [projectId, isMember, reloads, services]);
-
-  if (
-    projectId && songbookSlug &&
-    (searchParams.has(LEGACY_DETAILS_PARAM) || searchParams.has(LEGACY_EDIT_PARAM))
-  ) {
-    const next = new URLSearchParams(searchParams);
-    next.delete(LEGACY_DETAILS_PARAM);
-    next.delete(LEGACY_EDIT_PARAM);
-    const pathname = onEditRoute || searchParams.has(LEGACY_EDIT_PARAM)
-      ? songbookEditPath(projectId, songbookSlug)
-      : songbookPath(projectId, songbookSlug);
-    return <Navigate replace to={{ pathname, search: next.toString() }} />;
-  }
 
   if (role === "loading") {
     return (

@@ -164,23 +164,6 @@ export const EditorRoleNoPrintSettings: Story = {
     await expect(canvas.queryByRole("region", { name: "Configurações de PDF e impressão" })).toBeNull();
   },
 };
-// Links shared before /editar still open the workspace and its editor.
-export const LegacyDetailsAddress: Story = {
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("button", { name: "Editar" })).toBeVisible();
-    await expect(canvas.getByRole("link", { name: "abrir no leitor" })).toHaveAttribute("href", "/bloco-exemplo/carnaval");
-  },
-};
-export const LegacyEditAddress: Story = {
-  parameters: { route: "/bloco-exemplo/carnaval/gerenciar?detalhes&editar" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByText(/versão #/)).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Editar" })).toBeNull();
-  },
-};
 export const AccessDenied: Story = {
   args: { currentUser: null, role: undefined },
 };
