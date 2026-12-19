@@ -90,6 +90,10 @@ import {
   DuplicateSongbookButton,
   type DuplicateSongbookButtonServices,
 } from "../../../components/songbooks/DuplicateSongbookButton";
+import {
+  SongbookNewVersionsModal,
+  type SongbookNewVersionsModalServices,
+} from "../../../components/songbooks/new-versions/SongbookNewVersionsModal";
 
 // The songbook's table, print settings (037) and member tools (Gerenciar) live
 // under ?detalhes; the reader is the landing view.
@@ -150,7 +154,8 @@ export type SongbookManagePageServices = {
   | "swapSongbookEntryToFork"
 > & {
     loadPinnedScores: typeof import("../../../../lib/songbookScores").loadPinnedScores;
-  } & DuplicateSongbookButtonServices;
+  } & DuplicateSongbookButtonServices
+  & SongbookNewVersionsModalServices;
 
 export function SongbookManagePageView({
   services,
@@ -183,6 +188,13 @@ export function SongbookManagePageView({
   // Sections open in the list of songs, by key: all start folded. Kept here
   // since a re-pin reloads the list.
   const [openSections, setOpenSections] = useState<ReadonlySet<string>>(new Set());
+  // "Novas versões": open, and the score a row's badge asked for. `opened`
+  // remounts it on each open, so it starts with nothing checked.
+  const [newVersions, setNewVersions] = useState<{
+    show: boolean;
+    focusScoreId: string | null;
+    opened: number;
+  }>({ show: false, focusScoreId: null, opened: 0 });
 
   // Membership of the songbook's owning project, not just a role check in
   // the UI: a non-member never triggers the loads below (008).
@@ -279,17 +291,28 @@ export function SongbookManagePageView({
   );
   const canRepin = isCurrent && canRepinSongbook(role);
 
-  const handleRepin = async (scoreIds: string[]) => {
+  // One songbook version for the scores checked in "Novas versões". Reloads
+  // without the spinner, which would unmount the modal; resolves to the new
+  // version's number for its confirmation.
+  const handleRepin = async (scoreIds: string[], written: string) => {
     if (!currentUser) {
-      return;
+      throw new Error("Not signed in");
     }
-    const { content, note } = repinnedContent(revision, items, scoreIds);
-    await services.createSongbookRevision(songbook.id, content, {
+    const { content, note } = repinnedContent(revision, items, scoreIds, written);
+    const id = await services.createSongbookRevision(songbook.id, content, {
       createdBy: currentUser.uid,
       note,
     });
-    setReloads((n) => n + 1);
+    const created = await services.getSongbookRevision(songbook.id, id);
+    refreshQuietly();
+    return created?.revisionNumber ?? revision.revisionNumber + 1;
   };
+  const openNewVersions = (focusScoreId: string | null) =>
+    setNewVersions((current) => ({
+      show: true,
+      focusScoreId,
+      opened: current.opened + 1,
+    }));
 
   const handleSwap = async (scoreId: string, forkId: string) => {
     await services.swapSongbookEntryToFork(songbook.id, scoreId, forkId);
@@ -425,9 +448,10 @@ export function SongbookManagePageView({
                 <Button
                   size="sm"
                   variant="primary"
-                  onClick={() => void handleRepin(stale.map((i) => i.score.id))}
+                  aria-haspopup="dialog"
+                  onClick={() => openNewVersions(null)}
                 >
-                  Atualizar todas ({stale.length})
+                  Novas versões ({stale.length})
                 </Button>
               )}
             </div>
@@ -445,7 +469,7 @@ export function SongbookManagePageView({
               })
             }
             showNewerVersions={isReviewer(role)}
-            onRepin={canRepin ? (id) => void handleRepin([id]) : undefined}
+            onOpenNewVersions={canRepin ? openNewVersions : undefined}
             forks={forks}
             onSwap={
               canRepin
@@ -453,6 +477,20 @@ export function SongbookManagePageView({
                 : undefined
             }
           />
+          {canRepin && (
+            <SongbookNewVersionsModal
+              key={newVersions.opened}
+              services={services}
+              projectId={songbook.projectId}
+              stale={stale}
+              show={newVersions.show}
+              focusScoreId={newVersions.focusScoreId}
+              onSave={handleRepin}
+              onClose={() =>
+                setNewVersions((current) => ({ ...current, show: false }))
+              }
+            />
+          )}
           {/* Print settings (037): only for those who can edit. */}
           {isCurrent && canEditSongbook(role) && (
             <components.SongbookPrintSettingsSection
@@ -664,7 +702,7 @@ function SongbookContents({
   openSections,
   onToggleSection,
   showNewerVersions,
-  onRepin,
+  onOpenNewVersions,
   forks,
   onSwap,
 }: {
@@ -677,8 +715,9 @@ function SongbookContents({
   // Members see which scores have a newer version than the one pinned; the
   // public sees the songbook as published.
   showNewerVersions: boolean;
-  // Given to editors and up: re-pins one score to its latest version.
-  onRepin?: (scoreId: string) => void;
+  // Given to editors and up: "nova versão" opens "Novas versões" at the
+  // score, to compare before updating; for the rest it links to the score.
+  onOpenNewVersions?: (scoreId: string) => void;
   // This project's forks, by the score they derive from.
   forks: Map<string, string>;
   // Given to editors and up: replaces an entry's score with its fork.
@@ -780,23 +819,23 @@ function SongbookContents({
                     </>
                   )}
                   {showNewerVersions && hasNewerVersion(item) && (
-                    <>
+                    onOpenNewVersions ? (
+                      <button
+                        type="button"
+                        className="songbook-contents-badge"
+                        aria-haspopup="dialog"
+                        aria-label={`nova versão de ${item.score.title}: comparar e atualizar`}
+                        onClick={() => onOpenNewVersions(item.score.id)}
+                      >
+                        <Badge variant="accent">nova versão</Badge>
+                      </button>
+                    ) : (
                       <Link to={scorePath(item.score.id)}>
                         <Badge variant="accent">
                           nova versão
                         </Badge>
                       </Link>
-                      {onRepin && (
-                        <Button
-                          size="sm"
-                          variant="text"
-                          className="py-0"
-                          onClick={() => onRepin(item.score.id)}
-                        >
-                          atualizar
-                        </Button>
-                      )}
-                    </>
+                    )
                   )}
                   {/* The pinned version, last on the row's line, so every
                       row's version lines up on the right edge. */}

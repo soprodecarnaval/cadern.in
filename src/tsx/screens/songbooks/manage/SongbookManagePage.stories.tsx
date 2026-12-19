@@ -7,6 +7,7 @@ import { SongbookReader } from "../../../components/songbooks/reader/SongbookRea
 import {
   bookRevision,
   generate,
+  revisionDoc,
   services,
   songbook,
   songbookComponents,
@@ -245,22 +246,100 @@ export const Editor: Story = {
   },
 };
 
+// The fixture score pinned at v2 while v3 exists.
+const saveRepin = fn(() => Promise.resolve("book-revision-3"));
+const newerServices = {
+  ...services,
+  generateSongbookPdfs: generate,
+  loadPinnedScores: () =>
+    Promise.resolve(
+      new Map([
+        [
+          score.id,
+          { score, deleted: false, latestRevisionId: "revision-3" },
+        ],
+      ]),
+    ),
+  getScoreRevision: () =>
+    Promise.resolve({
+      ...revisionDoc,
+      id: "revision-3",
+      revisionNumber: 3,
+      notes: "Corrige a introdução",
+    }),
+  createSongbookRevision: saveRepin,
+};
+const newVersionsDialog = async () => {
+  const element = await screen.findByRole("dialog", { name: "Partituras com nova versão" });
+  await waitFor(() => expect(element).toBeVisible());
+  return within(element);
+};
 export const NewerScoreRevision: Story = {
-  play: ({ canvasElement }) => openSection(canvasElement),
-  args: {
-    services: {
-      ...services,
-      generateSongbookPdfs: generate,
-      loadPinnedScores: () =>
-        Promise.resolve(
-          new Map([
-            [
-              score.id,
-              { score, deleted: false, latestRevisionId: "revision-3" },
-            ],
-          ]),
-        ),
-    },
+  args: { services: newerServices },
+  play: async ({ canvasElement }) => {
+    saveRepin.mockClear();
+    const canvas = within(canvasElement);
+    await openSection(canvasElement);
+    // Neither a one-click update for all nor per row.
+    await expect(canvas.queryByRole("button", { name: /Atualizar todas/ })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "atualizar" })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Novas versões (1)" }));
+    const dialog = await newVersionsDialog();
+    const box = await dialog.findByRole("checkbox", { name: new RegExp(score.title) });
+    await expect(box).not.toBeChecked();
+    await expect(
+      dialog.getByRole("link", { name: `${score.title}: versão mais recente, v3 (abre em outra aba)` }),
+    ).toHaveAttribute("href", `/partituras/${score.id}/versoes/revision-3`);
+    await expect(saveRepin).not.toHaveBeenCalled();
+  },
+};
+export const NewerScoreRevisionSave: Story = {
+  args: { services: newerServices },
+  play: async ({ canvasElement }) => {
+    saveRepin.mockClear();
+    await userEvent.click(
+      await within(canvasElement).findByRole("button", { name: "Novas versões (1)" }),
+    );
+    const dialog = await newVersionsDialog();
+    await userEvent.click(await dialog.findByRole("checkbox", { name: new RegExp(score.title) }));
+    await userEvent.click(dialog.getByRole("button", { name: "Atualizar 1" }));
+    await waitFor(() => expect(saveRepin).toHaveBeenCalledTimes(1));
+    const [, content, meta] = saveRepin.mock.calls[0] as unknown as [
+      string,
+      { pins: Record<string, string> },
+      { note: string },
+    ];
+    await expect(content.pins[score.id]).toBe("revision-3");
+    await expect(meta.note).toBe(`atualiza: ${score.title}`);
+    await expect(await dialog.findByText(/Caderninho salvo como versão #2/)).toBeVisible();
+  },
+};
+export const NewerScoreRevisionBadge: Story = {
+  args: { services: newerServices },
+  play: async ({ canvasElement }) => {
+    await openSection(canvasElement);
+    await userEvent.click(
+      await within(canvasElement).findByRole("button", {
+        name: `nova versão de ${score.title}: comparar e atualizar`,
+      }),
+    );
+    const dialog = await newVersionsDialog();
+    const box = await dialog.findByRole("checkbox", { name: new RegExp(score.title) });
+    await waitFor(() => expect(box).toHaveFocus());
+    await expect(box).not.toBeChecked();
+  },
+};
+export const NewerScoreRevisionReviewer: Story = {
+  // Reviewers see the badge as a link to the score, without the modal.
+  args: { services: newerServices, role: "reviewer" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await openSection(canvasElement);
+    await expect(canvas.queryByRole("button", { name: /Novas versões/ })).toBeNull();
+    await expect(canvas.getByRole("link", { name: "nova versão" })).toHaveAttribute(
+      "href",
+      `/partituras/${score.id}`,
+    );
   },
 };
 export const DeletedScore: Story = {

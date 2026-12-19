@@ -165,4 +165,22 @@ marca a tarefa como `completed`.
 - Implementação feita nesta checkout, a pedido de brunoro, em vez da
   worktree separada (removida sem alterações).
 - Passo 1 concluído: `repinNote` e nota opcional em `repinnedContent`; 17
-  testes de `src/lib/songbook.test.ts` passam. Próximo: passo 2.
+  testes de `src/lib/songbook.test.ts` passam.
+- Passo 2 concluído: `SongbookNewVersionsModalView`, wrapper conectado e 10
+  stories em `Components/SongbookNewVersionsModal`.
+- Passo 3 concluído: “Novas versões (N)” e o selo “nova versão” abrem o modal;
+  saem “Atualizar todas” e o “atualizar” por linha. Stories da página:
+  `NewerScoreRevision`, `…Save`, `…Badge`, `…Reviewer`.
+- Passo 4: conferido no Chromium a 1200 px e 390 px, foco no selo e na caixa,
+  retorno do foco ao fechar e cores forçadas. `docs/APP_FLOWS.md` não descreve
+  esse fluxo; sem mudança.
+- Desvios: a etiqueta é “reformatação” (como na lista de versões da
+  partitura), não “só reformatação”; depois de salvar, “Cancelar” vira
+  “Fechar”.
+- Validação: lint, `tsc --noEmit`, `typecheck:storybook`, `git diff --check`,
+  17 testes de `songbook.test.ts`; `test:storybook` com 331/359. As 28 falhas
+  não vêm desta tarefa: 27 por falta de `browser-score/manifest.json`
+  (artefato gerado, ausente nesta checkout) e
+  `Screens/PublicProjectPage/PrintWithFallback`, que falha também sem estas
+  mudanças.
+- Próximo: revisão local do planejador.
