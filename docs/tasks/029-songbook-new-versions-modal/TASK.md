@@ -1,6 +1,6 @@
 ---
 title: Revisar novas versões antes de atualizar o caderninho
-status: in-progress
+status: completed
 type: feature
 milestone: collab-flow
 ---
@@ -184,3 +184,22 @@ marca a tarefa como `completed`.
   `Screens/PublicProjectPage/PrintWithFallback`, que falha também sem estas
   mudanças.
 - Próximo: revisão local do planejador.
+
+## Aceite
+
+Aceita pelo planejador em 2026-12-19, com autorização de brunoro, na ponta
+`e23b41af` de `feat/029-songbook-new-versions-modal` (`main` em `2ce3415a`
+como base). Não publicada: push, PR e merge ainda dependem de autorização.
+
+- Revisão local de `2ce3415a..e23b41af`. A revisão achou que uma falha ao
+  ler a versão criada ou ao recarregar a página mostrava “Nada foi alterado”
+  com a versão já salva; corrigido em `e23b41af`, com a story
+  `NewerScoreRevisionSavedReadFails`, que falha sem a correção.
+- Validação na ponta aceita: lint, `tsc --noEmit`, `typecheck:storybook`,
+  `git diff --check`, 17 testes de `songbook.test.ts`; `test:storybook` com
+  332/360, incluindo as 39 stories do modal e da página. As 28 falhas são
+  as mesmas de antes e não vêm desta tarefa (ver Checkpoints).
+- Limites: o retorno do foco ao selo “nova versão” não foi conferido no
+  navegador (só a partir do botão “Novas versões”); nada foi testado contra o
+  Firebase real. Abrir com `?versao=` igual à versão atual ainda recarrega a
+  versão antiga depois de salvar, como antes desta tarefa.
