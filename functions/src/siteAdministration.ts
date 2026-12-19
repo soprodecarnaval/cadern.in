@@ -6,7 +6,7 @@ import {
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import {
   ADMIN_SECTIONS, type AdminData, type AdminProject, type AdminScore,
-  type AdminSection, type AdminUser,
+  type AdminSection, type AdminSongbookUnpublishResult, type AdminUser,
 } from "./siteAdminData";
 import { parseCaderninUid, SITE_IDENTITY_PATH } from "./siteIdentity";
 
@@ -214,6 +214,22 @@ const loaders = {
 } satisfies Record<AdminSection, (db: Firestore, uid: string) =>
   Promise<AdminData>>;
 
+const verifiedUid = (caller: Caller | undefined) => {
+  if (!caller) {
+    throw new HttpsError("unauthenticated", "Sign in to administer the site.");
+  }
+  if (!caller.emailVerified) {
+    throw new HttpsError("permission-denied", "Site account must be verified.");
+  }
+  return caller.uid;
+};
+
+const assertSiteAccount = (uid: string, identity: DocumentSnapshot) => {
+  if (uid !== parseCaderninUid(identity.get("caderninUid"))) {
+    throw new HttpsError("permission-denied", "Only the site account.");
+  }
+};
+
 /**
  * Authorize the site account before querying any administration section.
  * @param {Caller | undefined} caller Verified callable identity.
@@ -223,29 +239,59 @@ const loaders = {
 export async function listSiteAdminDataHandler(
   caller: Caller | undefined, data: unknown,
 ): Promise<AdminData> {
-  if (!caller) {
-    throw new HttpsError("unauthenticated", "Sign in to administer the site.");
-  }
-  if (!caller.emailVerified) {
-    throw new HttpsError("permission-denied", "Site account must be verified.");
-  }
-
+  const uid = verifiedUid(caller);
   const db = getFirestore();
-  const identity = await db.doc(SITE_IDENTITY_PATH).get();
-  if (caller.uid !== parseCaderninUid(identity.get("caderninUid"))) {
-    throw new HttpsError("permission-denied", "Only the site account.");
-  }
-
+  assertSiteAccount(uid, await db.doc(SITE_IDENTITY_PATH).get());
   const requested = (data as { section?: unknown } | null)?.section;
   const section = ADMIN_SECTIONS.find((value) => value === requested);
   if (!section) {
     throw new HttpsError("invalid-argument", "Unknown admin section.");
   }
-  return loaders[section](db, caller.uid);
+  return loaders[section](db, uid);
+}
+
+/**
+ * Remove a songbook from public view without changing its revisions.
+ * @param {Caller | undefined} caller Verified callable identity.
+ * @param {unknown} data Target songbook.
+ * @return {Promise<AdminSongbookUnpublishResult>} Updated timestamp for UI.
+ */
+export async function unpublishSiteAdminSongbookHandler(
+  caller: Caller | undefined, data: unknown,
+): Promise<AdminSongbookUnpublishResult> {
+  const uid = verifiedUid(caller);
+  const db = getFirestore();
+  return db.runTransaction(async (tx) => {
+    // Include identity in the write transaction so rotation is respected.
+    assertSiteAccount(uid, await tx.get(db.doc(SITE_IDENTITY_PATH)));
+    const requested = data as { songbookId?: unknown } | null;
+    const id = documentId(requested?.songbookId);
+    if (!id) {
+      throw new HttpsError("invalid-argument", "Expected a songbook ID.");
+    }
+    const songbook = await tx.get(db.collection("songbooks").doc(id));
+    const projectId = documentId(songbook.get("projectId"));
+    if (!live(songbook) || !projectId ||
+        !live(await tx.get(db.collection("projects").doc(projectId)))) {
+      throw new HttpsError("not-found", "Songbook is not available.");
+    }
+    if (songbook.get("isPublished") !== true) {
+      return { updatedAt: date(songbook, "updatedAt") };
+    }
+    const now = Timestamp.now();
+    tx.update(songbook.ref, { isPublished: false, updatedAt: now });
+    return { updatedAt: now.toMillis() };
+  });
 }
 
 export const listSiteAdminData = onCall(({ auth, data }) =>
   listSiteAdminDataHandler(auth && {
+    uid: auth.uid, emailVerified: auth.token.email_verified === true,
+  }, data),
+);
+
+export const unpublishSiteAdminSongbook = onCall(({ auth, data }) =>
+  unpublishSiteAdminSongbookHandler(auth && {
     uid: auth.uid, emailVerified: auth.token.email_verified === true,
   }, data),
 );

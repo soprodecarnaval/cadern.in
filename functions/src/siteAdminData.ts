@@ -29,6 +29,8 @@ export type AdminSongbook = AdminRowBase & ProjectSummary & {
 };
 export type AdminUser = AdminRowBase & { siteAccount: boolean };
 
+export type AdminSongbookUnpublishResult = { updatedAt: number | null };
+
 export type AdminData =
   | { section: "scores"; rows: AdminScore[] }
   | { section: "projects"; rows: AdminProject[] }

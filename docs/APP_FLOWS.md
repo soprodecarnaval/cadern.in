@@ -27,8 +27,10 @@ still-public songbooks; `/biblioteca` is not filtered by the carousel selection.
 
 `/admin` segue o mesmo flag e a mesma conta verificada. A função de
 consulta confere o UID a cada chamada; papéis em projetos não dão acesso.
-O painel é somente leitura. As abas listam partituras, projetos com o nome
-do dono, caderninhos e contas do Firebase Authentication (sem e-mails).
+As abas listam partituras, projetos com o nome do dono, caderninhos e contas
+do Firebase Authentication (sem e-mails). Na aba **Caderninhos**, a conta
+do site pode confirmar a despublicação de um caderninho sem excluir o
+conteúdo. O servidor confere novamente o UID antes de gravar.
 As outras contas não veem o link e recebem a página não encontrada ao
 abrir a rota diretamente.
 
