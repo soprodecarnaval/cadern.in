@@ -194,11 +194,20 @@ pirata só no nome.
   «bone pirata») ou se não tiver parte própria no arquivo. Uma segunda
   parte com parte própria («Trompete 2») é mantida. Só o trompete
   convertido guarda o pirata antigo.
-- Partes fora da conversão que não encontram par são copiadas com seus
-  arquivos; só uma parte a converter sem par único interrompe a partitura.
+- O pirata é pareado antes da cópia simples do mesmo instrumento. Quando
+  o arquivo tem uma só parte para os dois, ela fica com o pirata.
+- Um segundo nome salvo para um instrumento já pareado («flauta» ao lado
+  de «flauta transversal», «sax alto» ao lado de «saxofone alto») sai da
+  nova versão.
+- Nomes antigos que indicam tom ou extensão são lidos como instrumento:
+  «C clavG» como flauta, «Bb - Pirata» como trompete, «Bb» como sax tenor
+  (a pauta é de trompete), «Eb» e «Alto» como sax alto.
+- Partes fora da conversão que ainda não encontram par são copiadas com
+  seus arquivos; só uma parte a converter sem par único interrompe a
+  partitura.
 - Uma simulação com as 119 versões fixadas e as partes dos `.mscz`
-  pareou todas: 303 partes a converter, 5 cópias simples removidas e
-  17 partes copiadas sem par. Ainda falta
+  pareou todas: 303 partes a converter, 19 cópias ou nomes repetidos
+  removidos e nenhuma parte copiada sem par. Ainda falta
   repetir a conversão no localhost contra staging, com o motor real.
 
 ## Validação

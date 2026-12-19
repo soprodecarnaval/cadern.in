@@ -98,6 +98,39 @@ describe("positionConversionParts", () => {
     expect(result.unmatched).toEqual([parts[4]]);
   });
 
+  it("drops a second name saved for an instrument whose part is already paired", () => {
+    // Lepo Lepo: each instrument saved twice, one part each in the file.
+    const parts = [part("flauta", "flauta"), part("flauta transversal", "flauta"), part("sax alto", "sax alto"), part("saxofone alto", "sax alto")];
+    const catalog = [catalogPart(1, "Flauta Transversal", "flute"), catalogPart(2, "Saxofone Alto", "alto-saxophone")];
+    const result = positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE);
+    expect(result.choices.map(({ name, ordinal }) => [name, ordinal])).toEqual([["flauta transversal", 1], ["saxofone alto", 2]]);
+    expect(result.dropped).toEqual([parts[0], parts[2]]);
+    expect(result.unmatched).toEqual([]);
+  });
+
+  it("reads old part names that give a key instead of an instrument", () => {
+    // Alalaô and Não É Mole Não Guadalupe: the "Bb" staff is a trumpet carrying the tenor sax.
+    const parts = [part("flauta", "flauta"), part("sax alto", "sax alto"), part("sax tenor", "sax tenor"), part("pete pirata", "trompete")];
+    const catalog = [
+      catalogPart(1, "C clavG", "flute"), catalogPart(2, "Eb", "alto-saxophone"),
+      catalogPart(3, "Bb", "bb-trumpet"), catalogPart(4, "Bb - Pirata", "bb-trumpet"),
+    ];
+    const result = positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE);
+    expect(result.choices.map(({ name, ordinal }) => [name, ordinal])).toEqual([
+      ["flauta", 1], ["sax alto", 2], ["sax tenor", 3], ["pete pirata", 4],
+    ]);
+    const alto = positionConversionParts([part("sax alto", "sax alto")], [catalogPart(1, "Alto", "")], DEFAULT_FORMATTING_PROFILE);
+    expect(alto.choices).toEqual([{ ordinal: 1, name: "sax alto", instrument: "sax alto" }]);
+  });
+
+  it("gives the file's only trombone to the pirata even when the plain name matches it", () => {
+    // Hotstepper: "trombone" and "bone pirata" saved, one TROMBONE part in the file.
+    const parts = [part("bone pirata", "trombone"), part("trombone", "trombone")];
+    const result = positionConversionParts(parts, [catalogPart(1, "TROMBONE", "trombone")], DEFAULT_FORMATTING_PROFILE);
+    expect(result.choices).toEqual([{ ordinal: 1, name: "bone pirata", instrument: "trombone pirata" }]);
+    expect(result.dropped).toEqual([parts[1]]);
+  });
+
   it("keeps a second trumpet that has its own part in the file", () => {
     const parts = [part("Trompete 1", "trompete pirata"), part("Trompete 2", "trompete")];
     const catalog = [catalogPart(1, "Trompete 1", "bb-trumpet"), catalogPart(2, "Trompete 2", "bb-trumpet")];

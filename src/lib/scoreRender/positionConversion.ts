@@ -14,12 +14,24 @@ const comparable = (name: string) => name
   .replace(/[_\-.]/g, " ").replace(/\s+/g, " ").trim();
 
 /**
+ * Part names of old arrangements that name a key or a range rather than an instrument; their
+ * staves are often another instrument's (a tenor sax on a "Bb" trumpet staff).
+ */
+const LEGACY_PART_NAMES: Readonly<Record<string, Instrument>> = {
+  "c clavg": "flauta",
+  "bb pirata": "trompete pirata",
+  "bb": "sax tenor",
+  "eb": "sax alto",
+  "alto": "sax alto",
+};
+
+/**
  * Older uploads stored lowercased or renamed labels ("pete pirata", "bombardino") rather than
  * the file's part names ("PETE PIRATA", "Euphonium"). Pair each saved part with the catalog by
  * exact name, then by name ignoring case and accents, then by instrument. Each step accepts only
  * one-to-one pairs, so two candidates on either side leave the part unmatched. The `first` parts
- * are paired before the others: an old export could save a plain and a pirata trumpet drawn from
- * the file's only trumpet part.
+ * are paired before the others: an old export could save a plain and a pirata trumpet or trombone
+ * drawn from the file's only part for it.
  */
 export function matchStoredParts<P extends CatalogPart>(
   stored: readonly Pick<PartData, "name" | "instrument">[],
@@ -28,8 +40,8 @@ export function matchStoredParts<P extends CatalogPart>(
 ): Map<number, P> {
   const matched = new Map<number, P>();
   const used = new Set<number>();
-  const instrumentOf = (part: P) =>
-    part.instruments ? detectPartInstrument({ name: part.name, instruments: part.instruments }).instrument : null;
+  const instrumentOf = (part: P) => LEGACY_PART_NAMES[comparable(part.name)] ??
+    (part.instruments ? detectPartInstrument({ name: part.name, instruments: part.instruments }).instrument : null);
   const keys: [(part: Pick<PartData, "name" | "instrument">) => string | null, (part: P) => string | null][] = [
     [({ name }) => name, ({ name }) => name],
     [({ name }) => comparable(name), ({ name }) => comparable(name)],
@@ -67,7 +79,8 @@ const storedInstrument = ({ name, instrument }: Pick<PartData, "name" | "instrum
 /**
  * Parts from a saved revision, matched to the catalog opened from that revision's files. Old
  * exports saved a plain copy next to a pirata trumpet or trombone ("pete" and "pete pirata"); the
- * plain copy is left out when it is the pirata's namesake or has no part of its own in the file.
+ * plain copy is left out when it is the pirata's namesake or has no part of its own in the file, and
+ * so is a second name saved for an instrument whose part is already paired.
  */
 export function positionConversionParts(
   saved: readonly PartData[],
@@ -99,7 +112,9 @@ export function positionConversionParts(
       (family === "trombone" && fingering.notation === "valves");
     return valved && !off;
   };
-  const pairs = matchStoredParts(stored, catalog, (index) => converts(stored[index]));
+  // Piratas first: the plain copy beside a pirata is the one left out.
+  const pairs = matchStoredParts(stored, catalog,
+    (index) => converts(stored[index]) || storedInstrument(stored[index]).endsWith(" pirata"));
   for (const [index, original] of stored.entries()) {
     const part = pairs.get(index);
     const instrument = storedInstrument(original);
@@ -108,7 +123,11 @@ export function positionConversionParts(
     if (!part) {
       // A part that would be re-engraved must never be drawn from the wrong music.
       if (convert) {throw new Error(`Não foi possível identificar a parte “${original.name}” sem ambiguidade.`);}
-      (pirataOf(original).length ? dropped : unmatched).push(original);
+      // A plain copy of a pirata, or a second name for an instrument whose part was already
+      // paired ("flauta" beside "flauta transversal"), has no music of its own in the file.
+      const paired = (other: PartData) => other !== original && plainInstrument(other.instrument) === plainInstrument(original.instrument) &&
+        pairs.has(stored.indexOf(other));
+      (pirataOf(original).length || stored.some(paired) ? dropped : unmatched).push(original);
       continue;
     }
     if (family === "trumpet" && convert) {legacyTrumpets.set(part.ordinal, original);}
