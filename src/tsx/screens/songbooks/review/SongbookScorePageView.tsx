@@ -16,6 +16,7 @@ import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
 import { uploadPath } from "../../../../lib/uploadPath";
 import { Link as ButtonLink } from "../../../atoms/Link";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
+import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 import { EditCopyButton, type EditCopyButtonServices } from "../../../components/scores/EditCopyButton";
 
 import type { ScoreDisplayArrangement, ScoreDisplayPart, ScorePin } from "../../../components/scores/detail/ScoreDisplay";
@@ -24,6 +25,8 @@ interface LoadedScoreThread {
   songbookId: string;
   songbookTitle: string;
   songbookProjectId: string;
+  // Missing if the project could not be read: the breadcrumb shows its slug.
+  songbookProjectTitle?: string;
   // The songbook's revision this page loaded against — the "nova versão"
   // launch link's expected revision (010), so a stale songbook never gets a
   // silent re-pin after the upload.
@@ -56,7 +59,10 @@ async function load(
   scoreId: string,
   services: SongbookScorePageServices,
 ): Promise<LoadedScoreThread | null | "missing"> {
-  const songbook = await services.getSongbook(projectId, songbookSlug);
+  const [songbook, project] = await Promise.all([
+    services.getSongbook(projectId, songbookSlug),
+    services.getProjectBySlug(projectId).catch(() => null),
+  ]);
   if (!songbook || songbook.deletedAt) {
     return null;
   }
@@ -78,6 +84,7 @@ async function load(
     songbookId: songbook.id,
     songbookTitle: songbook.title,
     songbookProjectId: songbook.projectId,
+    songbookProjectTitle: project?.title,
     songbookRevisionId: songbook.currentRevisionId,
     foreign: score.projectId !== songbook.projectId,
     scoreProjectId: score.projectId,
@@ -117,7 +124,7 @@ async function load(
 export type SongbookScorePageServices = Pick<
   typeof import("../../../../lib/db"),
   "getSongbook" | "getSongbookRevision" | "getScore" | "getScoreRevision"
-  | "getMemberRole" | "getComments" | "addComment" | "editComment" | "softDeleteComment"
+  | "getProjectBySlug" | "getMemberRole" | "getComments" | "addComment" | "editComment" | "softDeleteComment"
 > & EditCopyButtonServices;
 
 export function SongbookScorePageView({
@@ -154,6 +161,7 @@ export function SongbookScorePageView({
 
   const isMember = role !== "loading" && role !== undefined;
   const threadScore = typeof loaded === "object" ? loaded : null;
+  useDocumentTitle(threadScore?.title, threadScore?.songbookTitle);
   const scoreRole = useMemberRoleValue(
     threadScore?.foreign ? threadScore.scoreProjectId : undefined,
     currentUser?.uid,
@@ -256,7 +264,7 @@ export function SongbookScorePageView({
     <Page className="mt-4">
       <ProjectBreadcrumb
         member
-        project={{ id: loaded.songbookProjectId }}
+        project={{ id: loaded.songbookProjectId, title: loaded.songbookProjectTitle }}
         songbook={{ slug: songbookSlug, title: loaded.songbookTitle, member: true }}
         current={loaded.title}
       />

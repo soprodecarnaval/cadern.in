@@ -33,6 +33,7 @@ import { DuplicateSongbookButton, type DuplicateSongbookButtonServices } from ".
 import "../../../components/scores/card/ScoreRow.css";
 import { EditIcon, ManageIcon, PrintIcon } from "./projectIcons";
 import "./PublicProjectPage.css";
+import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 
 const ROLE_LABELS: Record<UserProjectRole, string> = {
   owner: "Dono",
@@ -76,6 +77,7 @@ export function PublicProjectPageView({
   const [songbooksAttempt, retrySongbooks] = useState(0);
   const [scoresAttempt, retryScores] = useState(0);
   const isMember = role !== "loading" && isReviewer(role);
+  useDocumentTitle(project !== "loading" && project && !project.deletedAt ? project.title : undefined);
 
   useEffect(() => {
     let active = true;

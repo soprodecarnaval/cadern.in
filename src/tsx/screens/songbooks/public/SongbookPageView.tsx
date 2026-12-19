@@ -11,11 +11,14 @@ import { fromSongbookRevision } from "../../../../lib/songbook";
 import { buildSongbookSections } from "../../../../lib/pdfGeneration";
 import { isReviewer, type Role } from "../../../../lib/roles";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
+import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 
 interface Loaded {
   songbook: WithId<SongbookDoc>;
   revision: WithId<SongbookRevisionDoc>;
   items: NumberedSongbookItemViewModel[];
+  // Missing if the project could not be read: the breadcrumb shows its slug.
+  projectTitle?: string;
 }
 
 async function load(
@@ -23,7 +26,10 @@ async function load(
   slug: string,
   services: SongbookPageServices,
 ): Promise<Loaded | null> {
-  const songbook = await services.getSongbook(projectId, slug);
+  const [songbook, project] = await Promise.all([
+    services.getSongbook(projectId, slug),
+    services.getProjectBySlug(projectId).catch(() => null),
+  ]);
   if (!songbook || songbook.deletedAt || !songbook.isPublished) {
     return null;
   }
@@ -37,7 +43,7 @@ async function load(
     revision,
     await services.loadPinnedScores(revision),
   );
-  return { songbook, revision, items };
+  return { songbook, revision, items, projectTitle: project?.title };
 }
 
 /**
@@ -49,7 +55,7 @@ export type SongbookPageServices = {
   generateSongbookPdfs: typeof import("../../../../lib/generateSongbookPdfs").generateSongbookPdfs;
 } & Pick<
   typeof import("../../../../lib/db"),
-  "getSongbook" | "getSongbookRevision"
+  "getSongbook" | "getSongbookRevision" | "getProjectBySlug"
 > & {
     loadPinnedScores: typeof import("../../../../lib/songbookScores").loadPinnedScores;
   };
@@ -71,6 +77,8 @@ export function SongbookPageView({
     songbookSlug: string;
   }>();
   const [loaded, setLoaded] = useState<Loaded | null | "loading">("loading");
+  const page = typeof loaded === "object" ? loaded : null;
+  useDocumentTitle(page?.songbook.title, page?.projectTitle);
 
   useEffect(() => {
     if (!projectId || !songbookSlug) {
@@ -100,7 +108,7 @@ export function SongbookPageView({
   const actions = (
     <ProjectBreadcrumb
       member={isReviewer(myRole)}
-      project={{ id: songbook.projectId }}
+      project={{ id: songbook.projectId, title: loaded.projectTitle }}
       songbook={{ slug: songbook.slug, title: songbook.title }}
     />
   );

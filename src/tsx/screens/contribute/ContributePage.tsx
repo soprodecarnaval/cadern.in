@@ -1,8 +1,8 @@
-import { useEffect } from "react";
 import { useAuth } from "../../../auth";
 import { FEATURE_FLAG_COLLAB_FLOW as collabEnabled } from "../../../featureFlags";
 import { ContributePageView } from "./ContributePageView";
 import type { ProfileTab } from "../account/ProfileModalView";
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 export function ContributePage(props: {
   inboxCount: number;
@@ -10,13 +10,7 @@ export function ContributePage(props: {
 }) {
   const { currentUser, logout } = useAuth();
 
-  useEffect(() => {
-    const previous = document.title;
-    document.title = "Contribua · cadern.in";
-    return () => {
-      document.title = previous;
-    };
-  }, []);
+  useDocumentTitle("Contribua");
 
   return (
     <ContributePageView

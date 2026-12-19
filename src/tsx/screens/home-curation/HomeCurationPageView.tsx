@@ -11,6 +11,7 @@ import { Input } from "../../atoms/Input";
 import { Link } from "../../atoms/Link";
 import { Page } from "../../atoms/Page";
 import "./HomeCurationPage.css";
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 type Choice = { id: string; title: string; projectTitle: string };
 type Draft = { choices: Choice[]; initialIds: string[]; configured: boolean };
@@ -24,6 +25,7 @@ export function HomeCurationPageView({ state, onSave, onRetry }: {
   onSave: (ids: string[]) => Promise<void>;
   onRetry: () => void;
 }) {
+  useDocumentTitle("Caderninhos em destaque");
   return (
     <Page className="home-curation" style={{ maxWidth: "52rem" }}>
       <h1>Caderninhos em destaque</h1>

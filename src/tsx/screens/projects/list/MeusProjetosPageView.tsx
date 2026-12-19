@@ -14,6 +14,7 @@ import { isAdmin, isEditor } from "../../../../lib/roles";
 import { newProjectPath, projectPath, projectSettingsPath } from "../../../../lib/routes";
 
 import type { ProjectDoc, UserProjectRole } from "../../../../../types/docs";
+import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 
 const ROLE_LABELS: Record<UserProjectRole, string> = {
   owner: "Dono",
@@ -106,6 +107,7 @@ export function MeusProjetosPageView({
   services: MeusProjetosPageServices;
   currentUser: import("firebase/auth").User | null;
 }) {
+  useDocumentTitle("Meus projetos");
   const [projects, setProjects] = useState<WithId<ProjectDoc>[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
