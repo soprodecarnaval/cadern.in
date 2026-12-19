@@ -50,8 +50,49 @@ describe("positionConversionParts", () => {
   it.each([
     { problem: "missing", catalog: [] },
     { problem: "ambiguous", catalog: [{ name: "Trompete", ordinal: 2 }, { name: "Trompete", ordinal: 4 }] },
-  ])("refuses to guess when a saved part is $problem", ({ catalog }) => {
+  ])("refuses to guess when a part to convert is $problem", ({ catalog }) => {
     expect(() => positionConversionParts([part("Trompete", "trompete pirata")], catalog, DEFAULT_FORMATTING_PROFILE))
       .toThrow("Não foi possível identificar a parte “Trompete” sem ambiguidade.");
+  });
+
+  const catalogPart = (ordinal: number, name: string, id: string) =>
+    ({ ordinal, name, instruments: [{ id, soundId: null, longName: name, shortName: "" }] });
+
+  it("pairs an old upload's renamed parts by name ignoring case, then by instrument", () => {
+    // carnaval-bh/2026 on staging: labels saved by the old exporter, not the file's part names.
+    const parts = [
+      part("bombardino", "bombardino"), part("pete pirata", "trompete"), part("tuba eb", "tuba eb"),
+      part("tuba", "tuba"), part("sax alto", "sax alto"), part("bone pirata", "trombone"),
+    ];
+    const catalog = [
+      catalogPart(1, "Euphonium", "euphonium"), catalogPart(2, "Trompete em B♭", "bb-trumpet"),
+      catalogPart(3, "TUBA-EB", "eb-tuba"), catalogPart(4, "TUBA", "bb-tuba"),
+      catalogPart(5, "Saxofone Contralto", "alto-saxophone"), catalogPart(6, "Trombone", "trombone"),
+    ];
+    const result = positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE);
+    expect(result.choices.map(({ name, ordinal, instrument, fingerings }) => [name, ordinal, instrument, !!fingerings])).toEqual([
+      ["bombardino", 1, "bombardino", true],
+      ["pete pirata", 2, "trompete pirata", true],
+      ["tuba eb", 3, "tuba eb", true],
+      ["tuba", 4, "tuba", true],
+      ["sax alto", 5, "sax alto", false],
+      ["bone pirata", 6, "trombone pirata", false],
+    ]);
+    expect([...result.legacyTrumpets]).toEqual([[2, parts[1]]]);
+    expect(result.unmatched).toEqual([]);
+  });
+
+  it("gives the file's only trumpet to the pirata part and copies the plain trumpet as it was", () => {
+    const parts = [part("trompete", "trompete"), part("pete pirata", "trompete"), part("flauta", "flauta")];
+    const result = positionConversionParts(parts, [catalogPart(1, "TROMPETE", "bb-trumpet")], DEFAULT_FORMATTING_PROFILE);
+    expect(result.choices).toEqual([{ ordinal: 1, name: "pete pirata", instrument: "trompete pirata", fingerings: true }]);
+    expect(result.unmatched).toEqual([parts[0], parts[2]]);
+  });
+
+  it("does not pair by instrument when two parts could be the same instrument", () => {
+    const parts = [part("pete pirata", "trompete")];
+    const catalog = [catalogPart(1, "Trompete 1", "bb-trumpet"), catalogPart(2, "Trompete 2", "bb-trumpet")];
+    expect(() => positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE))
+      .toThrow("Não foi possível identificar a parte “pete pirata” sem ambiguidade.");
   });
 });

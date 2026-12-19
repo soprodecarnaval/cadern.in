@@ -1,41 +1,107 @@
 import type { PartData } from "../../../types/docs";
 import type { FormattingProfile } from "../../../types/formattingProfile";
+import { plainInstrument, type Instrument } from "../../../types/instrument";
 import type { Part } from "../browserScore/types";
-import { chosenFamily } from "../instruments";
+import { chosenFamily, detectPartInstrument } from "../instruments";
 import { keyedByOrdinal, partKey, partOverride, resolvePartFormatting } from "./profile";
 import type { PartChoice } from "./renderForUpload";
+
+type CatalogPart = Pick<Part, "ordinal" | "name"> & Partial<Pick<Part, "instruments">>;
+
+const comparable = (name: string) => name
+  .normalize("NFD").replace(/\p{M}/gu, "")
+  .replace(/♭/g, "b").toLowerCase()
+  .replace(/[_\-.]/g, " ").replace(/\s+/g, " ").trim();
+
+/**
+ * Older uploads stored lowercased or renamed labels ("pete pirata", "bombardino") rather than
+ * the file's part names ("PETE PIRATA", "Euphonium"). Pair each saved part with the catalog by
+ * exact name, then by name ignoring case and accents, then by instrument. Each step accepts only
+ * one-to-one pairs, so two candidates on either side leave the part unmatched. The `first` parts
+ * are paired before the others: an old export could save a plain and a pirata trumpet drawn from
+ * the file's only trumpet part.
+ */
+export function matchStoredParts<P extends CatalogPart>(
+  stored: readonly Pick<PartData, "name" | "instrument">[],
+  catalog: readonly P[],
+  first: (index: number) => boolean = () => true,
+): Map<number, P> {
+  const matched = new Map<number, P>();
+  const used = new Set<number>();
+  const instrumentOf = (part: P) =>
+    part.instruments ? detectPartInstrument({ name: part.name, instruments: part.instruments }).instrument : null;
+  const keys: [(part: Pick<PartData, "name" | "instrument">) => string | null, (part: P) => string | null][] = [
+    [({ name }) => name, ({ name }) => name],
+    [({ name }) => comparable(name), ({ name }) => comparable(name)],
+    [({ instrument }) => plainInstrument(instrument), (part) => {
+      const instrument = instrumentOf(part);
+      return instrument && plainInstrument(instrument);
+    }],
+  ];
+  for (const group of [true, false]) {
+    for (const [storedKey, catalogKey] of keys) {
+      const open = stored.flatMap((part, index) =>
+        (matched.has(index) || first(index) !== group ? [] : [{ index, key: storedKey(part) }]));
+      const free = catalog.filter(({ ordinal }) => !used.has(ordinal)).map((part) => ({ part, key: catalogKey(part) }));
+      for (const { index, key } of open) {
+        if (key === null || open.filter((other) => other.key === key).length !== 1) {continue;}
+        const candidates = free.filter((candidate) => candidate.key === key);
+        if (candidates.length !== 1) {continue;}
+        matched.set(index, candidates[0].part);
+        used.add(candidates[0].part.ordinal);
+      }
+    }
+  }
+  return matched;
+}
+
+/**
+ * Older uploads filed a trumpet or trombone with fingerings under the plain instrument and said
+ * "pirata" only in the part's name.
+ */
+const storedInstrument = ({ name, instrument }: Pick<PartData, "name" | "instrument">): Instrument =>
+  (instrument === "trompete" || instrument === "trombone") && /\bpirata\b/i.test(name)
+    ? `${instrument} pirata`
+    : instrument;
 
 /** Parts from a saved revision, matched to the catalog opened from that revision's files. */
 export function positionConversionParts(
   stored: readonly PartData[],
-  catalog: readonly Pick<Part, "ordinal" | "name">[],
+  catalog: readonly CatalogPart[],
   storedProfile: FormattingProfile,
 ) {
   const profile = keyedByOrdinal(storedProfile, catalog);
   const overrides = { ...profile.parts };
   const choices: PartChoice[] = [];
   const untouched = new Map<number, PartData>();
+  /** Saved parts with no catalog pair that are copied as they are. */
+  const unmatched: PartData[] = [];
   const legacyTrumpets = new Map<number, PartData>();
-  const usedOrdinals = new Set<number>();
-  for (const original of stored) {
-    const candidates = catalog.filter(({ name }) => name === original.name);
-    const [part] = candidates;
-    // Old exports may need manual mapping. A name that could identify more than
-    // one part must never silently attach a legacy trumpet to the wrong music.
-    if (candidates.length !== 1 || !part || usedOrdinals.has(part.ordinal)) {
-      throw new Error(`Não foi possível identificar a parte “${original.name}” sem ambiguidade.`);
-    }
-    usedOrdinals.add(part.ordinal);
-    const family = chosenFamily(original.instrument);
-    const { fingering } = resolvePartFormatting(profile, part);
+  const converts = (original: PartData, part?: CatalogPart) => {
+    const instrument = storedInstrument(original);
+    const family = chosenFamily(instrument);
+    const { fingering } = resolvePartFormatting(profile, part ?? { name: original.name, ordinal: -1 });
     const off = fingering.enabled === false ||
-      (fingering.enabled === "byInstrument" && (original.instrument === "trompete" || original.instrument === "trombone"));
+      (fingering.enabled === "byInstrument" && (instrument === "trompete" || instrument === "trombone"));
     // A slide part isn't a valve part just because both can display piratas.
     const valved = family === "trumpet" || family === "tuba" || family === "euphonium" ||
       (family === "trombone" && fingering.notation === "valves");
-    const convert = valved && !off;
+    return valved && !off;
+  };
+  const pairs = matchStoredParts(stored, catalog, (index) => converts(stored[index]));
+  for (const [index, original] of stored.entries()) {
+    const part = pairs.get(index);
+    const instrument = storedInstrument(original);
+    const family = chosenFamily(instrument);
+    const convert = converts(original, part);
+    if (!part) {
+      // A part that would be re-engraved must never be drawn from the wrong music.
+      if (convert) {throw new Error(`Não foi possível identificar a parte “${original.name}” sem ambiguidade.`);}
+      unmatched.push(original);
+      continue;
+    }
     if (family === "trumpet") {legacyTrumpets.set(part.ordinal, original);}
-    choices.push({ ordinal: part.ordinal, name: original.name, instrument: original.instrument, ...(convert ? { fingerings: true } : {}) });
+    choices.push({ ordinal: part.ordinal, name: original.name, instrument, ...(convert ? { fingerings: true } : {}) });
     if (!convert) {
       untouched.set(part.ordinal, original);
       continue;
@@ -47,5 +113,5 @@ export function positionConversionParts(
       fingering: { ...override.fingering, enabled: true, notation: "positions" },
     };
   }
-  return { profile: { ...profile, parts: overrides }, choices, untouched, legacyTrumpets };
+  return { profile: { ...profile, parts: overrides }, choices, untouched, unmatched, legacyTrumpets };
 }

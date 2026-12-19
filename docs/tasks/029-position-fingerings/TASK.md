@@ -171,6 +171,30 @@ o leitor e a impressão só mostram o pirata antigo do próprio caderninho.
   O lint geral das Functions aponta linhas longas já presentes em
   `functions/test/siteAdministration.test.ts`.
 
+### Envios antigos (teste em staging de `carnaval-bh/2026`)
+
+A conversão do caderninho em staging recusou 119 partituras com «parte
+ambígua». Esses envios antigos guardam rótulos do exportador anterior
+(«pete pirata», «bombardino») em vez dos nomes das partes do arquivo
+(«PETE PIRATA», «Euphonium», «Trompete em B♭»). Além disso, gravam o
+trompete e o trombone com pirata sob o instrumento simples, indicando o
+pirata só no nome.
+
+- O pareamento segue esta ordem: nome exato; nome sem diferenças de
+  maiúsculas, acentos e separadores; instrumento detectado na parte do
+  arquivo. Cada etapa aceita só pares únicos dos dois lados.
+- As partes que serão convertidas são pareadas primeiro. Assim, um
+  «pete pirata» derivado do único trompete do arquivo fica com essa
+  parte, e o trompete simples é copiado sem mudanças.
+- Uma parte salva com «pirata» no nome e instrumento `trompete` ou
+  `trombone` é tratada como pirata. O trombone continua sem conversão,
+  salvo quando a notação salva é de pistos.
+- Partes fora da conversão que não encontram par são copiadas com seus
+  arquivos; só uma parte a converter sem par único interrompe a partitura.
+- Uma simulação com as 119 versões fixadas e as partes dos `.mscz`
+  pareou todas: 303 partes a converter e 22 cópias sem par. Ainda falta
+  repetir a conversão no localhost contra staging, com o motor real.
+
 ## Validação
 
 - Plugin: `node --test plugin/tests/*.test.mjs` e

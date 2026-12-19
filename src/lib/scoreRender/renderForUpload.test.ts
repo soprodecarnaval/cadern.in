@@ -54,7 +54,7 @@ describe("profileWithChoices", () => {
 });
 
 describe("renderForUpload with the preview session", () => {
-  it("copies the saved untouched parts and arrangement, keeping the legacy trumpet beside the new one", async () => {
+  it("copies the saved untouched and unmatched parts and arrangement, keeping the legacy trumpet beside the new one", async () => {
     const storage = (name: string) => ({ path: name, url: `https://example.test/${name}` });
     const trumpet = { name: "Trompete", instrument: "trompete pirata" as const,
       svg: [storage("old-trumpet.svg")], midi: storage("old-trumpet.midi") };
@@ -62,6 +62,7 @@ describe("renderForUpload with the preview session", () => {
     const flute = { name: "Flauta", instrument: "flauta" as const,
       svg: [storage("old-flute.svg")], midi: storage("old-flute.midi"),
       playback: { midi: storage("flute-playback.midi"), timing: storage("flute-timing.json") } };
+    const sax = { name: "sax alto", instrument: "sax alto" as const, svg: [storage("old-sax.svg")], midi: storage("old-sax.midi") };
     const getPages = vi.fn(() => Promise.resolve({ revision: 1, pageCount: 1 }));
     const renderArrangement = vi.fn();
     const session = {
@@ -86,6 +87,7 @@ describe("renderForUpload with the preview session", () => {
         origin,
         original: { midi: storage("old-score.midi"), arrangement: { svg: [storage("old-arrangement.svg")] } },
         untouched: new Map([[2, flute]]),
+        unmatched: [sax],
         legacyTrumpets: new Map([[1, trumpet]]),
       },
       openSession: {
@@ -104,6 +106,11 @@ describe("renderForUpload with the preview session", () => {
     expect(await parsed.fileMap.get(newTrumpet.svg[0])?.text()).toBe("<svg>new trumpet</svg>");
     expect(await parsed.fileMap.get(keptFlute.svg[0])?.text()).toBe(flute.svg[0].url);
     expect(await parsed.fileMap.get(keptFlute.playback!.timing)?.text()).toBe(flute.playback.timing.url);
+    const keptSax = parsed.parts.find(({ name }) => name === sax.name)!;
+    expect(keptSax).toMatchObject({ instrument: "sax alto", basename: "Eva-sax alto" });
+    expect(await parsed.fileMap.get(keptSax.svg[0])?.text()).toBe(sax.svg[0].url);
+    expect(await parsed.fileMap.get(keptSax.midi)?.text()).toBe(sax.midi.url);
+    expect(parsed.parts.map(({ name }) => name)).toEqual(["Trompete", "sax alto", "Flauta"]);
     expect(await parsed.fileMap.get(parsed.arrangement!.svg[0])?.text()).toBe(storage("old-arrangement.svg").url);
     expect(await parsed.fileMap.get("midi")?.text()).toBe(storage("old-score.midi").url);
   });

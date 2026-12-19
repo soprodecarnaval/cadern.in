@@ -45,6 +45,18 @@ async function keepFile(files: Map<string, File>, asset: PartData["midi"], key: 
   return key;
 }
 
+/** A saved part's files under the new revision's names. */
+async function keepUntouched(files: Map<string, File>, basename: string, original: PartData, signal?: AbortSignal) {
+  const svg = await Promise.all(original.svg.map((asset, i) =>
+    keepFile(files, asset, `parts/${basename}-${i + 1}.svg`, signal)));
+  const midi = await keepFile(files, original.midi, `parts/${basename}.midi`, signal);
+  const playback = await keepPlayback(files, basename, original.playback, signal);
+  return {
+    part: { svg, midi, ...(playback ? { playback } : {}) },
+    metajson: { svg: svg.map((key) => key.split("/").at(-1)!), midi: `${basename}.midi` },
+  };
+}
+
 async function keepPlayback(
   files: Map<string, File>, stem: string, playback: PartData["playback"], signal?: AbortSignal, folder = "playback",
 ): Promise<ParsedPlayback | undefined> {
@@ -129,6 +141,8 @@ export type RenderOptions = {
     origin: FingeringOrigin;
     original: Pick<ScoreRevisionDoc, "midi" | "arrangement">;
     untouched: ReadonlyMap<number, PartData>;
+    /** Saved parts with no part in the catalog, copied as they are. */
+    unmatched?: readonly PartData[];
     legacyTrumpets: ReadonlyMap<number, PartData>;
   };
   /** A library created with `libraryOptionsFor(profile)`; created (and disposed) here when absent. */
@@ -240,10 +254,11 @@ export async function renderForUpload(
       const tags = session.importInfo.metaTags;
       const stem = fileName.replace(/\.(mscz|mscx)$/i, "");
       const title = safeFilename((options.metadata ? options.metadata.title : tags.workTitle)?.trim() || stem);
-      const basenames = buildPartBasenames(
-        title,
-        chosen.map(({ part, instrument }) => ({ id: part.id, instrument })),
-      );
+      const kept = (options.conversion?.unmatched ?? []).map((original, index) => ({ id: `kept-${index}`, original }));
+      const basenames = buildPartBasenames(title, [
+        ...chosen.map(({ part, instrument }) => ({ id: part.id, instrument })),
+        ...kept.map(({ id, original }) => ({ id, instrument: original.instrument })),
+      ]);
       const fileMap = new Map<string, File>();
       const parts: ParsedPart[] = [];
       const reportParts: PartRenderReport[] = [];
@@ -259,14 +274,9 @@ export async function renderForUpload(
           ? { origin: options.conversion.origin, svg: legacy.svg, midi: legacy.midi, ...(legacy.playback ? { playback: legacy.playback } : {}) }
           : undefined;
         if (untouched) {
-          const svg = await Promise.all(untouched.svg.map((asset, i) =>
-            keepFile(fileMap, asset, `parts/${basename}-${i + 1}.svg`, signal)));
-          const midi = await keepFile(fileMap, untouched.midi, `parts/${basename}.midi`, signal);
-          const playback = await keepPlayback(fileMap, basename, untouched.playback, signal);
-          parts.push({ name, basename, instrument: untouched.instrument, svg, midi,
-            ...(playback ? { playback } : {}), ...(legacyTrumpet ? { legacyTrumpet } : {}) });
-          metajsonParts.push({ name, instrument: untouched.instrument,
-            svg: svg.map((key) => key.split("/").at(-1)!), midi: `${basename}.midi` });
+          const copied = await keepUntouched(fileMap, basename, untouched, signal);
+          parts.push({ name, basename, instrument: untouched.instrument, ...copied.part, ...(legacyTrumpet ? { legacyTrumpet } : {}) });
+          metajsonParts.push({ name, instrument: untouched.instrument, ...copied.metajson });
           continue;
         }
         const view = { kind: "part" as const, partId: part.id };
@@ -320,6 +330,19 @@ export async function renderForUpload(
           warnings: [...warnings, ...midi.warnings],
           transform: transforms.get(part.id) ?? null,
         });
+      }
+
+      for (const { id, original } of kept) {
+        const basename = basenames.get(id)!;
+        const copied = await keepUntouched(fileMap, basename, original, signal);
+        parts.push({ name: original.name, basename, instrument: original.instrument, ...copied.part });
+        metajsonParts.push({ name: original.name, instrument: original.instrument, ...copied.metajson });
+      }
+      if (kept.length) {
+        const sorted = parts.map((part, index) => ({ part, meta: metajsonParts[index] }))
+          .sort((a, b) => comparePartsByInstrument(a.part, b.part));
+        parts.splice(0, parts.length, ...sorted.map(({ part }) => part));
+        metajsonParts.splice(0, metajsonParts.length, ...sorted.map(({ meta }) => meta));
       }
 
       if (options.conversion) {

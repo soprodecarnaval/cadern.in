@@ -3,7 +3,7 @@
 import type { FormattingProfile, PartFormatting } from "../../../../types/formattingProfile";
 import type { Instrument } from "../../../../types/instrument";
 import type { Part, PlaybackFrame } from "../../../lib/browserScore/types";
-import { chosenFamily, guessInstrument, mapInstrumentId, pirataInstrument, sameInstrumentFamily } from "../../../lib/instruments";
+import { chosenFamily, detectPartInstrument, pirataInstrument } from "../../../lib/instruments";
 import type { SheetLayoutResult, Warning } from "../../../lib/browserScore/types";
 import type { RenderProgress } from "../../../lib/scoreRender/renderForUpload";
 import type { PartChoice } from "../../../lib/scoreRender/renderForUpload";
@@ -70,13 +70,7 @@ export type PartRow = {
 export function partRows(parts: readonly Pick<Part, "ordinal" | "name" | "instruments">[]): PartRow[] {
   return parts.map((part) => {
     const first = part.instruments[0];
-    const names = [part.name, first?.longName, first?.shortName];
-    const byId = first ? (mapInstrumentId(first.id, names) ?? (first.soundId ? mapInstrumentId(first.soundId, names) : null)) : null;
-    // Only the part's own name: the instrument names are the reused staff's.
-    const byName = guessInstrument([part.name]);
-    const overridden = !!byId && !!byName && !sameInstrumentFamily(byId, byName);
-    const guess = byId ? null : guessInstrument(names);
-    const base = overridden ? byName : (byId ?? guess);
+    const { instrument: base, byId, guessed, overridden } = detectPartInstrument(part);
     const family = base ? chosenFamily(base) : null;
     const fingeringsAvailable = !!family;
     return {
@@ -84,8 +78,8 @@ export function partRows(parts: readonly Pick<Part, "ordinal" | "name" | "instru
       name: part.name,
       museScoreInstrument: first ? [first.longName, first.id || first.soundId].filter(Boolean).join(" · ") : "—",
       instrument: base ? pirataInstrument(base, fingeringsAvailable) : null,
-      guessed: !byId && !!guess,
-      ...(overridden ? { idInstrument: byId } : {}),
+      guessed,
+      ...(overridden && byId ? { idInstrument: byId } : {}),
       fingeringsAvailable,
       fingerings: fingeringsAvailable,
       family,

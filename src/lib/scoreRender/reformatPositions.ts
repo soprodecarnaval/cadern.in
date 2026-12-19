@@ -39,7 +39,7 @@ export async function reformatPositions(
         signal,
         metadata,
         legacyPartPages: source.partPages,
-        conversion: { origin: mode, original: revision, untouched: plan.untouched, legacyTrumpets: plan.legacyTrumpets },
+        conversion: { origin: mode, original: revision, untouched: plan.untouched, unmatched: plan.unmatched, legacyTrumpets: plan.legacyTrumpets },
         openSession: { session, catalog, renderer: library.renderer, useProfile: (next) => { profile = next; } },
       });
       return { kind: "rendered", parsed };
