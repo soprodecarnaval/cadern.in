@@ -1,0 +1,41 @@
+@import "../../styles/tokens.css";
+
+/* Text tabs with the same yellow selection inside and outside modals. */
+:is(.brand-modal .nav-tabs, .ds-tabs.nav-tabs) {
+  --bs-nav-tabs-border-width: 0;
+  --bs-nav-link-padding-x: 10px;
+  --bs-nav-link-padding-y: 2px;
+  --bs-nav-link-color: var(--ds-ink);
+  --bs-nav-link-hover-color: var(--ds-ink);
+  gap: var(--ds-space-2);
+}
+
+:is(.brand-modal .nav-tabs, .ds-tabs.nav-tabs) .nav-link {
+  border-radius: 6px;
+  font-size: var(--ds-text);
+  font-weight: var(--ds-weight-action);
+}
+
+:is(.brand-modal .nav-tabs, .ds-tabs.nav-tabs) .nav-link:hover {
+  text-decoration: underline;
+}
+
+:is(.brand-modal .nav-tabs, .ds-tabs.nav-tabs) .nav-link.active {
+  color: var(--ds-ink);
+  background: var(--ds-yellow);
+  text-decoration: none;
+}
+
+.ds-tabs.nav-tabs .nav-link.active { font-weight: var(--ds-weight-heading); }
+
+:is(.brand-modal .nav-tabs, .ds-tabs.nav-tabs) .nav-link:focus-visible {
+  box-shadow: none;
+  outline: var(--ds-border) solid var(--ds-ink);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :is(.brand-modal .nav-tabs, .ds-tabs.nav-tabs) .nav-link.active {
+    text-decoration: underline;
+  }
+}

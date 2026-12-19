@@ -1,6 +1,7 @@
 @import "../../styles/tokens.css";
 @import "./Button.css";
 @import "./Input.css";
+@import "./Tabs.css";
 
 /* The homepage's look for Bootstrap modals: add `className="brand-modal"` to
    a <Modal>. Type follows the design: Bold titles, Medium buttons and tabs,
@@ -64,36 +65,9 @@
   box-shadow: none;
 }
 
-/* Tabs: plain text, centred, the active one highlighted in yellow. */
-
 .brand-modal .nav-tabs {
-  --bs-nav-tabs-border-width: 0;
-  --bs-nav-link-padding-x: 10px;
-  --bs-nav-link-padding-y: 2px;
-  --bs-nav-link-color: var(--ds-ink);
-  --bs-nav-link-hover-color: var(--ds-ink);
   justify-content: center;
-  gap: 8px;
   margin-bottom: 20px !important;
-}
-
-.brand-modal .nav-tabs .nav-link {
-  border-radius: 6px;
-  font-size: var(--ds-text);
-  font-weight: var(--ds-weight-action);
-}
-
-.brand-modal .nav-tabs .nav-link:hover {
-  text-decoration: underline;
-}
-
-.brand-modal .nav-tabs .nav-link.active {
-  color: var(--ds-ink);
-  background: var(--ds-yellow);
-}
-
-.brand-modal .nav-tabs .nav-link.active:hover {
-  text-decoration: none;
 }
 
 .brand-modal .alert {

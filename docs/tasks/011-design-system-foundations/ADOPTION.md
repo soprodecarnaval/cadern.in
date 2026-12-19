@@ -32,6 +32,7 @@ reconcile detailed component inventory before closing task 011.
 - `Select`: React Bootstrap `FormSelect` props/ref, preserving `Form.Group` context with shared field styling.
 - `List`: React Bootstrap `ListGroup` surface with `List.Item`; shared borders and yellow active/hover states.
 - `Modal`: React Bootstrap Modal props with branded surface; `.Header`, `.Title`, `.Body`, `.Footer` reuse Bootstrap primitives. Retains focus trap, Escape and restoration behavior.
+- `Tabs.css`: estilo das abas de texto do React Bootstrap `Tabs`, com `className="ds-tabs"` fora de modais. A aba selecionada usa o mesmo amarelo da conta e da autenticação. Veja `Atoms/Reference`.
 - Navigation links remain anchors/router links, using shared tokens/classes as appropriate. Do not turn navigation into button callbacks.
 - `src/styles/tokens.css`: shared `--ds-*` palette, type, spacing, border, radius and focus values. Existing `brand-modal` and landing aliases bridge older components during adoption.
 

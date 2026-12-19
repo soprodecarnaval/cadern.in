@@ -1,10 +1,12 @@
+import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fn, userEvent, waitFor, within } from "@storybook/test";
-import type { AdminScore } from "../../../../functions/src/siteAdminData";
+import type { AdminProject, AdminScore } from "../../../../functions/src/siteAdminData";
 import { SiteAdminPageView } from "./SiteAdminPageView";
 
 const date = Date.UTC(2026, 10, 18, 12);
 const project = { id: "banda-do-coreto", name: "Banda do Coreto" };
+const projectRow: AdminProject = { ...project, slug: project.id, ownerName: "Lia Campos", members: 8, date };
 const march: AdminScore = {
   id: "par_108", name: "Marcha da Manhã", composer: "Lia Campos", date, project,
   published: true, versions: 4, forkedFrom: null,
@@ -22,6 +24,7 @@ const meta = {
   args: {
     section: "scores",
     state: { status: "ready", data: { section: "scores", rows: [march, choro] } },
+    onSectionChange: fn(),
     onRetry: fn(),
   },
 } satisfies Meta<typeof SiteAdminPageView>;
@@ -31,8 +34,8 @@ type Story = StoryObj<typeof meta>;
 export const Scores: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("link", { name: "Partituras" })).toHaveAttribute("aria-current", "page");
-    await expect(canvas.getByRole("link", { name: "Projetos" })).toHaveAttribute("href", "/admin?secao=projetos");
+    await expect(canvas.getByRole("tab", { name: "Partituras" })).toHaveAttribute("aria-selected", "true");
+    await expect(canvas.getByRole("tabpanel", { name: "Partituras" })).toBeVisible();
     const search = canvas.getByRole("searchbox");
     await userEvent.type(search, "manha");
     await expect(canvas.getByRole("rowheader", { name: /Marcha da Manhã/ })).toBeVisible();
@@ -53,6 +56,30 @@ export const Scores: Story = {
     await waitFor(() => expect(dialog.getByText("Choro da Ladeira (original) (par_099) · versão 2")).toBeVisible());
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(details).toHaveFocus());
+  },
+};
+
+export const SwitchSections: Story = {
+  render: function Render(args) {
+    const [section, setSection] = useState(args.section);
+    return <SiteAdminPageView {...args} section={section} onSectionChange={setSection}
+      state={section === "projects" ? {
+        status: "ready", data: { section, rows: [projectRow] },
+      } : { status: "loading" }} />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tabs = within(canvas.getByRole("tablist", { name: "Seções da administração" }));
+    tabs.getByRole("tab", { name: "Partituras" }).focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const projects = tabs.getByRole("tab", { name: "Projetos" });
+    await expect(projects).toHaveFocus();
+    await expect(projects).toHaveAttribute("aria-selected", "true");
+    const panel = canvas.getByRole("tabpanel", { name: "Projetos" });
+    await expect(projects).toHaveAttribute("aria-controls", panel.id);
+    await expect(within(panel).getByRole("cell", { name: "Lia Campos" })).toBeVisible();
+    await userEvent.click(tabs.getByRole("tab", { name: "Usuários" }));
+    await expect(canvas.getByRole("tabpanel", { name: "Usuários" })).toBeVisible();
   },
 };
 
@@ -83,9 +110,18 @@ export const Pagination: Story = {
 export const Projects: Story = {
   args: {
     section: "projects",
-    state: { status: "ready", data: { section: "projects", rows: [{
-      ...project, slug: project.id, members: 8, date,
-    }] } },
+    state: { status: "ready", data: { section: "projects", rows: [
+      projectRow,
+      { ...projectRow, id: "sem-dono", name: "Projeto sem dono", slug: "sem-dono", ownerName: null },
+    ] } },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("columnheader", { name: "Dono" })).toBeVisible();
+    await expect(canvas.getByRole("cell", { name: "Não informado" })).toBeVisible();
+    await userEvent.type(canvas.getByRole("searchbox"), "lia");
+    await expect(canvas.getByRole("cell", { name: "Lia Campos" })).toBeVisible();
+    await expect(canvas.queryByRole("rowheader", { name: /Projeto sem dono/ })).not.toBeInTheDocument();
   },
 };
 export const Songbooks: Story = {
@@ -124,6 +160,6 @@ export const Denied: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
     await expect(canvas.queryByRole("table")).not.toBeInTheDocument();
-    await expect(canvas.queryByRole("navigation")).not.toBeInTheDocument();
+    await expect(canvas.queryByRole("tablist")).not.toBeInTheDocument();
   },
 };
