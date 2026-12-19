@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup: novas versões do caderninho</title>
+<style>
+  :root {
+    --ds-yellow: #fcee21; --ds-ink: #000; --ds-paper: #fff; --ds-muted: #b3b3b3;
+    --ds-surface-disabled: #f2f2f2; --ds-text-secondary: #555; --ds-invalid: #b02a37;
+    --ds-font: "Inter", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--ds-font); font-weight: 300; font-size: 18px; color: var(--ds-ink); background: #fafafa; }
+  .controls { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 10px 16px; background: var(--delta-surface, #eee); color: var(--delta-fg, #000); font-size: 13px; border-bottom: 1px solid var(--delta-border, #ccc); }
+  .controls b { margin-right: 4px; }
+  .controls button { font: inherit; font-size: 13px; padding: 3px 10px; border-radius: 6px; border: 1px solid var(--delta-border, #999);
+    background: var(--delta-elevated, #fff); color: var(--delta-fg, #000); cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--delta-accent, #333); color: #fff; border-color: transparent; }
+  .stage { position: relative; margin: 16px auto; max-width: 1000px; min-height: 900px; background: var(--ds-paper); border: 1px solid #ddd; overflow: hidden; transition: max-width .2s; }
+  .stage.narrow { max-width: 390px; }
+
+  /* Page behind the modal */
+  .page { padding: 24px 32px; }
+  .crumb { font-size: 16px; color: var(--ds-text-secondary); margin-bottom: 8px; }
+  h1 { display: inline; font-size: 32px; font-weight: 700; margin: 0 8px 0 0; }
+  .muted { color: var(--ds-text-secondary); }
+  .small { font-size: 16px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+  .btn { font: inherit; font-weight: 500; font-size: 16px; border-radius: 8px; padding: 4px 14px; cursor: pointer;
+    border: 2px solid var(--ds-ink); background: var(--ds-paper); color: var(--ds-ink); }
+  .btn.primary { background: var(--ds-yellow); border-color: var(--ds-yellow); }
+  .btn.primary:hover { background: var(--ds-ink); color: var(--ds-yellow); border-color: var(--ds-ink); }
+  .btn:focus-visible, a:focus-visible { outline: 3px solid var(--ds-ink); outline-offset: 3px; }
+  .btn[disabled] { background: #eee; border-color: #eee; color: #777; cursor: default; }
+  .btn.lg { font-size: 18px; padding: 8px 28px; }
+  .badge { display: inline-block; font-size: 14px; font-weight: 500; padding: 1px 8px; border-radius: 999px; border: 2px solid var(--ds-ink); background: var(--ds-yellow); }
+  .badge.muted-b { background: var(--ds-surface-disabled); border-color: var(--ds-muted); color: var(--ds-text-secondary); }
+  table.contents { width: 100%; border-collapse: collapse; font-size: 16px; }
+  table.contents td { padding: 6px 4px; border-bottom: 1px solid #e5e5e5; }
+  .page a { color: inherit; }
+  .annot { display: inline-block; margin-left: 8px; font-size: 12px; font-family: system-ui; color: #a15c00; background: #fff4d6; border: 1px dashed #d69a00; padding: 1px 6px; border-radius: 4px; vertical-align: middle; }
+
+  /* Modal (brand-modal) */
+  .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.5); display: flex; justify-content: center; align-items: flex-start; padding: 48px 16px; }
+  .backdrop[hidden] { display: none; }
+  .modal { width: 100%; max-width: 800px; background: var(--ds-paper); border: 3px solid var(--ds-ink); border-radius: 14px; }
+  .narrow .backdrop { padding: 12px 8px; }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 28px 14px; border-bottom: 2px solid var(--ds-ink); }
+  .modal-title { font-size: 24px; font-weight: 700; line-height: 30px; margin: 0; }
+  .close { border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; padding: 0 4px; }
+  .modal-body { padding: 20px 28px 8px; }
+  .narrow .modal-body, .narrow .modal-header, .narrow .modal-footer { padding-left: 16px; padding-right: 16px; }
+  .intro { font-size: 16px; margin: 0 0 16px; }
+  ul.updates { list-style: none; margin: 0; padding: 0; }
+  li.update { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; align-items: start; padding: 14px 0; border-top: 1px solid #ddd; }
+  li.update:last-child { border-bottom: 1px solid #ddd; }
+  .title { font-weight: 500; }
+  .title .num { color: var(--ds-text-secondary); font-weight: 300; margin-right: 6px; }
+  .versions { grid-column: 1; display: grid; grid-template-columns: auto auto 1fr; gap: 2px 10px; font-size: 16px; align-items: baseline; margin-top: 4px; }
+  .versions .lbl { color: var(--ds-text-secondary); }
+  .versions a { color: var(--ds-ink); text-decoration: underline; font-weight: 500; white-space: nowrap; }
+  .versions .meta { color: var(--ds-text-secondary); }
+  .note { grid-column: 1; font-size: 16px; color: var(--ds-text-secondary); margin: 4px 0 0; border-left: 3px solid var(--ds-yellow); padding-left: 8px; }
+  .action { grid-column: 2; grid-row: 1 / span 3; align-self: center; text-align: right; min-width: 120px; }
+  .narrow li.update { grid-template-columns: 1fr; }
+  .narrow .versions { grid-template-columns: auto 1fr; }
+  .narrow .versions .meta { grid-column: 2; }
+  .narrow .action { grid-column: 1; grid-row: auto; text-align: left; }
+  .done { font-size: 16px; font-weight: 500; }
+  .done::before { content: "✓ "; }
+  .error { font-size: 15px; color: var(--ds-invalid); margin-top: 4px; }
+  li.update.updated .versions, li.update.updated .note { opacity: .55; }
+  .modal-footer { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 12px 28px 28px; }
+  .footer-note { font-size: 15px; color: var(--ds-text-secondary); margin: 0; flex: 1 1 260px; }
+  .empty { text-align: center; padding: 24px 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  .check { grid-column: 1; grid-row: 1 / span 3; padding-top: 3px; }
+  .check input { width: 22px; height: 22px; accent-color: var(--ds-ink); cursor: pointer; }
+  .check input:focus-visible { outline: 3px solid var(--ds-ink); outline-offset: 2px; }
+  li.update { grid-template-columns: auto 1fr !important; column-gap: 14px; }
+  li.update > .body { grid-column: 2; }
+  li.update.selected { background: #fffbd1; box-shadow: -8px 0 0 #fffbd1, 8px 0 0 #fffbd1; }
+  li.update.flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { background: var(--ds-yellow); } }
+  .badge-btn { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; }
+  .badge-btn:focus-visible { outline: 3px solid var(--ds-ink); outline-offset: 2px; border-radius: 999px; }
+  .alert { font-size: 16px; border-radius: 10px; padding: 10px 14px; margin: 0 0 14px; }
+  .alert.ok { background: #e9f7e9; }
+  .alert.err { background: #fbe9eb; color: var(--ds-invalid); }
+  .selcount { font-size: 15px; color: var(--ds-text-secondary); margin: 0; flex: 1 1 200px; }
+  .note-field { padding: 8px 28px 0; }
+  .narrow .note-field { padding-left: 16px; padding-right: 16px; }
+  .note-field label { display: block; font-weight: 500; margin-bottom: 4px; }
+  .note-field input { width: 100%; font: inherit; font-size: 18px; font-weight: 300; padding: 8px 12px;
+    border: 3px solid var(--ds-ink); border-radius: 12px; }
+  .note-field input::placeholder { color: #6c6c6c; }
+  .note-field input:focus { outline: none; box-shadow: 4px 4px 0 var(--ds-ink); transform: translateY(-3px); }
+  .note-field input:disabled { background: var(--ds-surface-disabled); border-color: var(--ds-muted); }
+  .hint { margin: 4px 0 0; }
+  .footer-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="controls" role="toolbar" aria-label="Estados do mockup">
+  <b>Estado:</b>
+  <button data-state="closed">Página (fechado)</button>
+  <button data-state="default" aria-pressed="true">Aberto, nada marcado</button>
+  <button data-state="some">2 marcadas</button>
+  <button data-state="pending">Salvando…</button>
+  <button data-state="error">Erro</button>
+  <button data-state="saved">Salvo, 1 restante</button>
+  <button data-state="all">Todas atualizadas</button>
+  <span style="width:16px"></span>
+  <b>Largura:</b>
+  <button data-width="wide" aria-pressed="true">Larga</button>
+  <button data-width="narrow">Celular</button>
+</div>
+
+<div class="stage" id="stage">
+  <div class="page">
+    <div class="crumb">projetos › Bloco Exemplo › Carnaval 2027</div>
+    <h1>Carnaval 2027</h1><span class="muted" id="rev">versão #12</span>
+    <div class="toolbar">
+      <button class="btn">Duplicar</button>
+      <button class="btn">Editar</button>
+      <button class="btn">Despublicar</button>
+      <button class="btn primary" data-open="">Novas versões (<span id="count">3</span>)</button>
+      <span class="annot">era “Atualizar todas (3)”, que salvava direto</span>
+    </div>
+    <table class="contents" id="contents"></table>
+    <p class="small muted" style="margin-top:8px"><span class="annot" style="margin:0">“nova versão” agora abre o modal nessa partitura; o botão “atualizar” da linha saiu</span></p>
+  </div>
+
+  <div class="backdrop" id="backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+      <div class="modal-header">
+        <h2 class="modal-title" id="mt">Partituras com nova versão</h2>
+        <button class="close" data-close="" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="alert"></div>
+        <p class="intro" id="intro">Abra as duas versões para comparar e marque as que quer atualizar. Os links abrem em outra aba.</p>
+        <ul class="updates" id="list"></ul>
+      </div>
+      <div class="note-field" id="notefield">
+        <label for="note" class="small">O que mudou nesta versão? (opcional)</label>
+        <input id="note" type="text" autocomplete="off">
+        <p class="small muted hint" id="notehint"></p>
+      </div>
+      <div class="modal-footer">
+        <p class="selcount" id="selcount" aria-live="polite"></p>
+        <div class="footer-actions" id="actions"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const items = [
+  { id: "a", num: 2, title: "Cidade Maravilhosa", composer: "André Filho",
+    pinned: { label: "v3", date: "12/02/2026", by: "ana" },
+    latest: { label: "v5", date: "03/12/2026", by: "bruno", behind: 2,
+      note: "Corrige a nota do trompete no compasso 18; troca a introdução." } },
+  { id: "b", num: 3, title: "Mamãe Eu Quero", composer: "Vicente Paiva",
+    pinned: { label: "v1", date: "20/01/2026", by: "carla" },
+    latest: { label: "v2", date: "10/12/2026", by: "carla", behind: 1, kind: "reformat", note: "" } },
+  { id: "c", num: 4, title: "Ó Abre Alas (arr. metais)", composer: "Chiquinha Gonzaga",
+    pinned: { label: "outro-bloco/v4", date: "05/11/2025", by: "dani" },
+    latest: { label: "outro-bloco/v7", date: "14/12/2026", by: "edu", behind: 3,
+      note: "Nova parte de tuba; revisão geral das dinâmicas." } },
+];
+let rev, updated, selected, phase, lastSaved, open;
+const $ = (id) => document.getElementById(id);
+
+function setState(s) {
+  $("note").value = s === "some" || s === "pending" || s === "error" ? "Correções para o ensaio de janeiro" : "";
+  rev = 12; updated = new Set(); selected = new Set(); phase = "idle"; lastSaved = []; open = s !== "closed";
+  if (s === "some" || s === "pending" || s === "error") { selected = new Set(["a", "c"]); }
+  if (s === "pending") phase = "pending";
+  if (s === "error") phase = "error";
+  if (s === "saved") { updated = new Set(["a", "c"]); rev = 13; lastSaved = ["a", "c"]; phase = "saved"; }
+  if (s === "all") { updated = new Set(["a", "b", "c"]); rev = 13; lastSaved = ["a", "b", "c"]; phase = "saved"; }
+  document.querySelectorAll("[data-state]").forEach(b => b.setAttribute("aria-pressed", b.dataset.state === s));
+  render();
+}
+
+function render() {
+  const remaining = items.filter(i => !updated.has(i.id));
+  $("backdrop").hidden = !open;
+  $("count").textContent = remaining.length;
+  document.querySelector("[data-open]").hidden = remaining.length === 0;
+  $("rev").textContent = `versão #${rev}`;
+
+  $("contents").innerHTML = `<tr><td class="muted" style="width:40px">1</td><td><a href="#">Abre-alas</a></td><td class="muted">Chiquinha Gonzaga</td><td style="text-align:right"><span class="muted small">v2</span></td></tr>`
+    + items.map(i => {
+      const done = updated.has(i.id);
+      return `<tr><td class="muted">${i.num}</td><td><a href="#">${i.title}</a></td><td class="muted">${i.composer}</td><td style="text-align:right">`
+        + (done ? "" : `<button class="badge-btn" data-open="${i.id}"><span class="badge">nova versão</span></button> `)
+        + `<span class="muted small">${done ? i.latest.label : i.pinned.label}</span></td></tr>`;
+    }).join("");
+
+  const saving = phase === "pending";
+  const titles = (ids) => ids.map(id => items.find(i => i.id === id).title).join(", ");
+  $("alert").innerHTML =
+    phase === "saved" ? `<p class="alert ok" role="status">✓ Caderninho salvo como versão #${rev}: ${titles(lastSaved)}.</p>`
+    : phase === "error" ? `<p class="alert err" role="alert">Não foi possível salvar. Nada foi alterado; tente de novo.</p>` : "";
+  $("intro").hidden = remaining.length === 0;
+
+  $("list").innerHTML = remaining.map(i => {
+    const sel = selected.has(i.id);
+    const kind = i.latest.kind === "reformat" ? ` <span class="badge muted-b">só reformatação</span>` : "";
+    const behind = i.latest.behind > 1 ? ` · ${i.latest.behind} versões depois` : "";
+    const note = i.latest.note ? `<p class="note">“${i.latest.note}”</p>` : "";
+    return `<li class="update${sel ? " selected" : ""}" id="row-${i.id}">
+      <div class="check"><input type="checkbox" id="cb-${i.id}" data-check="${i.id}" ${sel ? "checked" : ""} ${saving ? "disabled" : ""}
+        aria-describedby="v-${i.id}"></div>
+      <div class="body">
+        <label class="title" for="cb-${i.id}"><span class="num">${i.num}</span>${i.title} <span class="muted" style="font-weight:300">· ${i.composer}</span></label>${kind}
+        <div class="versions" id="v-${i.id}">
+          <span class="lbl">No caderninho</span><a href="#" target="_blank">${i.pinned.label} ↗</a><span class="meta">${i.pinned.date} · ${i.pinned.by}</span>
+          <span class="lbl">Mais recente</span><a href="#" target="_blank">${i.latest.label} ↗</a><span class="meta">${i.latest.date} · ${i.latest.by}${behind}</span>
+        </div>
+        ${note}
+      </div>
+    </li>`;
+  }).join("") + (remaining.length === 0 ? `<li class="empty muted">Todas as partituras estão na versão mais recente.</li>` : "");
+
+  const n = selected.size;
+  const auto = n ? `atualiza: ${titles([...selected])}` : "";
+  $("notefield").hidden = remaining.length === 0;
+  $("note").placeholder = auto;
+  $("note").disabled = saving;
+  $("notehint").textContent = n ? "Se ficar vazio, a nota será a do exemplo acima." : "Marque partituras para ver a nota automática.";
+  $("selcount").textContent = remaining.length === 0 ? ""
+    : n === 0 ? "Nenhuma marcada." : `${n} de ${remaining.length} marcada${n > 1 ? "s" : ""} · salva uma nova versão do caderninho.`;
+  $("actions").innerHTML = remaining.length === 0
+    ? `<button class="btn primary lg" data-close="">Fechar</button>`
+    : `<button class="btn lg" data-close="" ${saving ? "disabled" : ""}>Cancelar</button>
+       <button class="btn primary lg" data-save="" ${n === 0 || saving ? "disabled" : ""}>${saving ? "Salvando…" : n ? `Atualizar ${n}` : "Atualizar"}</button>`;
+}
+
+document.addEventListener("click", e => {
+  const s = e.target.closest("[data-state]"); if (s) { setState(s.dataset.state); return; }
+  const w = e.target.closest("[data-width]");
+  if (w) { $("stage").classList.toggle("narrow", w.dataset.width === "narrow");
+    document.querySelectorAll("[data-width]").forEach(b => b.setAttribute("aria-pressed", b === w)); }
+  if (e.target.closest("a[target=_blank]")) e.preventDefault();
+  const o = e.target.closest("[data-open]");
+  if (o) {
+    open = true; phase = "idle"; lastSaved = []; selected = new Set(); render();
+    const row = o.dataset.open && $("row-" + o.dataset.open);
+    if (row) { row.scrollIntoView({ block: "center" }); row.classList.add("flash"); $("cb-" + o.dataset.open).focus(); }
+  }
+  if (e.target.closest("[data-close]")) { $("note").value = ""; open = false; phase = "idle"; render(); }
+  if (e.target.closest("[data-save]")) {
+    phase = "pending"; render();
+    setTimeout(() => { rev++; lastSaved = [...selected]; lastSaved.forEach(id => updated.add(id));
+      selected = new Set(); $("note").value = ""; phase = "saved"; render(); }, 800);
+  }
+});
+document.addEventListener("change", e => {
+  const c = e.target.closest("[data-check]"); if (!c) return;
+  c.checked ? selected.add(c.dataset.check) : selected.delete(c.dataset.check);
+  if (phase !== "pending") phase = phase === "error" ? "error" : "idle";
+  render(); $("cb-" + c.dataset.check).focus();
+});
+setState("default");
+</script>
+</body>
+</html>
