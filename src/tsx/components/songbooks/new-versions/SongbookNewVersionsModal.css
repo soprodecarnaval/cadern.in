@@ -1,0 +1,123 @@
+@import "../../../../styles/tokens.css";
+
+.songbook-new-versions-intro {
+  font-size: var(--ds-caption);
+}
+
+.songbook-new-versions-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.songbook-new-versions-row {
+  padding: var(--ds-space-3) var(--ds-space-2);
+  border-top: 1px solid var(--ds-muted);
+  border-radius: 4px;
+  transition: background-color 0.4s;
+}
+
+.songbook-new-versions-row:last-child {
+  border-bottom: 1px solid var(--ds-muted);
+}
+
+.songbook-new-versions-title {
+  font-weight: var(--ds-weight-action);
+}
+
+/* Checked: a thin yellow wash; the box itself shows the state. */
+.songbook-new-versions-row.is-selected {
+  background: color-mix(in srgb, var(--ds-yellow) 22%, var(--ds-paper));
+}
+
+/* The row a "nova versão" badge opened; focus moves to its box too. */
+.songbook-new-versions-row.is-highlighted {
+  background: var(--ds-yellow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .songbook-new-versions-row {
+    transition: none;
+  }
+}
+
+/* Under the label, aligned with its text (box 22px + gap 12px). */
+.songbook-new-versions-details {
+  margin-left: 34px;
+  font-size: var(--ds-caption);
+}
+
+.songbook-new-versions-versions {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px var(--ds-space-3);
+  margin: var(--ds-space-1) 0 0;
+}
+
+.songbook-new-versions-versions > div {
+  display: contents;
+}
+
+.songbook-new-versions-versions dt {
+  color: var(--ds-text-secondary);
+  font-weight: var(--ds-weight-body);
+}
+
+.songbook-new-versions-versions dd {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--ds-space-3);
+  margin: 0;
+}
+
+.brand-modal .songbook-new-versions-versions a {
+  font-weight: var(--ds-weight-action);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.songbook-new-versions-note {
+  margin: var(--ds-space-1) 0 0;
+  padding-left: var(--ds-space-2);
+  border-left: var(--ds-border) solid var(--ds-yellow);
+  color: var(--ds-text-secondary);
+}
+
+.songbook-new-versions-hint {
+  margin: var(--ds-space-1) 0 0;
+  font-size: var(--ds-caption);
+}
+
+.brand-modal .modal-footer.songbook-new-versions-footer {
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.songbook-new-versions-count {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-size: var(--ds-caption);
+}
+
+/* Without the colors, a selected or highlighted row keeps a visible edge. */
+@media (forced-colors: active) {
+  .songbook-new-versions-row.is-selected,
+  .songbook-new-versions-row.is-highlighted {
+    outline: 2px solid CanvasText;
+  }
+}
+
+/* Phones: the dates go under each link. */
+@media (max-width: 575.98px) {
+  .songbook-new-versions-details {
+    margin-left: 0;
+  }
+
+  .songbook-new-versions-versions {
+    grid-template-columns: 1fr;
+  }
+
+  .songbook-new-versions-versions dd {
+    margin-bottom: var(--ds-space-1);
+  }
+}
