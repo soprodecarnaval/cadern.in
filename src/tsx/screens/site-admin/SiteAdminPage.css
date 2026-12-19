@@ -1,3 +1,5 @@
+@import "../../atoms/Tabs.css";
+
 .site-admin {
   max-width: 1160px;
   padding-top: var(--ds-space-8);
@@ -6,7 +8,6 @@
 .site-admin-intro { margin-bottom: var(--ds-space-6); }
 .site-admin-intro h1 { margin: var(--ds-space-2) 0; }
 .site-admin-eyebrow,
-.site-admin-tabs,
 .site-admin-pagination,
 .site-admin-pagination nav {
   display: flex;
@@ -28,13 +29,6 @@
   color: var(--ds-text-secondary);
 }
 .site-admin-tabs { margin-bottom: var(--ds-space-4); }
-.site-admin-tabs a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ds-space-2);
-}
-.site-admin-tabs a[aria-current="page"] { box-shadow: 2px 2px 0 var(--ds-ink); }
 
 .site-admin-panel {
   border: 1px solid var(--ds-ink);
@@ -70,7 +64,7 @@
   text-align: start;
 }
 .site-admin-scroll table[data-section="scores"] { min-width: 53rem; }
-.site-admin-scroll table[data-section="songbooks"] { min-width: 39rem; }
+.site-admin-scroll table:is([data-section="songbooks"], [data-section="projects"]) { min-width: 39rem; }
 .site-admin-scroll :is(th, td) { padding: var(--ds-space-2) var(--ds-space-3); }
 .site-admin-scroll thead th {
   background: var(--ds-surface-disabled);
@@ -126,13 +120,8 @@
   .site-admin-scroll-hint { display: block; }
 }
 @media (max-width: 575px) {
-  .site-admin-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .site-admin-tabs a { font-size: 0.875rem; }
   .site-admin-panel-heading,
   .site-admin-filters,
   .site-admin-pagination,
   .site-admin-scroll-hint { padding-inline: var(--ds-space-4); }
-}
-@media (forced-colors: active) {
-  .site-admin-tabs a[aria-current="page"] { text-decoration: underline; }
 }
