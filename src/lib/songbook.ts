@@ -129,15 +129,20 @@ export const hasNewerVersion = (item: SongbookScoreViewModel): boolean =>
   !!item.latestRevisionId &&
   item.latestRevisionId !== getScoreRevision(item).id;
 
+/** The note a re-pin saves when no one writes one: the scores it updates. */
+export const repinNote = (titles: string[]): string =>
+  `atualiza: ${titles.join(", ")}`;
+
 /**
  * The current revision's content with the given scores re-pinned to their
  * latest version — the one change editors may make (collab-flow §5.5) — and
- * a note naming them.
+ * its note: the one given, or else one naming the scores.
  */
 export function repinnedContent(
   current: SongbookRevisionContent,
   items: SongbookItemViewModel[],
   scoreIds: string[],
+  note?: string,
 ): { content: SongbookRevisionContent; note: string } {
   const pins = { ...current.pins };
   const titles: string[] = [];
@@ -153,7 +158,7 @@ export function repinnedContent(
   }
   return {
     content: { entries: current.entries, pins, covers: current.covers },
-    note: `atualiza: ${titles.join(", ")}`,
+    note: note?.trim() || repinNote(titles),
   };
 }
 

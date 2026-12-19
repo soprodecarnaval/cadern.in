@@ -162,4 +162,7 @@ O agente do fluxo registra aqui o passo atual, evidências de validação,
 decisões/desvios, bloqueios e próximo passo, nos commits de cada passo. Não
 marca a tarefa como `completed`.
 
-- Nenhum checkpoint ainda. Próximo: passo 1.
+- Implementação feita nesta checkout, a pedido de brunoro, em vez da
+  worktree separada (removida sem alterações).
+- Passo 1 concluído: `repinNote` e nota opcional em `repinnedContent`; 17
+  testes de `src/lib/songbook.test.ts` passam. Próximo: passo 2.
