@@ -314,6 +314,31 @@ export const NewerScoreRevisionSave: Story = {
     await expect(await dialog.findByText(/Caderninho salvo como versão #2/)).toBeVisible();
   },
 };
+// Saved, but reading the new version back fails: still a success, never
+// "nothing changed", which would invite saving a duplicate.
+export const NewerScoreRevisionSavedReadFails: Story = {
+  args: {
+    services: {
+      ...newerServices,
+      getSongbookRevision: (_id: string, revisionId: string) =>
+        revisionId === "book-revision-3"
+          ? Promise.reject(new Error("offline"))
+          : Promise.resolve(bookRevision),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    saveRepin.mockClear();
+    await userEvent.click(
+      await within(canvasElement).findByRole("button", { name: "Novas versões (1)" }),
+    );
+    const dialog = await newVersionsDialog();
+    await userEvent.click(await dialog.findByRole("checkbox", { name: new RegExp(score.title) }));
+    await userEvent.click(dialog.getByRole("button", { name: "Atualizar 1" }));
+    await expect(await dialog.findByText(/Caderninho salvo como versão #3/)).toBeVisible();
+    await expect(dialog.queryByText(/Nada foi alterado/)).toBeNull();
+    await expect(saveRepin).toHaveBeenCalledTimes(1);
+  },
+};
 export const NewerScoreRevisionBadge: Story = {
   args: { services: newerServices },
   play: async ({ canvasElement }) => {

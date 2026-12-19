@@ -294,7 +294,9 @@ export function SongbookManagePageView({
   // One songbook version for the scores checked in "Novas versões". Reloads
   // without the spinner, which would unmount the modal, and only resolves
   // after it: a next save must start from this version, not the one before.
-  // Resolves to the new version's number for its confirmation.
+  // Resolves to the new version's number for its confirmation. Only creating
+  // the version can fail the save: once it exists, a failed read or reload
+  // must not report "nothing changed", which would invite a duplicate.
   const handleRepin = async (scoreIds: string[], written: string) => {
     if (!currentUser) {
       throw new Error("Not signed in");
@@ -304,9 +306,15 @@ export function SongbookManagePageView({
       createdBy: currentUser.uid,
       note,
     });
-    const created = await services.getSongbookRevision(songbook.id, id);
-    setLoaded(await load(projectId, songbook.slug, revisionParam, services));
-    return created?.revisionNumber ?? revision.revisionNumber + 1;
+    const expected = revision.revisionNumber + 1;
+    try {
+      const created = await services.getSongbookRevision(songbook.id, id);
+      setLoaded(await load(projectId, songbook.slug, revisionParam, services));
+      return created?.revisionNumber ?? expected;
+    } catch {
+      refreshQuietly();
+      return expected;
+    }
   };
   const openNewVersions = (focusScoreId: string | null) =>
     setNewVersions((current) => ({

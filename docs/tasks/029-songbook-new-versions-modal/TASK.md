@@ -166,7 +166,7 @@ marca a tarefa como `completed`.
   worktree separada (removida sem alterações).
 - Passo 1 concluído: `repinNote` e nota opcional em `repinnedContent`; 17
   testes de `src/lib/songbook.test.ts` passam.
-- Passo 2 concluído: `SongbookNewVersionsModalView`, wrapper conectado e 10
+- Passo 2 concluído: `SongbookNewVersionsModalView`, wrapper conectado e 9
   stories em `Components/SongbookNewVersionsModal`.
 - Passo 3 concluído: “Novas versões (N)” e o selo “nova versão” abrem o modal;
   saem “Atualizar todas” e o “atualizar” por linha. Stories da página:
