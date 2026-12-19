@@ -33,7 +33,7 @@ export const Duplicate: Story = {
       slug: "copia-de-carnaval-2026",
       content: { entries: bookRevision.entries, pins: bookRevision.pins, covers: bookRevision.covers },
     }));
-    await expect(await body.findByText("/bloco-exemplo/copia-de-carnaval-2026/gerenciar?detalhes&editar")).toBeVisible();
+    await expect(await body.findByText("/bloco-exemplo/copia-de-carnaval-2026/editar")).toBeVisible();
   },
 };
 export const Failure: Story = {

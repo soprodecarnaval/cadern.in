@@ -32,6 +32,7 @@ export const ROUTE_PATTERNS = {
   exporterDownload: "/exportador",
   publicSongbook: "/:slug/:songbookSlug",
   songbook: "/:slug/:songbookSlug/gerenciar",
+  songbookEdit: "/:slug/:songbookSlug/editar",
   songbookScore: "/:slug/:songbookSlug/gerenciar/partituras/:scoreId",
 } as const;
 
@@ -147,12 +148,9 @@ export const publicSongbookPath = (projectSlug: string, songbookSlug: string) =>
 export const songbookPath = (projectSlug: string, songbookSlug: string) =>
   `${publicSongbookPath(projectSlug, songbookSlug)}/gerenciar`;
 
+/** The member workspace with the songbook's editor open. */
 export const songbookEditPath = (projectSlug: string, songbookSlug: string) =>
-  `${songbookPath(projectSlug, songbookSlug)}?detalhes&editar`;
-
-/** The workspace's details: the songbook's PDFs, covers and versions. */
-export const songbookDetailsPath = (projectSlug: string, songbookSlug: string) =>
-  `${songbookPath(projectSlug, songbookSlug)}?detalhes`;
+  `${publicSongbookPath(projectSlug, songbookSlug)}/editar`;
 
 /** Review for one entry's pinned revision, scoped to this songbook (009). */
 export const songbookScorePath = (

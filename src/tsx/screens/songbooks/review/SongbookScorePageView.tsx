@@ -10,7 +10,7 @@ import { commentThreads } from "../../../../lib/comments";
 import { canEditSongbook, isEditor, isReviewer } from "../../../../lib/roles";
 import { useMemberRoleValue } from "../../../../lib/useMemberRoleValue";
 import { resolveScoreMetadata } from "../../../../lib/scoreMetadata";
-import { publicSongbookPath, songbookEditPath, songbookDetailsPath } from "../../../../lib/routes";
+import { publicSongbookPath, songbookEditPath, songbookPath } from "../../../../lib/routes";
 import { buildExportDeepLink } from "../../../../../types/exportDeepLink";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
 import { uploadPath } from "../../../../lib/uploadPath";
@@ -236,7 +236,7 @@ export function SongbookScorePageView({
         <Alert variant="warning">
           Esta partitura não está mais neste caderninho.{" "}
           {projectId && songbookSlug && (
-            <Link to={songbookDetailsPath(projectId, songbookSlug)}>
+            <Link to={songbookPath(projectId, songbookSlug)}>
               Voltar ao caderninho
             </Link>
           )}
@@ -304,7 +304,7 @@ export function SongbookScorePageView({
       </div>
       <p className="text-muted mb-3">
         Fixada em{" "}
-        <Link to={songbookDetailsPath(projectId, songbookSlug)}>
+        <Link to={songbookPath(projectId, songbookSlug)}>
           {loaded.songbookTitle}
         </Link>
         {canEditSongbook(role) && (

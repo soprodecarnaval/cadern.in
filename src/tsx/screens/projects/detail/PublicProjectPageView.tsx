@@ -11,9 +11,8 @@ import {
   projectSettingsPath,
   publicSongbookPath,
   scorePath,
-  songbookDetailsPath,
-  songbookEditPath,
   songbookPath,
+  songbookEditPath,
 } from "../../../../lib/routes";
 import { buildExportDeepLink } from "../../../../../types/exportDeepLink";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
@@ -271,7 +270,7 @@ export function PublicProjectPageView({
                     </Link>
                   )}
                   {isMember && (
-                    <Link to={songbookDetailsPath(project.id, sb.slug)} size="sm" variant="secondary" className="project-icon-button"
+                    <Link to={songbookPath(project.id, sb.slug)} size="sm" variant="secondary" className="project-icon-button"
                       aria-label={`Gerenciar ${sb.title}`} title={`Gerenciar ${sb.title}`}>
                       <ManageIcon />
                     </Link>
