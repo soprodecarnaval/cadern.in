@@ -10,6 +10,7 @@ import { libraryPool, type LibraryPool } from "./scoreRender/libraryPool";
 import { reformatPositions } from "./scoreRender/reformatPositions";
 import { downloadReformatSource, fetchLegacyPages, type DownloadedSource } from "./scoreRender/reformatSource";
 import { sourceCache, type SourceCache } from "./scoreRender/sourceCache";
+import { runSmartFormatting } from "./smartFormatting";
 import { StageTimings } from "./stageTimings";
 import { resolveScoreMetadata } from "./scoreMetadata";
 import { resolveUploadTarget, type UploadTarget } from "./uploadTarget";
@@ -87,7 +88,11 @@ function services({ libraries, timings, sources, legacyPages }: Job): Conversion
             return { kind: "reused", identity: { scoreId: target.scoreId, revisionId: latest.id } };
           }
         }
-        const result = await reformatPositions(candidate.source, metadata, candidate.origin, { signal, libraries, timings, sources, legacyPages });
+        // Converted parts get the send screen's automatic adjustment: the new fingerings sit where
+        // the old layout had none, so the markings are moved off them (issue #538).
+        const result = await reformatPositions(candidate.source, metadata, candidate.origin, {
+          signal, libraries, timings, sources, legacyPages, smartFormatting: runSmartFormatting,
+        });
         if (result.kind !== "rendered") {throw new Error(`Não foi possível reformatar “${metadata.title}”.`);}
         return { kind: "rendered", candidate, parsed: result.parsed, target };
       } finally {

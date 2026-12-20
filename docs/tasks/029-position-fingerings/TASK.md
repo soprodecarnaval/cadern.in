@@ -332,6 +332,32 @@ pages` somou 1,3 s). Agora o motor é o limite: na passagem de gravação,
 a verificação leva cerca de 129 s. O `render` continua em 1,8 s por
 partitura, contra 1,2 s na primeira execução, mesmo sem baixar páginas.
 
+### Marcações sobre os piratas novos (#538)
+
+Nas partes convertidas, letras de ensaio, segno, D.S. e as casas de
+repetição apareciam por cima dos piratas novos (ex.: «Saca Rolhas»). O
+renderizador sobe cada pirata para uma faixa acima da pauta depois que o
+Verovio já posicionou as marcações, e a correção dessas colisões é feita
+à parte: na tela `Enviar`, o ajuste automático (smart formatting) roda na
+importação, escolhe tamanhos de pauta e de pirata e move as marcações da
+primeira página. A conversão não rodava o ajuste, e as páginas antigas,
+desenhadas pelo plugin, não têm ajustes manuais que sirvam.
+
+Agora a conversão roda o ajuste automático nas partes convertidas (só
+nelas) e desenha com o resultado: tamanhos como ajustes da parte e
+movimentos da primeira página como posições manuais, como a tela
+`Enviar` grava. A linha `smart formatting` mede o custo na tabela de
+tempos.
+
+Limites conhecidos, para depois:
+
+- Só a primeira página é ajustada; partes com mais de uma página mantêm
+  colisões nas seguintes.
+- O ajuste ainda prioriza o maior tamanho de pauta. Para partes com
+  pirata, a proposta é priorizar o maior tamanho do pirata (faixa maior de
+  escala do pirata, pauta mínima, talvez testar outro número de linhas),
+  numa branch seguinte.
+
 ### Próximos passos (adiados)
 
 Por ganho esperado; decidimos fazer depois:
