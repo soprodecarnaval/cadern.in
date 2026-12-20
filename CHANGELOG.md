@@ -33,6 +33,17 @@ Mudanças do cadern.in publicadas em produção, da mais recente para a mais ant
   pirata e as outras duas tinham a posição errada.
   ([#527](https://github.com/soprodecarnaval/cadern.in/pull/527))
 
+### Plugin do MuseScore
+
+- Nova versão 3.4.1 do plugin, para baixar em [cadern.in/plugin](https://cadern.in/plugin).
+- Os piratas de trombone saem certos em Mi2 (7ª), Sol4 (4ª), Lá4 (2ª) e
+  Si♭4 (1ª). ([#527](https://github.com/soprodecarnaval/cadern.in/pull/527))
+- O ajuste de página não trava mais o MuseScore em partes que não cabem numa
+  página. ([#528](https://github.com/soprodecarnaval/cadern.in/pull/528))
+- Limpar os piratas antigos não apaga mais os textos de pauta, como
+  indicações de andamento e avisos do arranjo.
+  ([#528](https://github.com/soprodecarnaval/cadern.in/pull/528))
+
 ### Administração
 
 - Em `/admin`, as abas seguem o visual do site, a lista de projetos mostra o
