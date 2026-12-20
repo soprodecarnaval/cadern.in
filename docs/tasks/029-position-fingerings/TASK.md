@@ -349,6 +349,27 @@ movimentos da primeira página como posições manuais, como a tela
 `Enviar` grava. A linha `smart formatting` mede o custo na tabela de
 tempos.
 
+Com o ajuste, a conversão de `carnaval-bh/2026` levou 1362 s (era 490 s).
+As 119 partituras receberam o ajuste, e 116 tiveram marcações movidas. O
+motor passou a ser o único limite, com cerca de 10 s por partitura:
+`smart formatting` 6,2 s, `open` 1,1 s, `render` 0,7 s (as páginas
+desenhadas pelo ajuste são reaproveitadas) e `target` 2,2 s. As leituras
+de `target` subiram de 0,1 s para 1,1 s por chamada, e envio e gravação
+também ficaram 2 a 3 vezes mais lentos, provavelmente porque o código do
+ajuste ocupa a thread principal (não medido).
+
+Em textos de duas linhas (`D.C. al Fine`), a geometria do ajuste media
+só a primeira linha: a caixa da segunda era pendurada na linha de base do
+`<text>` em vez da sua própria (`<tspan y>`), e a colisão com os piratas
+não era vista (ex.: «Alalaô»). Corrigido em `geometry.ts`.
+
+Melhorias de tempo, para depois:
+
+- Buscar o destino (`target`) da próxima partitura junto com as páginas
+  antigas, fora do caminho do motor: cerca de 260 s a menos.
+- Dois motores em paralelo, depois de medir quanto do ajuste roda no
+  worker do motor e quanto na thread principal.
+
 Limites conhecidos, para depois:
 
 - Só a primeira página é ajustada; partes com mais de uma página mantêm
