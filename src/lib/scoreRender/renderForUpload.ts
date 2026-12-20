@@ -11,6 +11,7 @@ import { METAJSON_VERSION, type Metajson } from "../../../types/metajson";
 import type { Warning as AppWarning } from "../../result";
 import type { MusicXmlExport, Part, PartCatalog, RendererInfo, PartPlayback, ScoreLibrary, ScoreSession, SheetLayoutResult, Warning } from "../browserScore/types";
 import { fetchWithRetry } from "../fetchRetry";
+import type { StageTimings } from "../stageTimings";
 import { guessInstrument, pirataInstrument } from "../instruments";
 import { packageMscx, readMsczIdentityBytes } from "../msczIdentity";
 import { buildPartBasenames, safeFilename } from "../partFiles";
@@ -147,6 +148,8 @@ export type RenderOptions = {
     unmatched?: readonly PartData[];
     legacyTrumpets: ReadonlyMap<number, PartData>;
   };
+  /** Times the files copied unchanged ("copy"), part of the render. */
+  timings?: StageTimings;
   /** A library created with `libraryOptionsFor(profile)`; created (and disposed) here when absent. */
   library?: ScoreLibrary;
   /** Creates the library when none is given (the app passes loadScoreLibrary). */
@@ -203,6 +206,7 @@ export async function renderForUpload(
   options: RenderOptions = {},
 ): Promise<{ parsed: ParsedScore; report: RenderReport }> {
   const { signal, onProgress } = options;
+  const copying = <T>(run: () => Promise<T>) => options.timings ? options.timings.time("copy", run) : run();
   if (!choices.length) {throw new Error("Choose at least one part");}
   onProgress?.({ step: "open", done: 0, total: choices.length });
   const reused = options.openSession;
@@ -276,7 +280,7 @@ export async function renderForUpload(
           ? { origin: options.conversion.origin, svg: legacy.svg, midi: legacy.midi, ...(legacy.playback ? { playback: legacy.playback } : {}) }
           : undefined;
         if (untouched) {
-          const copied = await keepUntouched(fileMap, basename, untouched, signal);
+          const copied = await copying(() => keepUntouched(fileMap, basename, untouched, signal));
           parts.push({ name, basename, instrument: untouched.instrument, ...copied.part, ...(legacyTrumpet ? { legacyTrumpet } : {}) });
           metajsonParts.push({ name, instrument: untouched.instrument, ...copied.metajson });
           continue;
@@ -336,7 +340,7 @@ export async function renderForUpload(
 
       for (const { id, original } of kept) {
         const basename = basenames.get(id)!;
-        const copied = await keepUntouched(fileMap, basename, original, signal);
+        const copied = await copying(() => keepUntouched(fileMap, basename, original, signal));
         parts.push({ name: original.name, basename, instrument: original.instrument, ...copied.part });
         metajsonParts.push({ name: original.name, instrument: original.instrument, ...copied.metajson });
       }
@@ -348,7 +352,8 @@ export async function renderForUpload(
       }
 
       if (options.conversion) {
-        fileMap.set("midi", await copyAsset(options.conversion.original.midi, `${title}.midi`, signal));
+        const original = options.conversion.original;
+        fileMap.set("midi", await copying(() => copyAsset(original.midi, `${title}.midi`, signal)));
       } else {
         const scoreMidi = await session.exportMidi({ kind: "score" }, { expectedRevision: catalog.revision, signal });
         fileMap.set("midi", new File([scoreMidi.midi], `${title}.midi`, { type: "audio/midi" }));
@@ -377,9 +382,10 @@ export async function renderForUpload(
       let arrangement: ParsedArrangement | undefined;
       const originalArrangement = options.conversion?.original.arrangement;
       if (originalArrangement) {
-        const svg = await Promise.all(originalArrangement.svg.map((asset, i) =>
-          keepFile(fileMap, asset, `arrangement/arrangement-${i + 1}.svg`, signal)));
-        const playback = await keepPlayback(fileMap, "full", originalArrangement.playback, signal, "arrangement");
+        const [svg, playback] = await copying(() => Promise.all([
+          Promise.all(originalArrangement.svg.map((asset, i) => keepFile(fileMap, asset, `arrangement/arrangement-${i + 1}.svg`, signal))),
+          keepPlayback(fileMap, "full", originalArrangement.playback, signal, "arrangement"),
+        ]));
         arrangement = { svg, ...(playback ? { playback } : {}) };
       } else if (arrangementRender) {
         const svg = arrangementRender.pages.map((markup, index) => {

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "firebase/auth";
 import type { ParsedScore } from "./parseUploadedFiles";
 import type { UploadTarget } from "./uploadTarget";
-import { uploadScore } from "./uploadScore";
+import { eachWithLimit, uploadScore } from "./uploadScore";
 import { commitScoreRevision, createScore } from "./db";
 import { ref, uploadBytes } from "firebase/storage";
 
@@ -70,5 +70,31 @@ describe("project-scoped score uploads", () => {
     expect(revision.parts[0].svg[0].path).toBe(`${base}/parts/trompete-1.svg`);
     expect(revision.parts[0].midi.path).toBe(`${base}/parts/trompete.midi`);
     expect(createScore).toHaveBeenCalledTimes(target.kind === "version" ? 0 : 1);
+  });
+});
+
+describe("eachWithLimit", () => {
+  it("runs at most the limit at once and every item once", async () => {
+    let running = 0;
+    let peak = 0;
+    const done: number[] = [];
+    await eachWithLimit([1, 2, 3, 4, 5, 6, 7], 3, async (item) => {
+      running++;
+      peak = Math.max(peak, running);
+      await new Promise((resolve) => setTimeout(resolve, item % 3));
+      running--;
+      done.push(item);
+    });
+    expect(peak).toBe(3);
+    expect(done.sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it("stops starting new items after a failure and throws it", async () => {
+    const started: number[] = [];
+    await expect(eachWithLimit([1, 2, 3, 4], 1, (item) => {
+      started.push(item);
+      return item === 2 ? Promise.reject(new Error("upload")) : Promise.resolve();
+    })).rejects.toThrow("upload");
+    expect(started).toEqual([1, 2]);
   });
 });

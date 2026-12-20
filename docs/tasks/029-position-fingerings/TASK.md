@@ -237,6 +237,27 @@ pirata só no nome.
   pistos ou uma posição (`fingeringText`); «2x», «solo» e saltos ficam.
   Envios comuns não mudam.
 
+### Desempenho da conversão
+
+A conversão do caderninho inteiro de `carnaval-bh/2026` demorou muito.
+Primeira rodada de otimizações:
+
+- O envio de uma partitura manda até seis arquivos ao mesmo tempo, em vez
+  de um por vez. Vale também para envios comuns. A versão só é gravada
+  depois que todos os arquivos estão no Storage.
+- Uma execução usa o mesmo motor de partituras para todas as partituras,
+  nas duas passagens (verificação e gravação), em vez de iniciar e
+  encerrar um a cada partitura. O motor é trocado depois de 20 partituras
+  ou logo depois de uma falha.
+- Ao terminar, com ou sem erro, a conversão escreve no console do
+  navegador o tempo por etapa: `check` (verificação inteira),
+  `download`, `engine`, `open`, `render` (inclui `copy`, os arquivos
+  copiados sem mudança) e `upload`, mais o total.
+
+Com esses tempos decidimos os próximos passos: apontar para os arquivos
+sem mudança em vez de copiá-los (exige mudar o formato do sidecar) e
+converter duas ou três partituras ao mesmo tempo.
+
 ## Validação
 
 - Plugin: `node --test plugin/tests/*.test.mjs` e
