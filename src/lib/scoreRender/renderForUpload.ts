@@ -10,6 +10,7 @@ import type { Instrument } from "../../../types/instrument";
 import { METAJSON_VERSION, type Metajson } from "../../../types/metajson";
 import type { Warning as AppWarning } from "../../result";
 import type { MusicXmlExport, Part, PartCatalog, RendererInfo, PartPlayback, ScoreLibrary, ScoreSession, SheetLayoutResult, Warning } from "../browserScore/types";
+import { fetchWithRetry } from "../fetchRetry";
 import { guessInstrument, pirataInstrument } from "../instruments";
 import { packageMscx, readMsczIdentityBytes } from "../msczIdentity";
 import { buildPartBasenames, safeFilename } from "../partFiles";
@@ -33,11 +34,12 @@ function savePlayback(files: Map<string, File>, stem: string, playback: PartPlay
 
 /** Package an unchanged asset under the new revision's own filenames. */
 async function copyAsset(asset: PartData["midi"], name: string, signal?: AbortSignal) {
-  const response = await fetch(asset.url, { signal });
-  if (!response.ok) {throw new Error(`Não foi possível preservar o arquivo ${asset.path}.`);}
   const type = name.endsWith(".svg") ? "image/svg+xml"
     : name.endsWith(".midi") ? "audio/midi" : "application/json";
-  return new File([await response.blob()], name, { type });
+  return fetchWithRetry(asset.url, async (response) => {
+    if (!response.ok) {throw new Error(`Não foi possível preservar o arquivo ${asset.path}.`);}
+    return new File([await response.blob()], name, { type });
+  }, { signal });
 }
 
 async function keepFile(files: Map<string, File>, asset: PartData["midi"], key: string, signal?: AbortSignal) {

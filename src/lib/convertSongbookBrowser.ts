@@ -1,6 +1,6 @@
 import type { User } from "firebase/auth";
 import * as db from "./db";
-import { convertSongbook, type ConversionServices } from "./convertSongbook";
+import { convertSongbook, isConversionOf, type ConversionServices } from "./convertSongbook";
 import { stampMsczIdentityBytes } from "./msczIdentity";
 import { reformatPositions } from "./scoreRender/reformatPositions";
 import { resolveScoreMetadata } from "./scoreMetadata";
@@ -29,11 +29,17 @@ export function convertSongbookInBrowser(
       if (candidate.currentId !== source.scoreId && target.scoreId !== candidate.currentId) {
         throw new Error(`A derivação de “${metadata.title}” mudou. Tente novamente.`);
       }
+      if (target.kind === "version") {
+        const latestId = (await db.getScore(target.scoreId))?.latestRevisionId;
+        const latest = latestId ? await db.getScoreRevision(target.scoreId, latestId) : null;
+        if (latest && isConversionOf(latest, candidate, uploader.uid)) {return { scoreId: target.scoreId, revisionId: latest.id };}
+      }
       const result = await reformatPositions(candidate.source, metadata, candidate.origin, signal);
       if (result.kind !== "rendered") {throw new Error(`Não foi possível reformatar “${metadata.title}”.`);}
       signal?.throwIfAborted();
       return uploadScore(result.parsed, projectId, target, uploader, {
         kind: "reformat",
+        positionConversion: { ...candidate.origin, sourceRevisionId: candidate.source.id },
         stampMscz: async (file, identity) => new File(
           [stampMsczIdentityBytes(new Uint8Array(await file.arrayBuffer()), identity)], file.name, { type: file.type },
         ),

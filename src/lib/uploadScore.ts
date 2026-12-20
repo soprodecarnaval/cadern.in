@@ -7,6 +7,7 @@ import { commitScoreRevision, createScore, softDeleteScore } from "./db";
 import { newRevisionId, revisionSlug } from "./revisionId";
 import type { UploadTarget } from "./uploadTarget";
 import type { ScoreIdentity } from "../../types/metajson";
+import type { PositionConversion } from "../../types/docs";
 
 export interface UploadProgress {
   stage: "preparing" | "uploading" | "writing-firestore" | "done";
@@ -27,9 +28,10 @@ export async function uploadScore(
     stampMscz?: (file: File, identity: ScoreIdentity) => Promise<File>;
     // "reformat": the same .mscz formatted again (ticket 013).
     kind?: "upload" | "reformat";
+    positionConversion?: PositionConversion;
   } = {},
 ): Promise<ScoreIdentity> {
-  const { onProgress, stampMscz, kind } = options;
+  const { onProgress, stampMscz, kind, positionConversion } = options;
   const scoreId = target.scoreId;
   const metadata = {
     title: parsed.title,
@@ -147,6 +149,7 @@ export async function uploadScore(
       } : {}),
       notes: "",
       ...(kind === "reformat" ? { kind } : {}),
+      ...(positionConversion ? { positionConversion } : {}),
     });
   } catch (error) {
     // A score created above but never given a revision would list without

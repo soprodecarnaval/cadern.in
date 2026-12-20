@@ -1,6 +1,6 @@
 import type { User } from "firebase/auth";
 import { describe, expect, it, vi } from "vitest";
-import { convertSongbook, type ConversionServices } from "./convertSongbook";
+import { convertSongbook, isConversionOf, type ConversionServices } from "./convertSongbook";
 
 const user = { uid: "admin" } as User;
 const snapshot = { songbookId: "bloco~caderno", revisionId: "book-v2", isPublished: true };
@@ -101,5 +101,27 @@ describe("convertSongbook", () => {
     });
     await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("O caderninho mudou");
     expect(createSongbookRevision).not.toHaveBeenCalled();
+  });
+});
+
+describe("isConversionOf", () => {
+  const candidate = { source: { id: "same-v1" }, origin: { songbookId: "bloco~caderno", baseRevisionId: "book-v1" } } as
+    Parameters<typeof isConversionOf>[1];
+  const marker = { songbookId: "bloco~caderno", baseRevisionId: "book-v1", sourceRevisionId: "same-v1" };
+  const trumpet = (origin: typeof candidate.origin) =>
+    ({ legacyTrumpet: { svg: [], midi: { path: "", url: "" }, origin } }) as unknown as Parameters<typeof isConversionOf>[0]["parts"][number];
+
+  it("reuses a revision saved by an interrupted run of the same conversion", () => {
+    expect(isConversionOf({ positionConversion: marker, parts: [], uploadedBy: "other" }, candidate, user.uid)).toBe(true);
+    expect(isConversionOf({ positionConversion: { ...marker, sourceRevisionId: "same-v0" }, parts: [] , uploadedBy: "admin" }, candidate, user.uid)).toBe(false);
+    expect(isConversionOf({ positionConversion: { ...marker, baseRevisionId: "book-v0" }, parts: [], uploadedBy: "admin" }, candidate, user.uid)).toBe(false);
+  });
+
+  it("recognizes earlier unmarked conversions by their old trumpet", () => {
+    const saved = { kind: "reformat" as const, uploadedBy: "admin", parts: [trumpet(candidate.origin)] };
+    expect(isConversionOf(saved, candidate, user.uid)).toBe(true);
+    expect(isConversionOf({ ...saved, uploadedBy: "other" }, candidate, user.uid)).toBe(false);
+    expect(isConversionOf({ ...saved, parts: [trumpet({ ...candidate.origin, baseRevisionId: "book-v0" })] }, candidate, user.uid)).toBe(false);
+    expect(isConversionOf({ ...saved, kind: undefined }, candidate, user.uid)).toBe(false);
   });
 });

@@ -209,6 +209,17 @@ pirata só no nome.
   pareou todas: 303 partes a converter, 19 cópias ou nomes repetidos
   removidos e nenhuma parte copiada sem par. Ainda falta
   repetir a conversão no localhost contra staging, com o motor real.
+- Na segunda tentativa em staging, um download veio cortado na 36ª
+  partitura («Content-Length header of network response exceeds response
+  Body») e a conversão parou. Agora os downloads da conversão (arquivo
+  `.mscz`, sidecar, MusicXML e partes copiadas) são repetidos até três
+  vezes antes de falhar.
+- Cada versão gravada pela conversão registra `positionConversion`
+  (caderninho, versão base e versão de origem). Ao converter de novo
+  depois de uma falha, a última versão de uma partitura que já é essa
+  conversão é reaproveitada, em vez de gravar outra. As versões gravadas
+  antes deste campo são reconhecidas pelo pirata antigo com a mesma
+  origem; as que não têm trompete convertido são gravadas de novo.
 
 ## Validação
 

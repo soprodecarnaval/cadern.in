@@ -19,6 +19,8 @@ const zPartFiles = z.object({
 });
 const zFingeringOrigin = z.object({ songbookId: z.string(), baseRevisionId: z.string() });
 export type FingeringOrigin = z.infer<typeof zFingeringOrigin>;
+const zPositionConversion = zFingeringOrigin.extend({ sourceRevisionId: z.string() });
+export type PositionConversion = z.infer<typeof zPositionConversion>;
 export const zPartData = zPartFiles.extend({
   name: z.string(),
   instrument: zInstrument,
@@ -168,6 +170,8 @@ export const zScoreRevisionData = z.object({
   origin: zScoreRevisionOrigin.optional(),
   /** "reformat": the same .mscz as the revision before, formatted again in the browser (ticket 013). */
   kind: z.enum(["upload", "reformat"]).optional(),
+  /** A songbook conversion's output, so an interrupted run reuses it (029). */
+  positionConversion: zPositionConversion.optional(),
 });
 export const zScoreRevisionDoc = zScoreRevisionData.extend({
   uploadedAt: zTimestamp,

@@ -57,6 +57,18 @@ describe("loadReformatSource", () => {
     expect(source.musicXml).toBeUndefined();
     expect(await source.readArchive()).toEqual(archive.bytes);
   });
+
+  it("downloads the archive again when the first response is cut short", async () => {
+    const fetchFile = vi.fn()
+      .mockResolvedValueOnce({ ok: true, arrayBuffer: () => Promise.reject(new TypeError("network error")) })
+      .mockResolvedValueOnce(new Response(archive.bytes));
+    const source = await loadReformatSource({ ...score, metajson: { path: "", url: "" }, musicxml: undefined }, { fetchFile });
+    vi.useFakeTimers();
+    const read = source.readArchive();
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    expect(await read).toEqual(archive.bytes);
+  });
 });
 
 describe("openScoreParts", () => {

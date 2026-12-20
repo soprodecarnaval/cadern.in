@@ -1,4 +1,5 @@
 import type { FormattingProfile, ManualOffset } from "../../../types/formattingProfile";
+import { fetchWithRetry } from "../fetchRetry";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -146,8 +147,7 @@ export function applyManualOffsets(svg: string, offsets: readonly ManualOffset[]
 export async function recoverManualOffsets(svg: string, url: string | undefined, signal?: AbortSignal): Promise<ManualOffset[]> {
   if (!url) {return [];}
   try {
-    const response = await fetch(url, { signal });
-    return response.ok ? readManualOffsets(svg, await response.text()) : [];
+    return await fetchWithRetry(url, async (response) => response.ok ? readManualOffsets(svg, await response.text()) : [], { signal });
   } catch {
     signal?.throwIfAborted();
     return [];

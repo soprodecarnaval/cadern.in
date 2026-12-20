@@ -1,4 +1,5 @@
 import type { ScoreRevisionDoc } from "../../../types/docs";
+import { fetchWithRetry } from "../fetchRetry";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../types/formattingProfile";
 import { zMetajson } from "../../../types/metajson";
 import type { PartCatalog, PartLabel, ScoreLibrary, ScoreSession } from "../browserScore/types";
@@ -17,8 +18,7 @@ export async function loadReformatSource(
   const optional = async <T>(url: string | undefined, read: (response: Response) => Promise<T>) => {
     if (!url) {return null;}
     try {
-      const response = await fetchFile(url, { signal });
-      return response.ok ? await read(response) : null;
+      return await fetchWithRetry(url, async (response) => response.ok ? await read(response) : null, { signal, fetchFile });
     } catch {
       signal?.throwIfAborted();
       return null;
@@ -41,9 +41,10 @@ export async function loadReformatSource(
     )),
     musicXml: map && musicXml ? { bytes: new TextEncoder().encode(musicXml), map } : undefined,
     readArchive: async (readSignal = signal) => {
-      const response = await fetchFile(revision.mscz.url, { signal: readSignal });
-      if (!response.ok) {throw new Error("Não foi possível baixar o arquivo desta versão.");}
-      return new Uint8Array(await response.arrayBuffer());
+      return fetchWithRetry(revision.mscz.url, async (response) => {
+        if (!response.ok) {throw new Error("Não foi possível baixar o arquivo desta versão.");}
+        return new Uint8Array(await response.arrayBuffer());
+      }, { signal: readSignal, fetchFile });
     },
   };
 }

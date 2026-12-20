@@ -41,6 +41,25 @@ function replacingPins(
   };
 }
 
+/**
+ * Whether a saved revision is this candidate's conversion from an interrupted run.
+ * Revisions saved before the marker existed are recognized by their old trumpet's origin.
+ */
+export function isConversionOf(
+  revision: Pick<ScoreRevisionDoc, "positionConversion" | "kind" | "uploadedBy" | "parts">,
+  candidate: Pick<Candidate, "source" | "origin">,
+  uid: string,
+): boolean {
+  const { songbookId, baseRevisionId } = candidate.origin;
+  const marker = revision.positionConversion;
+  if (marker) {
+    return marker.songbookId === songbookId && marker.baseRevisionId === baseRevisionId &&
+      marker.sourceRevisionId === candidate.source.id;
+  }
+  return revision.kind === "reformat" && revision.uploadedBy === uid && revision.parts.some(({ legacyTrumpet }) =>
+    legacyTrumpet?.origin.songbookId === songbookId && legacyTrumpet.origin.baseRevisionId === baseRevisionId);
+}
+
 const changed = "O caderninho mudou durante a conversão. Confira a versão atual e tente de novo.";
 
 export async function convertSongbook(
@@ -131,7 +150,8 @@ export async function convertSongbook(
     if (!convertedNames.length) {throw error;}
     throw new Error(
       `${error instanceof Error ? error.message : "A conversão não foi concluída."}\n` +
-      `Versões de partituras já gravadas: ${convertedNames.join(", ")}. Nenhuma versão do caderninho foi criada.`,
+      `Versões de partituras já gravadas: ${convertedNames.join(", ")}. Nenhuma versão do caderninho foi criada. ` +
+      "Ao converter de novo, essas versões são reaproveitadas.",
     );
   }
 }
