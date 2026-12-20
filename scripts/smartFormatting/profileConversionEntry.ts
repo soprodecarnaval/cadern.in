@@ -7,7 +7,8 @@ import { libraryPool } from "../../src/lib/scoreRender/libraryPool";
 import { reformatPositions } from "../../src/lib/scoreRender/reformatPositions";
 import { downloadReformatSource, fetchLegacyPages } from "../../src/lib/scoreRender/reformatSource";
 import { sourceCache } from "../../src/lib/scoreRender/sourceCache";
-import { runSmartFormatting } from "../../src/lib/smartFormatting";
+import { runSmartFormatting, type RunSmartFormatting } from "../../src/lib/smartFormatting";
+import { SIZING_CONSTANTS } from "../../src/lib/smartFormatting/sizingConstants";
 import { StageTimings } from "../../src/lib/stageTimings";
 
 const calls = new StageTimings();
@@ -51,7 +52,8 @@ const stages = new StageTimings();
 const sources = sourceCache((revision: ScoreRevisionDoc) => downloadReformatSource(revision));
 const legacyPages = sourceCache((revision: ScoreRevisionDoc) => fetchLegacyPages(revision));
 
-export async function convert(revision: ScoreRevisionDoc, title: string) {
+/** One score's check and convert passes; with `pages`, also page 1 of each part rendered (not linked to old files). */
+export async function convert(revision: ScoreRevisionDoc, title: string, pages = false) {
   const metadata = { title, composer: "", tags: [] } as never;
   await sources.load(revision);
   await legacyPages.load(revision);
@@ -62,10 +64,38 @@ export async function convert(revision: ScoreRevisionDoc, title: string) {
   const t1 = performance.now();
   phase = "convert";
   const result = checked.kind === "ready"
-    ? await reformatPositions(revision, metadata, { songbookId: "profile", baseRevisionId: "profile" }, { ...job, smartFormatting: runSmartFormatting })
+    ? await reformatPositions(revision, metadata, { songbookId: "profile", baseRevisionId: "profile" }, { ...job, smartFormatting: recording(title) })
     : null;
   const t2 = performance.now();
-  return { kind: checked.kind, check: t1 - t0, convert: t2 - t1, files: result?.kind === "rendered" ? result.parsed.parts.length : 0 };
+  const parsed = result?.kind === "rendered" ? result.parsed : null;
+  const firstPages = pages && parsed
+    ? await Promise.all(parsed.parts.filter((part) => parsed.fileMap.has(part.svg[0])).map(async (part) =>
+      ({ part: part.name, svg: await parsed.fileMap.get(part.svg[0])!.text() })))
+    : [];
+  return { kind: checked.kind, check: t1 - t0, convert: t2 - t1, files: parsed?.parts.length ?? 0, pages: firstPages };
 }
-export const summary = () => ({ stages: stages.summary(), calls: calls.summary() });
+export type PartSizes = {
+  score: string; part: string; staffMm?: number; fingeringScale?: number; digitMm?: number; pages: number; warnings: string[];
+};
+const sizes: PartSizes[] = [];
+/** Smart formatting as the conversion runs it, keeping the sizes it chose for each part. */
+const recording = (score: string): RunSmartFormatting => async (session, parts, profile, options) => {
+  const result = await runSmartFormatting(session, parts, profile, options);
+  for (const part of result.parts) {
+    const { staffSize, fingering } = part.formatting;
+    const overflow = part.warnings.find((warning) => warning.kind === "overflow");
+    sizes.push({
+      score,
+      part: parts.find(({ part: candidate }) => candidate.ordinal === part.ordinal)?.part.name ?? String(part.ordinal),
+      staffMm: staffSize,
+      fingeringScale: fingering?.size,
+      digitMm: staffSize !== undefined && fingering?.size !== undefined ? fingering.size * staffSize * SIZING_CONSTANTS.digitHeight : undefined,
+      pages: overflow && "pages" in overflow ? overflow.pages : 1,
+      warnings: part.warnings.map(({ kind }) => kind),
+    });
+  }
+  return result;
+};
+
+export const summary = () => ({ stages: stages.summary(), calls: calls.summary(), sizes });
 export const dispose = () => libraries.dispose();

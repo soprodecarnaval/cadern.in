@@ -9,6 +9,7 @@
 // Options:
 //   --every <n>   every n-th score of the book, in ID order (default 12; 1 = the whole book)
 //   --engines <n> scores converted at once, each with its own engine (default: the conversion's ENGINES)
+//   --pages       also write page 1 of each part to <out>/pages/<score> - <part>.svg
 //   --profile     also write <out>/main.cpuprofile, the main thread's CPU profile
 //   --refetch     read the sample again instead of reusing <out>/sample.json
 // Env: CHROME=/path/to/chrome (default: Google Chrome on macOS). The files are cached in <out>/cache.
@@ -31,6 +32,7 @@ const { values: args } = parseArgs({
     every: { type: "string", default: "12" },
     engines: { type: "string" },
     profile: { type: "boolean", default: false },
+    pages: { type: "boolean", default: false },
     refetch: { type: "boolean", default: false },
   },
 });
@@ -146,8 +148,13 @@ try {
   await Promise.all(Array.from({ length: engines }, async () => {
     while (next < sample.length) {
       const { title, revision } = sample[next++];
-      const result = await page.evaluate(([revision, title]) =>
-        (globalThis as unknown as { entry: Entry }).entry.convert(revision, title), [proxied(revision) as ScoreRevisionDoc, title] as const);
+      const result = await page.evaluate(([revision, title, pages]) =>
+        (globalThis as unknown as { entry: Entry }).entry.convert(revision, title, pages),
+      [proxied(revision) as ScoreRevisionDoc, title, args.pages] as const);
+      for (const { part, svg } of result.pages) {
+        await mkdir(join(out, "pages"), { recursive: true });
+        await writeFile(join(out, "pages", `${title} - ${part}.svg`.replace(/[/\\]/g, "_")), svg);
+      }
       console.log(`${title}: ${result.kind}, check ${(result.check / 1000).toFixed(2)} s, convert ${(result.convert / 1000).toFixed(2)} s, ${result.files} parts`);
     }
   }));
@@ -162,6 +169,9 @@ try {
   const row = ({ stage, seconds, count }: { stage: string; seconds: number; count: number }) =>
     `${stage.padEnd(44)} ${seconds.toFixed(2).padStart(8)} s ${String(count).padStart(6)}`;
   console.log("\nstages\n" + summary.stages.map(row).join("\n"));
+  const mm = (value?: number) => value === undefined ? "—" : value.toFixed(2);
+  console.log("\nsizes (parts smart formatting adjusted)\n" + summary.sizes.map((part) =>
+    `${`${part.score} / ${part.part}`.padEnd(48)} staff ${mm(part.staffMm)} mm  scale ${mm(part.fingeringScale)}  digits ${mm(part.digitMm)} mm  ${part.pages} p  ${part.warnings.join(",")}`).join("\n"));
   console.log("\ncalls\n" + [...summary.calls].sort((a, b) => b.seconds - a.seconds).map(row).join("\n"));
   await page.evaluate(() => (globalThis as unknown as { entry: Entry }).entry.dispose());
 } finally {
