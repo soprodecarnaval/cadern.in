@@ -35,21 +35,28 @@ uma nova versão do caderninho com as fixações correspondentes. Nenhuma
 versão anterior é sobrescrita.
 
 ```text
-v1 do caderninho: base fixada na primeira conversão
-  ├─ 1ª execução, a partir dos arquivos de v1 → v2 das partituras → v2 do caderninho
-  └─ 2ª execução, a partir dos arquivos de v1 → v3 das partituras → v3 do caderninho
+v1 do caderninho: base registrada na primeira conversão
+  ├─ 1ª execução, a partir das versões fixadas em v1 → v2 das partituras → v2 do caderninho
+  └─ 2ª execução, a partir da origem de cada conversão e das versões
+     fixadas depois dela → v3 das partituras → v3 do caderninho
 ```
 
 ### Requisitos
 
-- Fixar a última versão do caderninho anterior à primeira conversão bem-sucedida
-  como base. Em todas as rodadas, ler as versões das partituras fixadas nessa
-  base, nunca a versão mais recente da partitura nem a saída da rodada anterior.
-  O histórico continua linear: v3 sucede v2, embora use v1 para reformatar.
+- Registrar como base a última versão do caderninho anterior à primeira
+  conversão bem-sucedida. A base identifica a conversão (o pirata antigo das
+  partes guarda essa origem), mas não limita as músicas convertidas.
+- Em cada rodada, reformatar a versão fixada de cada música. Se ela já for uma
+  conversão (`positionConversion`), ler a versão de origem registrada nela,
+  na própria partitura ou na partitura de que ela deriva; nunca converter a
+  saída de outra rodada nem a versão mais recente da partitura. Conversões
+  gravadas antes desse campo usam a fixação da base. O histórico continua
+  linear: v3 sucede v2.
 - Usar a versão corrente para montar a saída. Preservar seções, ordem, capas
   e configurações de impressão. Reformatar só as músicas que ainda estão no
-  caderninho e têm versão na base. Não recolocar músicas removidas; manter as
-  fixações das músicas adicionadas depois da base e listá-las como não
+  caderninho, inclusive as adicionadas depois da base. Não recolocar músicas
+  removidas. Manter as fixações cuja versão de origem não se encontra (uma
+  conversão antiga sem `positionConversion` fora da base) e listá-las como não
   convertidas.
 - Se o caderninho já estiver publicado, a nova versão corrente fica pública
   assim que a conversão termina. Avisar disso antes da confirmação. Não mudar
@@ -86,9 +93,9 @@ v1 do caderninho: base fixada na primeira conversão
    [#520](https://github.com/soprodecarnaval/cadern.in/issues/520)). Manter os
    arquivos das partes fora da conversão, sem renderizá-los novamente.
 2. **Base e versões.** Registrar o ID da base com o primeiro resultado e
-   preservá-lo nas edições comuns, nunca na duplicação. Cruzar as entradas
-   correntes com as fixações da base pela identidade da partitura, incluindo
-   o vínculo entre a partitura de outro projeto e sua derivação local. Validar
+   preservá-lo nas edições comuns, nunca na duplicação. Encontrar a versão de
+   origem de cada fixação corrente, incluindo o vínculo entre a partitura de
+   outro projeto e sua derivação local. Validar
    permissões, arquivos e mapeamento antes dos envios e mostrar progresso por
    partitura. Só avançar a versão atual quando todos os envios acabarem e a
    versão corrente e o estado de publicação ainda forem os confirmados. Se
@@ -406,10 +413,11 @@ Por ganho esperado; decidimos fazer depois:
 - Baseline do plano (`e2e05ad3`): passaram os 34 testes de `renderForUpload`,
   `songbookPrint`, `songbookIndexLayout` e `positionLegend`, executados com
   `VITE_USE_EMULATORS=true`.
-- Conversão: executar duas vezes e provar que v2 e v3 leem v1, inclusive para
-  partituras de outro projeto, e que v1 e v2 não mudam. Testar nova ordenação
-  e capas entre rodadas, música removida e música adicionada cuja fixação é
-  preservada. Cobrir partes fora do escopo, pirata explicitamente desativado,
+- Conversão: executar duas vezes e provar que v3 lê a origem das conversões de
+  v2, inclusive para partituras de outro projeto, e que v1 e v2 não mudam.
+  Testar nova ordenação e capas entre rodadas, música removida, música
+  adicionada depois da base (convertida) e versão fixada à mão depois de uma
+  conversão (convertida no lugar da origem). Cobrir partes fora do escopo, pirata explicitamente desativado,
   falha de envio e edição concorrente. Verificar regras e publicação nos
   emuladores; testar confirmação, progresso e falha no Storybook.
 - Leitura e cópia: verificar que só o caderninho convertido expõe o pirata
@@ -418,3 +426,13 @@ Por ganho esperado; decidimos fazer depois:
   duas partes de trompete na mesma música e uma parte com várias páginas.
   Conferir pares de páginas, links do índice, opção de frente e verso com a
   página de número desativada e saída normal para os outros instrumentos.
+
+### Músicas adicionadas depois da base
+
+- No caderninho de teste `miscellaneous/teste-conversao-pirata`, a base (v2)
+  só fixava Abre Alas; Alalaô e Saca Rolhas, adicionadas depois, ficavam de
+  fora em toda nova conversão. Agora a conversão lê a origem pela marca
+  `positionConversion` da versão fixada, e não pela base: as músicas
+  adicionadas são convertidas, e uma versão fixada à mão depois de uma
+  conversão é convertida no lugar da origem antiga. Testado no localhost
+  contra staging.

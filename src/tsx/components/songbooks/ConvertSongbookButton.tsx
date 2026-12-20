@@ -57,7 +57,7 @@ export function ConvertSongbookButton({
       <Modal.Body>
         {!result && <>
           <p>Serão criadas novas versões das partituras e deste caderninho. As versões anteriores não serão alteradas.</p>
-          {rerun && <p>As partituras serão reformatadas a partir da base original. As edições deste caderninho serão mantidas.</p>}
+          {rerun && <p>As partituras já convertidas serão reformatadas a partir das versões originais. As edições deste caderninho serão mantidas.</p>}
           {isPublished && <Alert variant="warning">A nova versão ficará pública assim que a conversão terminar.</Alert>}
         </>}
         {busy && <p role="status">
@@ -69,7 +69,7 @@ export function ConvertSongbookButton({
             ? `Nova versão criada. ${result.converted.length} partitura(s) convertida(s).`
             : "Nenhuma partitura precisava ser convertida nesta versão."}</p>
           {result.outsideBase.length > 0 && <>
-            <p>Partituras mantidas por não estarem na base:</p>
+            <p>Partituras mantidas por não ter sido possível encontrar a versão original:</p>
             <ul>{result.outsideBase.map((name, i) => <li key={i}>{name}</li>)}</ul>
           </>}
         </>}
