@@ -26,6 +26,7 @@ import type {
   ProjectMemberDoc,
   UserProjectRole,
 } from "../../../../../types/docs";
+import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 
 const ROLE_LABELS: Record<UserProjectRole, string> = {
   owner: "Dono",
@@ -79,6 +80,7 @@ export function ProjectSettingsPageView({
   const [invitationsError, setInvitationsError] = useState("");
   const [invitationsVersion, setInvitationsVersion] = useState(0);
   const refreshInvitations = () => setInvitationsVersion((version) => version + 1);
+  useDocumentTitle("Configurações", project !== "loading" && project && !project.deletedAt ? project.title : undefined);
 
   const [titleInput, setTitleInput] = useState("");
   const [titlePending, setTitlePending] = useState(false);

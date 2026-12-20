@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Tab, Tabs } from "react-bootstrap";
 import type { Meta, StoryObj } from "@storybook/react";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
@@ -7,6 +8,7 @@ import { Input } from "./Input";
 import { Modal } from "./Modal";
 import { expect, fireEvent, userEvent, within, waitFor } from "@storybook/test";
 import "./Reference.css";
+import "./Tabs.css";
 
 const parts = ["Trompete", "Trombone", "Sax alto"];
 
@@ -65,6 +67,14 @@ function ReferencePage() {
               <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />Salvando…
             </Button>
           </div>
+        </section>
+        <section aria-labelledby="tabs-title">
+          <h2 id="tabs-title">Abas</h2>
+          <p>Abas trocam o conteúdo da mesma tela. Use as setas para escolher uma aba e Tab para seguir ao conteúdo.</p>
+          <Tabs id="ds-reference-tabs" className="ds-tabs" aria-label="Exemplo de abas" transition={false}>
+            <Tab eventKey="lista" title="Lista">Registros disponíveis.</Tab>
+            <Tab eventKey="detalhes" title="Detalhes">Informações dos registros.</Tab>
+          </Tabs>
         </section>
         <section aria-labelledby="fields-title">
           <h2 id="fields-title">Campos e feedback</h2>

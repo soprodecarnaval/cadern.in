@@ -23,3 +23,21 @@
   font-weight: var(--ds-weight-body);
   white-space: pre;
 }
+
+/* "nova versão" as a button: it opens "Novas versões" at the score. */
+.songbook-contents-badge {
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.songbook-contents-badge:hover .ds-badge {
+  text-decoration: underline;
+}
+
+.songbook-contents-badge:focus-visible {
+  outline: var(--ds-border) solid var(--ds-ink);
+  outline-offset: 2px;
+}

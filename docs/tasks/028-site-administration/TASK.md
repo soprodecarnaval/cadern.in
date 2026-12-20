@@ -9,7 +9,7 @@ milestone: collab-flow
 
 ## Objetivo
 
-Oferecer uma consulta global de partituras, projetos, caderninhos e perfis à
+Oferecer uma consulta global de partituras, projetos, caderninhos e usuários à
 conta cadern.in. A primeira versão é somente leitura.
 
 ## Requisitos
@@ -20,8 +20,12 @@ conta cadern.in. A primeira versão é somente leitura.
 - Busca, ordenação, paginação e detalhes nas quatro tabelas. Partituras e
   caderninhos têm filtro de publicação. Partituras mostram o total de versões
   próprias e, quando derivadas, identificam a partitura e versão de origem.
-- Não listar registros excluídos nem conteúdo de projetos excluídos. Usuários
-  vêm dos perfis `users`, sem e-mails ou dados privados do Firebase Auth.
+- Navegar entre as tabelas pelas abas do sistema de design, preservando os
+  links para cada seção. Mostrar o nome do dono com base no papel `owner`
+  entre os membros do projeto, não na ordem de `memberIds`.
+- Não listar registros excluídos nem conteúdo de projetos excluídos. Listar
+  contas do Firebase Authentication mesmo sem perfil no Firestore, retornando
+  apenas UID, nome, data de cadastro e indicação da conta do site.
 - Mostrar carregamento, lista vazia, busca sem resultado, erro com nova
   tentativa e página não encontrada para quem não tem acesso.
 
@@ -44,6 +48,10 @@ uma conta que administra apenas um projeto. Verificar se o slug
 `admin` já está em uso; publicar a função e as regras atualizadas
 junto com o site.
 
+Na atualização do painel, publicar `listSiteAdminData` junto com o site.
+Com a função antiga, a tabela de projetos não recebe o campo `ownerName`
+e a tabela de usuários ainda consulta o Firestore.
+
 ## Validação local
 
 Builds do site, Functions e Storybook, tipos, lint do site e dos novos módulos
@@ -52,3 +60,14 @@ alternativas, passaram 56 testes de Functions (5 do painel) e 129 de regras.
 No Chromium, passaram 12 stories do painel e da navegação inicial. O painel
 foi conferido em 1200 px e 390 px, com rolagem horizontal da tabela e estados
 de foco e seleção em cores forçadas.
+
+### Ajustes após a primeira versão
+
+O cadastro não grava em `users` no Firestore. O teste com duas contas apenas
+no Firebase Authentication reproduziu a tabela vazia antes da correção.
+Depois da troca de fonte, os 58 testes de Functions passaram em emuladores,
+incluindo contas sem perfil e transferência de dono. No Chromium, passaram
+27 stories do painel, da referência, da autenticação e da conta, além da
+inspeção em 1200 px e 390 px e dos estados em cores forçadas.
+A suíte completa do Storybook passou em 347 de 348 stories; a falha de
+`PublicProjectPage / PrintWithFallback` já ocorria na primeira versão.

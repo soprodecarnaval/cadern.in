@@ -2,7 +2,7 @@ import { Page } from "../../../atoms/Page";
 import { printOptions } from "../../../../lib/songbookPrint";
 import { useEffect, useState } from "react";
 import { Alert, Spinner } from "react-bootstrap";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 
 import type { WithId } from "../../../../lib/db";
 import type { SongbookDoc, SongbookRevisionDoc } from "../../../../../types/docs";
@@ -10,25 +10,39 @@ import type { NumberedSongbookItemViewModel } from "../../../../../types/viewMod
 import { fromSongbookRevision } from "../../../../lib/songbook";
 import { buildSongbookSections } from "../../../../lib/pdfGeneration";
 import { isReviewer, type Role } from "../../../../lib/roles";
+import { Badge } from "../../../atoms/Badge";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
+import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 
 interface Loaded {
   songbook: WithId<SongbookDoc>;
   revision: WithId<SongbookRevisionDoc>;
   items: NumberedSongbookItemViewModel[];
+  // Missing if the project could not be read: the breadcrumb shows its slug.
+  projectTitle?: string;
 }
 
+// Members also read an unpublished songbook and its earlier versions
+// (?versao=); the security rules allow both only to them.
 async function load(
   projectId: string,
   slug: string,
+  member: boolean,
+  revisionId: string | null,
   services: SongbookPageServices,
 ): Promise<Loaded | null> {
-  const songbook = await services.getSongbook(projectId, slug);
-  if (!songbook || songbook.deletedAt || !songbook.isPublished) {
+  const [songbook, project] = await Promise.all([
+    services.getSongbook(projectId, slug).catch(() => null),
+    services.getProjectBySlug(projectId).catch(() => null),
+  ]);
+  if (!songbook || songbook.deletedAt || (!member && !songbook.isPublished)) {
     return null;
   }
   const revision = await services
-    .getSongbookRevision(songbook.id, songbook.currentRevisionId)
+    .getSongbookRevision(
+      songbook.id,
+      (member ? revisionId : null) ?? songbook.currentRevisionId,
+    )
     .catch(() => null);
   if (!revision) {
     return null;
@@ -37,19 +51,19 @@ async function load(
     revision,
     await services.loadPinnedScores(revision),
   );
-  return { songbook, revision, items };
+  return { songbook, revision, items, projectTitle: project?.title };
 }
 
 /**
  * Public reader for a published songbook: its current revision only, no
  * review history (008). For reading only: editing, managing and duplicating
- * are on the project's page.
+ * are on the project's page and in the member workspace (/gerenciar).
  */
 export type SongbookPageServices = {
   generateSongbookPdfs: typeof import("../../../../lib/generateSongbookPdfs").generateSongbookPdfs;
 } & Pick<
   typeof import("../../../../lib/db"),
-  "getSongbook" | "getSongbookRevision"
+  "getSongbook" | "getSongbookRevision" | "getProjectBySlug"
 > & {
     loadPinnedScores: typeof import("../../../../lib/songbookScores").loadPinnedScores;
   };
@@ -70,15 +84,22 @@ export function SongbookPageView({
     slug: string;
     songbookSlug: string;
   }>();
+  const [searchParams] = useSearchParams();
+  const revisionParam = searchParams.get("versao");
   const [loaded, setLoaded] = useState<Loaded | null | "loading">("loading");
+  const page = typeof loaded === "object" ? loaded : null;
+  useDocumentTitle(page?.songbook.title, page?.projectTitle);
+  const myRole = role === "loading" ? undefined : role;
+  const member = isReviewer(myRole);
 
+  // Waits for the role: what a member may read differs.
   useEffect(() => {
-    if (!projectId || !songbookSlug) {
+    if (!projectId || !songbookSlug || role === "loading") {
       return;
     }
     setLoaded("loading");
-    void load(projectId, songbookSlug, services).then(setLoaded);
-  }, [projectId, songbookSlug, services]);
+    void load(projectId, songbookSlug, member, revisionParam, services).then(setLoaded);
+  }, [projectId, songbookSlug, role, member, revisionParam, services]);
 
   if (loaded === "loading") {
     return (
@@ -96,17 +117,24 @@ export function SongbookPageView({
   }
 
   const { songbook, revision, items } = loaded;
-  const myRole = role === "loading" ? undefined : role;
   const actions = (
     <ProjectBreadcrumb
-      member={isReviewer(myRole)}
-      project={{ id: songbook.projectId }}
+      member={member}
+      project={{ id: songbook.projectId, title: loaded.projectTitle }}
       songbook={{ slug: songbook.slug, title: songbook.title }}
     />
   );
   return (
     <components.SongbookReader
       title={songbook.title}
+      badges={
+        <>
+          {!songbook.isPublished && <Badge variant="muted">não publicado</Badge>}
+          {revision.id !== songbook.currentRevisionId && (
+            <Badge variant="accent">versão antiga</Badge>
+          )}
+        </>
+      }
       items={items}
       actions={actions}
       onDownloadPdf={(instrument) =>

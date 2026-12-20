@@ -33,8 +33,8 @@ export const Owner: Story = {
     await expect(await canvas.findByText("Ensaios 2027")).toBeVisible();
     await expect(projectServices.getProjectSongbooks).toHaveBeenCalledWith("bloco-exemplo", { publishedOnly: false });
     await expect(canvas.getByRole("link", { name: "Carnaval 2026" })).toHaveAttribute("href", "/bloco-exemplo/carnaval/gerenciar");
-    await expect(canvas.getByRole("link", { name: "Editar Ensaios 2027" })).toHaveAttribute("href", "/bloco-exemplo/ensaios/gerenciar?detalhes&editar");
-    await expect(canvas.getByRole("link", { name: "Gerenciar Ensaios 2027" })).toHaveAttribute("href", "/bloco-exemplo/ensaios/gerenciar?detalhes");
+    await expect(canvas.getByRole("link", { name: "Editar Ensaios 2027" })).toHaveAttribute("href", "/bloco-exemplo/ensaios/editar");
+    await expect(canvas.getByRole("link", { name: "Gerenciar Ensaios 2027" })).toHaveAttribute("href", "/bloco-exemplo/ensaios/gerenciar");
     await expect(canvas.getByRole("button", { name: "Duplicar Carnaval 2026" })).toBeVisible();
     await expect(canvas.getByRole("navigation", { name: "Navegação do projeto" })).toHaveTextContent("Meus projetos");
     // Publishing is on the songbook's own page; here only the tag tells them apart.
@@ -196,7 +196,7 @@ export const CreateSuccess: Story = {
     await expect(await canvas.findByText(`${window.location.host}/bloco-exemplo/novo-repertorio`)).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Criar" }));
     // Into the new songbook's editor.
-    await expect(await canvas.findByText("/bloco-exemplo/novo-repertorio/gerenciar?detalhes&editar")).toBeVisible();
+    await expect(await canvas.findByText("/bloco-exemplo/novo-repertorio/editar")).toBeVisible();
   },
 };
 export const CreateFailure: Story = {

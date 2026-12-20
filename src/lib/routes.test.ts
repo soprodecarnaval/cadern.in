@@ -12,7 +12,7 @@ import {
   scorePath,
   scoreRevisionPath,
   siteAdminPath,
-  songbookDetailsPath,
+  songbookEditPath,
   songbookPath,
   songbookScorePath,
 } from "./routes";
@@ -26,6 +26,7 @@ describe("route patterns", () => {
       projectSettings: "/:slug/config",
       publicSongbook: "/:slug/:songbookSlug",
       songbook: "/:slug/:songbookSlug/gerenciar",
+      songbookEdit: "/:slug/:songbookSlug/editar",
       songbookScore:
         "/:slug/:songbookSlug/gerenciar/partituras/:scoreId",
       score: "/partituras/:scoreId",
@@ -50,8 +51,8 @@ describe("route builders", () => {
     expect(songbookPath("bloco-exemplo", "carnaval")).toBe(
       "/bloco-exemplo/carnaval/gerenciar",
     );
-    expect(songbookDetailsPath("bloco-exemplo", "carnaval")).toBe(
-      "/bloco-exemplo/carnaval/gerenciar?detalhes",
+    expect(songbookEditPath("bloco-exemplo", "carnaval")).toBe(
+      "/bloco-exemplo/carnaval/editar",
     );
     expect(songbookScorePath("bloco-exemplo", "carnaval", "score-1")).toBe(
       "/bloco-exemplo/carnaval/gerenciar/partituras/score-1",

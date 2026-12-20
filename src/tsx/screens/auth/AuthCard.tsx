@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Page } from "../../atoms/Page";
 import "./AuthPage.css";
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 export type AuthCardIcon = "mail" | "check" | "clock";
 
@@ -31,6 +32,7 @@ export function AuthCard({
   icon?: AuthCardIcon;
   children: ReactNode;
 }) {
+  useDocumentTitle(title);
   return (
     <Page className="ds-auth-page">
       <section className="ds-auth-card" aria-labelledby="auth-card-title">
