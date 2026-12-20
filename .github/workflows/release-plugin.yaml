@@ -1,0 +1,53 @@
+name: Release MuseScore plugin
+
+# Push a plugin-v<version> tag, or run by hand with the version. The version
+# must match plugin/caderninhoFormatter.qml; public/plugin/index.html links to
+# this release's ZIP.
+on:
+  push:
+    tags:
+      - "plugin-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (e.g. 1.2.3), as in caderninhoFormatter.qml"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Resolve version and tag
+        id: version
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="${GITHUB_REF_NAME#plugin-v}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=plugin-v$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test
+        run: node --test plugin/tests/*.test.mjs
+      - name: Package
+        run: bash scripts/packaging/packagePlugin.sh "${{ steps.version.outputs.version }}"
+      - name: Create release
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "$TAG" --generate-notes --target "$GITHUB_SHA" --latest=false
+      - name: Upload ZIP
+        run: |
+          gh release upload "${{ steps.version.outputs.tag }}" \
+            "_build/plugin/caderninhoFormatter-${{ steps.version.outputs.version }}.zip" --clobber
