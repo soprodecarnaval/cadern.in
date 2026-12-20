@@ -13,13 +13,22 @@ import { TbPencil } from "react-icons/tb";
 import { Badge } from "../../../atoms/Badge";
 import {
   Link,
+  useMatch,
   useNavigate,
   useParams,
   useSearchParams,
 } from "react-router-dom";
 
 import type { WithId } from "../../../../lib/db";
-import { projectPath, publicSongbookPath, scorePath, songbookScorePath } from "../../../../lib/routes";
+import {
+  ROUTE_PATTERNS,
+  projectPath,
+  publicSongbookPath,
+  scorePath,
+  songbookEditPath,
+  songbookPath,
+  songbookScorePath,
+} from "../../../../lib/routes";
 import { Link as ButtonLink } from "../../../atoms/Link";
 import { uploadPath } from "../../../../lib/uploadPath";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
@@ -84,23 +93,23 @@ import { sortByColumn } from "../../../../utils/sort";
 import { SongbookEditorList, SongbookEditorToolbar } from "../../../components/songbooks/editor/SongbookEditor";
 import { useSongbookEditor } from "../../../components/songbooks/editor/useSongbookEditor";
 
-import { buildSongbookSections } from "../../../../lib/pdfGeneration";
-import { printOptions } from "../../../../lib/songbookPrint";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
+import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 import {
   DuplicateSongbookButton,
   type DuplicateSongbookButtonServices,
 } from "../../../components/songbooks/DuplicateSongbookButton";
-
-// The songbook's table, print settings (037) and member tools (Gerenciar) live
-// under ?detalhes; the reader is the landing view.
-const DETAILS_PARAM = "detalhes";
-const EDIT_PARAM = "editar";
+import {
+  SongbookNewVersionsModal,
+  type SongbookNewVersionsModalServices,
+} from "../../../components/songbooks/new-versions/SongbookNewVersionsModal";
 
 interface Loaded {
   songbook: WithId<SongbookDoc>;
   revision: WithId<SongbookRevisionDoc>;
   items: NumberedSongbookItemViewModel[];
+  // Missing if the project could not be read: the breadcrumb shows its slug.
+  projectTitle?: string;
 }
 
 async function load(
@@ -109,7 +118,10 @@ async function load(
   revisionId: string | null,
   services: SongbookManagePageServices,
 ): Promise<Loaded | null> {
-  const songbook = await services.getSongbook(projectId, slug);
+  const [songbook, project] = await Promise.all([
+    services.getSongbook(projectId, slug),
+    services.getProjectBySlug(projectId).catch(() => null),
+  ]);
   if (!songbook || songbook.deletedAt) {
     return null;
   }
@@ -123,7 +135,7 @@ async function load(
     revision,
     await services.loadPinnedScores(revision),
   );
-  return { songbook, revision, items };
+  return { songbook, revision, items, projectTitle: project?.title };
 }
 
 /**
@@ -145,6 +157,7 @@ export type SongbookManagePageServices = {
   | "getScoreRevision"
   | "getSongbook"
   | "getSongbookRevision"
+  | "getProjectBySlug"
   | "getSongbookRevisions"
   | "renameSongbook"
   | "setSongbookPublished"
@@ -152,7 +165,8 @@ export type SongbookManagePageServices = {
   | "swapSongbookEntryToFork"
 > & {
     loadPinnedScores: typeof import("../../../../lib/songbookScores").loadPinnedScores;
-  } & DuplicateSongbookButtonServices;
+  } & DuplicateSongbookButtonServices
+  & SongbookNewVersionsModalServices;
 
 export function SongbookManagePageView({
   services,
@@ -169,7 +183,6 @@ export function SongbookManagePageView({
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
     SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
-    SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 }) {
   const { slug: projectId, songbookSlug } = useParams<{
@@ -178,13 +191,23 @@ export function SongbookManagePageView({
   }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const revisionParam = searchParams.get("versao");
+  const onEditRoute = useMatch(ROUTE_PATTERNS.songbookEdit) !== null;
   const navigate = useNavigate();
   const [loaded, setLoaded] = useState<Loaded | null | "loading">("loading");
+  const page = typeof loaded === "object" ? loaded : null;
+  useDocumentTitle(page?.songbook.title, page?.projectTitle);
   const [reloads, setReloads] = useState(0);
   const [forks, setForks] = useState<Map<string, string>>(new Map());
   // Sections open in the list of songs, by key: all start folded. Kept here
   // since a re-pin reloads the list.
   const [openSections, setOpenSections] = useState<ReadonlySet<string>>(new Set());
+  // "Novas versões": open, and the score a row's badge asked for. `opened`
+  // remounts it on each open, so it starts with nothing checked.
+  const [newVersions, setNewVersions] = useState<{
+    show: boolean;
+    focusScoreId: string | null;
+    opened: number;
+  }>({ show: false, focusScoreId: null, opened: 0 });
 
   // Membership of the songbook's owning project, not just a role check in
   // the UI: a non-member never triggers the loads below (008).
@@ -256,11 +279,17 @@ export function SongbookManagePageView({
   }
 
   const { songbook, revision, items } = loaded;
+  // Editing has its own address (/editar); leaving it replaces the entry.
   const setEditing = (on: boolean) => {
-    const next = new URLSearchParams(searchParams);
-    if (on) {next.set(EDIT_PARAM, "");}
-    else {next.delete(EDIT_PARAM);}
-    setSearchParams(next, { replace: !on });
+    void navigate(
+      {
+        pathname: on
+          ? songbookEditPath(projectId, songbook.slug)
+          : songbookPath(projectId, songbook.slug),
+        search: searchParams.toString(),
+      },
+      { replace: !on },
+    );
   };
   // Saved print settings make a version of their own: reload without the
   // spinner, which would unmount the section and drop its unsaved changes.
@@ -274,24 +303,44 @@ export function SongbookManagePageView({
     }
   };
   const isCurrent = revision.id === songbook.currentRevisionId;
-  const editing = isCurrent && canEditSongbook(role) && searchParams.has(EDIT_PARAM);
+  const editing = isCurrent && canEditSongbook(role) && onEditRoute;
   const stale = items.filter(
     (i): i is NumberedSongbookScoreViewModel =>
       !isSongbookSection(i) && hasNewerVersion(i),
   );
   const canRepin = isCurrent && canRepinSongbook(role);
 
-  const handleRepin = async (scoreIds: string[]) => {
+  // One songbook version for the scores checked in "Novas versões". Reloads
+  // without the spinner, which would unmount the modal, and only resolves
+  // after it: a next save must start from this version, not the one before.
+  // Resolves to the new version's number for its confirmation. Only creating
+  // the version can fail the save: once it exists, a failed read or reload
+  // must not report "nothing changed", which would invite a duplicate.
+  const handleRepin = async (scoreIds: string[], written: string) => {
     if (!currentUser) {
-      return;
+      throw new Error("Not signed in");
     }
-    const { content, note } = repinnedContent(revision, items, scoreIds);
-    await services.createSongbookRevision(songbook.id, content, {
+    const { content, note } = repinnedContent(revision, items, scoreIds, written);
+    const id = await services.createSongbookRevision(songbook.id, content, {
       createdBy: currentUser.uid,
       note,
     });
-    setReloads((n) => n + 1);
+    const expected = revision.revisionNumber + 1;
+    try {
+      const created = await services.getSongbookRevision(songbook.id, id);
+      setLoaded(await load(projectId, songbook.slug, revisionParam, services));
+      return created?.revisionNumber ?? expected;
+    } catch {
+      refreshQuietly();
+      return expected;
+    }
   };
+  const openNewVersions = (focusScoreId: string | null) =>
+    setNewVersions((current) => ({
+      show: true,
+      focusScoreId,
+      opened: current.opened + 1,
+    }));
 
   const handleSwap = async (scoreId: string, forkId: string) => {
     await services.swapSongbookEntryToFork(songbook.id, scoreId, forkId);
@@ -309,19 +358,9 @@ export function SongbookManagePageView({
     refreshQuietly();
   };
 
-  // Keeps ?versao= when switching between the reader and the details page.
-  const withDetails = (on: boolean) => {
-    const next = new URLSearchParams(searchParams);
-    next.delete("musica");
-    next.delete(EDIT_PARAM);
-    if (on) {
-      next.set(DETAILS_PARAM, "");
-    } else {
-      next.delete(DETAILS_PARAM);
-    }
-    const query = next.toString().replace(/=(?=&|$)/g, "");
-    return query ? `?${query}` : "?";
-  };
+  // The public reader, which also shows members unpublished and old versions.
+  const readerPath = publicSongbookPath(projectId, songbook.slug) +
+    (isCurrent ? "" : `?versao=${encodeURIComponent(revision.id)}`);
 
   const badges = (
     <>
@@ -330,40 +369,11 @@ export function SongbookManagePageView({
     </>
   );
 
-  if (!searchParams.has(DETAILS_PARAM)) {
-    return (
-      <components.SongbookReader
-        title={songbook.title}
-        badges={badges}
-        items={items}
-        fingeringOrigin={revision.fingeringBaseRevisionId ? { songbookId: songbook.id, baseRevisionId: revision.fingeringBaseRevisionId } : undefined}
-        actions={
-          <ProjectBreadcrumb
-            member={isMember}
-            project={{ id: songbook.projectId }}
-            songbook={{ slug: songbook.slug, title: songbook.title, member: true }}
-          />
-        }
-        onDownloadPdf={(instrument) =>
-          services.generateSongbookPdfs({
-            sections: buildSongbookSections(items),
-            instruments: [instrument],
-            title: songbook.title,
-            covers: { [instrument]: revision.covers[instrument]?.url ?? "" },
-            carnivalMode: false,
-            // The version's saved print settings (038).
-            ...printOptions(revision),
-          })
-        }
-      />
-    );
-  }
-
   return (
     <Page className="mt-4">
       <ProjectBreadcrumb
         member={isMember}
-        project={{ id: songbook.projectId }}
+        project={{ id: songbook.projectId, title: loaded.projectTitle }}
         songbook={{ slug: songbook.slug, title: songbook.title, member: true }}
       />
       <div className="d-flex flex-wrap align-items-baseline column-gap-2 mb-3">
@@ -378,7 +388,7 @@ export function SongbookManagePageView({
         {/* At the right edge; not while editing: the breadcrumb leads back. */}
         {!editing && (
           <span className="text-muted ms-md-auto">
-            <Link to={withDetails(false)}>abrir no leitor</Link>
+            <Link to={readerPath}>abrir no leitor</Link>
             {" · "}
             <Link to={projectPath(projectId)}>caderninhos do projeto</Link>
           </span>
@@ -446,9 +456,10 @@ export function SongbookManagePageView({
                 <Button
                   size="sm"
                   variant="primary"
-                  onClick={() => void handleRepin(stale.map((i) => i.score.id))}
+                  aria-haspopup="dialog"
+                  onClick={() => openNewVersions(null)}
                 >
-                  Atualizar todas ({stale.length})
+                  Novas versões ({stale.length})
                 </Button>
               )}
             </div>
@@ -466,7 +477,7 @@ export function SongbookManagePageView({
               })
             }
             showNewerVersions={isReviewer(role)}
-            onRepin={canRepin ? (id) => void handleRepin([id]) : undefined}
+            onOpenNewVersions={canRepin ? openNewVersions : undefined}
             forks={forks}
             onSwap={
               canRepin
@@ -474,6 +485,20 @@ export function SongbookManagePageView({
                 : undefined
             }
           />
+          {canRepin && (
+            <SongbookNewVersionsModal
+              key={newVersions.opened}
+              services={services}
+              projectId={songbook.projectId}
+              stale={stale}
+              show={newVersions.show}
+              focusScoreId={newVersions.focusScoreId}
+              onSave={handleRepin}
+              onClose={() =>
+                setNewVersions((current) => ({ ...current, show: false }))
+              }
+            />
+          )}
           {/* Print settings (037): only for those who can edit. */}
           {isCurrent && canEditSongbook(role) && (
             <components.SongbookPrintSettingsSection
@@ -685,7 +710,7 @@ function SongbookContents({
   openSections,
   onToggleSection,
   showNewerVersions,
-  onRepin,
+  onOpenNewVersions,
   forks,
   onSwap,
 }: {
@@ -698,8 +723,9 @@ function SongbookContents({
   // Members see which scores have a newer version than the one pinned; the
   // public sees the songbook as published.
   showNewerVersions: boolean;
-  // Given to editors and up: re-pins one score to its latest version.
-  onRepin?: (scoreId: string) => void;
+  // Given to editors and up: "nova versão" opens "Novas versões" at the
+  // score, to compare before updating; for the rest it links to the score.
+  onOpenNewVersions?: (scoreId: string) => void;
   // This project's forks, by the score they derive from.
   forks: Map<string, string>;
   // Given to editors and up: replaces an entry's score with its fork.
@@ -801,23 +827,23 @@ function SongbookContents({
                     </>
                   )}
                   {showNewerVersions && hasNewerVersion(item) && (
-                    <>
+                    onOpenNewVersions ? (
+                      <button
+                        type="button"
+                        className="songbook-contents-badge"
+                        aria-haspopup="dialog"
+                        aria-label={`nova versão de ${item.score.title}: comparar e atualizar`}
+                        onClick={() => onOpenNewVersions(item.score.id)}
+                      >
+                        <Badge variant="accent">nova versão</Badge>
+                      </button>
+                    ) : (
                       <Link to={scorePath(item.score.id)}>
                         <Badge variant="accent">
                           nova versão
                         </Badge>
                       </Link>
-                      {onRepin && (
-                        <Button
-                          size="sm"
-                          variant="text"
-                          className="py-0"
-                          onClick={() => onRepin(item.score.id)}
-                        >
-                          atualizar
-                        </Button>
-                      )}
-                    </>
+                    )
                   )}
                   {/* The pinned version, last on the row's line, so every
                       row's version lines up on the right edge. */}
@@ -855,7 +881,6 @@ function SongbookEditor({
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
     SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
-    SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 
   projectId: string;
@@ -1074,7 +1099,6 @@ function ScorePicker({
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
     SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
-    SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 
   projectId: string;
@@ -1278,7 +1302,6 @@ function ScorePickerVersions({
   components: {
     ScoreCard: typeof import("../../../components/scores/card/ScoreCard").ScoreCard;
     SongbookPrintSettingsSection: typeof import("../../../components/songbooks/generation/SongbookPrintSettingsSection").SongbookPrintSettingsSection;
-    SongbookReader: typeof import("../../../components/songbooks/reader/SongbookReader").SongbookReader;
   };
 
   versions: PickerScore[];

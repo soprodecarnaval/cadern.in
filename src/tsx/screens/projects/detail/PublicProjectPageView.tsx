@@ -11,9 +11,8 @@ import {
   projectSettingsPath,
   publicSongbookPath,
   scorePath,
-  songbookDetailsPath,
-  songbookEditPath,
   songbookPath,
+  songbookEditPath,
 } from "../../../../lib/routes";
 import { buildExportDeepLink } from "../../../../../types/exportDeepLink";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
@@ -33,6 +32,7 @@ import { DuplicateSongbookButton, type DuplicateSongbookButtonServices } from ".
 import "../../../components/scores/card/ScoreRow.css";
 import { EditIcon, ManageIcon, PrintIcon } from "./projectIcons";
 import "./PublicProjectPage.css";
+import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 
 const ROLE_LABELS: Record<UserProjectRole, string> = {
   owner: "Dono",
@@ -76,6 +76,7 @@ export function PublicProjectPageView({
   const [songbooksAttempt, retrySongbooks] = useState(0);
   const [scoresAttempt, retryScores] = useState(0);
   const isMember = role !== "loading" && isReviewer(role);
+  useDocumentTitle(project !== "loading" && project && !project.deletedAt ? project.title : undefined);
 
   useEffect(() => {
     let active = true;
@@ -269,7 +270,7 @@ export function PublicProjectPageView({
                     </Link>
                   )}
                   {isMember && (
-                    <Link to={songbookDetailsPath(project.id, sb.slug)} size="sm" variant="secondary" className="project-icon-button"
+                    <Link to={songbookPath(project.id, sb.slug)} size="sm" variant="secondary" className="project-icon-button"
                       aria-label={`Gerenciar ${sb.title}`} title={`Gerenciar ${sb.title}`}>
                       <ManageIcon />
                     </Link>

@@ -6,6 +6,7 @@ import { FEATURE_FLAG_COLLAB_FLOW as collabEnabled } from "../../../featureFlags
 import { ArticlePageView } from "./ArticlePageView";
 import { NotFoundPage } from "../not-found/NotFoundPage";
 import type { ProfileTab } from "../account/ProfileModalView";
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 export function ArticlePage(props: {
   inboxCount: number;
@@ -15,16 +16,12 @@ export function ArticlePage(props: {
   const { currentUser, logout } = useAuth();
   const article = findArticle(slug);
 
+  useDocumentTitle(article?.title);
+
   useEffect(() => {
-    if (!article) {
-      return;
+    if (article) {
+      window.scrollTo(0, 0);
     }
-    const previous = document.title;
-    document.title = `${article.title} · cadern.in`;
-    window.scrollTo(0, 0);
-    return () => {
-      document.title = previous;
-    };
   }, [article]);
 
   if (!article) {

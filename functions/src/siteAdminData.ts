@@ -21,12 +21,15 @@ export type AdminScore = AdminRowBase & ProjectSummary & {
 
 export type AdminProject = AdminRowBase & {
   slug: string;
+  ownerName: string | null;
   members: number | null;
 };
 export type AdminSongbook = AdminRowBase & ProjectSummary & {
   published: boolean;
 };
 export type AdminUser = AdminRowBase & { siteAccount: boolean };
+
+export type AdminSongbookUnpublishResult = { updatedAt: number | null };
 
 export type AdminData =
   | { section: "scores"; rows: AdminScore[] }

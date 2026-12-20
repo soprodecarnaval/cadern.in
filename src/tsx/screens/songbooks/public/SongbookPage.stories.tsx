@@ -56,13 +56,53 @@ export const NotFound: Story = {
     },
   },
 };
+const unpublishedServices = {
+  ...services,
+  generateSongbookPdfs: generate,
+  getSongbook: () => Promise.resolve({ ...songbook, isPublished: false }),
+};
+// Hidden from visitors.
 export const Unpublished: Story = {
+  args: { services: unpublishedServices },
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByText("Caderninho não encontrado.")).toBeVisible();
+  },
+};
+// "abrir no leitor" in the workspace leads members here, published or not.
+export const MemberUnpublished: Story = {
+  args: { role: "reviewer", services: unpublishedServices, components: { SongbookReader } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
+    await expect(canvas.getByText("não publicado")).toBeVisible();
+  },
+};
+export const MemberOldVersion: Story = {
   args: {
+    role: "reviewer",
     services: {
       ...services,
       generateSongbookPdfs: generate,
-      getSongbook: () => Promise.resolve({ ...songbook, isPublished: false }),
+      getSongbookRevision: (_songbookId: string, revisionId: string) =>
+        Promise.resolve({ ...bookRevision, id: revisionId }),
     },
+    components: { SongbookReader },
+  },
+  parameters: { route: "/bloco-exemplo/carnaval?versao=book-revision-1" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
+    await expect(canvas.getByText("versão antiga")).toBeVisible();
+  },
+};
+// ?versao= is for members only: visitors read the current version.
+export const VisitorIgnoresVersion: Story = {
+  args: { role: undefined, components: { SongbookReader } },
+  parameters: { route: "/bloco-exemplo/carnaval?versao=book-revision-1" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
+    await expect(canvas.queryByText("versão antiga")).toBeNull();
   },
 };
 

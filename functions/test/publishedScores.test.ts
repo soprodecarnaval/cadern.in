@@ -8,6 +8,8 @@ import {
   onSongbookWritten,
   rebuildPublished,
 } from "../src/publishedScores";
+import { unpublishSiteAdminSongbookHandler } from "../src/siteAdministration";
+import { SITE_IDENTITY_PATH } from "../src/siteIdentity";
 import { resetFirestore, useEmulators } from "./emulator";
 
 useEmulators();
@@ -89,8 +91,10 @@ describe("onSongbookWritten", () => {
     const before = await songbook("A~sb", { pins: { a1: "a1-r1" } });
     await onSongbookWritten(db(), "A~sb", undefined, before);
 
-    const unpublished = { ...before, isPublished: false };
-    await db().collection("songbooks").doc("A~sb").set(unpublished);
+    const site = { uid: "site-account", emailVerified: true };
+    await db().doc(SITE_IDENTITY_PATH).set({ caderninUid: site.uid });
+    await unpublishSiteAdminSongbookHandler(site, { songbookId: "A~sb" });
+    const unpublished = (await db().doc("songbooks/A~sb").get()).data();
     await onSongbookWritten(db(), "A~sb", before, unpublished);
     expect(await published("a1")).toBeNull();
 

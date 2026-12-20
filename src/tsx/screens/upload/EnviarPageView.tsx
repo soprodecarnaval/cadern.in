@@ -56,6 +56,7 @@ import { FINGERING_SIZE, STAFF_SIZE, stepSize, type SizeRange } from "./fingerin
 import type { SmartFormattingReason } from "../../../lib/smartFormatting/types";
 
 import "./EnviarPage.css";
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 type FingeringNotation = NonNullable<FingeringSettings["notation"]>;
 
@@ -902,6 +903,7 @@ export function EnviarPageView(props: EnviarPageViewProps) {
   }, [state.step]);
   const status = statusText(state);
   const reformat = props.context.mode === "reformat";
+  useDocumentTitle(reformat ? "Reformatar" : "Enviar partitura", state.checks?.resolved.projectTitle);
   return (
     <Page className="enviar-page">
       <ProjectBreadcrumb

@@ -1,39 +1,39 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { TbBook, TbChevronLeft, TbChevronRight, TbFolder, TbLock, TbMusic, TbUsers } from "react-icons/tb";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Tab, Tabs } from "react-bootstrap";
+import { TbChevronLeft, TbChevronRight, TbLock } from "react-icons/tb";
 import { ADMIN_SECTIONS, type AdminData, type AdminSection } from "../../../../functions/src/siteAdminData";
-import { siteAdminPath } from "../../../lib/routes";
 import { Badge } from "../../atoms/Badge";
 import { Button } from "../../atoms/Button";
 import { Input } from "../../atoms/Input";
-import { Link } from "../../atoms/Link";
 import { Modal } from "../../atoms/Modal";
 import { Page } from "../../atoms/Page";
 import { Select } from "../../atoms/Select";
 import { NotFoundPage } from "../not-found/NotFoundPage";
 import "./SiteAdminPage.css";
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 const SECTIONS = {
   scores: {
-    title: "Partituras", icon: <TbMusic aria-hidden="true" />, first: "Partitura",
+    title: "Partituras", first: "Partitura",
     description: "Partituras de todos os projetos, publicadas ou não.",
     placeholder: "Título, compositor ou projeto",
     columns: ["Projeto", "Publicação", "Versões", "Origem", "Criada em"],
   },
   projects: {
-    title: "Projetos", icon: <TbFolder aria-hidden="true" />, first: "Projeto",
-    description: "Projetos ativos e o tamanho de cada equipe.",
-    placeholder: "Nome ou identificador do projeto",
-    columns: ["Membros", "Criado em"],
+    title: "Projetos", first: "Projeto",
+    description: "Projetos ativos, seus donos e o tamanho de cada equipe.",
+    placeholder: "Nome, identificador ou dono",
+    columns: ["Dono", "Membros", "Criado em"],
   },
   songbooks: {
-    title: "Caderninhos", icon: <TbBook aria-hidden="true" />, first: "Caderninho",
+    title: "Caderninhos", first: "Caderninho",
     description: "Caderninhos publicados e não publicados, com o projeto de origem.",
     placeholder: "Título ou projeto",
     columns: ["Projeto", "Publicação", "Atualizado em"],
   },
   users: {
-    title: "Usuários", icon: <TbUsers aria-hidden="true" />, first: "Usuário",
-    description: "Perfis cadastrados no cadern.in, sem exibir endereços de e-mail.",
+    title: "Usuários", first: "Usuário",
+    description: "Contas cadastradas, sem exibir endereços de e-mail.",
     placeholder: "Nome ou UID",
     columns: ["UID", "Cadastro"],
   },
@@ -43,11 +43,16 @@ export type SiteAdminState =
   | { status: "checking" | "denied" | "loading" | "error" }
   | { status: "ready"; data: AdminData };
 
-export function SiteAdminPageView({ section, state, onRetry }: {
+export function SiteAdminPageView({ section, state, onSectionChange, onRetry, onUnpublishSongbook }: {
   section: AdminSection;
   state: SiteAdminState;
+  onSectionChange: (section: AdminSection) => void;
   onRetry?: () => void;
+  onUnpublishSongbook?: (songbookId: string) => Promise<void>;
 }) {
+  // Denied shows NotFoundPage, which names itself.
+  useDocumentTitle(...(state.status === "denied" ? [] : [SECTIONS[section].title, "Administração"]));
+  const tabId = useId();
   if (state.status === "checking") {
     return <Page><p role="status">Carregando…</p></Page>;
   }
@@ -66,31 +71,38 @@ export function SiteAdminPageView({ section, state, onRetry }: {
         <h1>Administração</h1>
         <p>Consulte os registros do cadern.in, de todos os projetos, em um só lugar.</p>
       </header>
-      <nav className="site-admin-tabs" aria-label="Seções da administração">
+      <Tabs id={tabId} className="ds-tabs site-admin-tabs"
+        aria-label="Seções da administração" activeKey={section} transition={false}
+        onSelect={(key) => {
+          const next = ADMIN_SECTIONS.find((name) => name === key);
+          if (next && next !== section) { onSectionChange(next); }
+        }}>
         {ADMIN_SECTIONS.map((key) => (
-          <Link key={key} to={siteAdminPath(key)} variant={key === section ? "primary" : "secondary"}
-            size="sm" aria-current={key === section ? "page" : undefined}>
-            {SECTIONS[key].icon} {SECTIONS[key].title}
-          </Link>
+          <Tab key={key} eventKey={key} title={SECTIONS[key].title}>
+            {key === section && (
+              <div className="site-admin-panel">
+                <div className="site-admin-panel-heading">
+                  <h2>{info.title}</h2>
+                  <p>{info.description}</p>
+                </div>
+                {state.status === "loading" && (
+                  <div className="site-admin-message" role="status">Carregando registros…</div>
+                )}
+                {state.status === "error" && (
+                  <div className="site-admin-message">
+                    <p role="alert">Não foi possível carregar os registros.</p>
+                    <Button variant="secondary" onClick={onRetry}>Tentar novamente</Button>
+                  </div>
+                )}
+                {state.status === "ready" && <AdminTable data={state.data} onUnpublishSongbook={onUnpublishSongbook} />}
+              </div>
+            )}
+          </Tab>
         ))}
-      </nav>
-      <section className="site-admin-panel" aria-labelledby="site-admin-section">
-        <div className="site-admin-panel-heading">
-          <h2 id="site-admin-section">{info.title}</h2>
-          <p>{info.description}</p>
-        </div>
-        {state.status === "loading" && (
-          <div className="site-admin-message" role="status">Carregando registros…</div>
-        )}
-        {state.status === "error" && (
-          <div className="site-admin-message">
-            <p role="alert">Não foi possível carregar os registros.</p>
-            <Button variant="secondary" onClick={onRetry}>Tentar novamente</Button>
-          </div>
-        )}
-        {state.status === "ready" && <AdminTable key={section} data={state.data} />}
-      </section>
-      <p className="site-admin-note"><TbLock aria-hidden="true" /> Somente leitura. Nenhum registro pode ser alterado por aqui.</p>
+      </Tabs>
+      <p className="site-admin-note"><TbLock aria-hidden="true" /> {section === "songbooks" ?
+        "A despublicação não exclui caderninhos nem altera suas versões." :
+        "Somente leitura. Nenhum registro pode ser alterado por aqui."}</p>
     </Page>
   );
 }
@@ -137,9 +149,9 @@ function describeRows(data: AdminData): TableRow[] {
         ].join(" · ") : undefined,
       }));
     case "projects":
-      return data.rows.map(({ id, name, slug, members, date }) => ({
-        id, name: name || "Projeto sem nome", subtitle: slug, date, search: [slug],
-        cells: [members ?? NOT_PROVIDED, displayDate(date)],
+      return data.rows.map(({ id, name, slug, ownerName, members, date }) => ({
+        id, name: name || "Projeto sem nome", subtitle: slug, date, search: [slug, ownerName ?? ""],
+        cells: [ownerName ?? NOT_PROVIDED, members ?? NOT_PROVIDED, displayDate(date)],
       }));
     case "songbooks":
       return data.rows.map(({ id, name, project, published, date }) => ({
@@ -155,7 +167,14 @@ function describeRows(data: AdminData): TableRow[] {
   }
 }
 
-function AdminTable({ data }: { data: AdminData }) {
+type UnpublishConfirmation = Pick<TableRow, "id" | "name"> & {
+  status: "confirming" | "saving" | "error";
+};
+
+function AdminTable({ data, onUnpublishSongbook }: {
+  data: AdminData;
+  onUnpublishSongbook?: (songbookId: string) => Promise<void>;
+}) {
   const info = SECTIONS[data.section];
   const hasPublicationFilter = data.section === "scores" || data.section === "songbooks";
   const rows = useMemo(() => describeRows(data), [data]);
@@ -164,8 +183,12 @@ function AdminTable({ data }: { data: AdminData }) {
   const [sort, setSort] = useState("recent");
   const [page, setPage] = useState(1);
   const [details, setDetails] = useState<TableRow | null>(null);
+  const [confirmation, setConfirmation] = useState<UnpublishConfirmation | null>(null);
+  const [notice, setNotice] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const summary = useRef<HTMLParagraphElement>(null);
+  const focusSearchOnClose = useRef(false);
+  const saving = confirmation?.status === "saving";
   const term = normalize(query.trim());
   const matches = rows.filter((row) =>
     (status === "all" || row.published === (status === "published")) &&
@@ -181,6 +204,20 @@ function AdminTable({ data }: { data: AdminData }) {
   const totalPages = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const offset = (currentPage - 1) * PAGE_SIZE;
+
+  async function unpublish() {
+    if (!confirmation || saving || !onUnpublishSongbook) { return; }
+    setConfirmation({ ...confirmation, status: "saving" });
+    try {
+      await onUnpublishSongbook(confirmation.id);
+      setNotice(`“${confirmation.name}” foi despublicado.`);
+      // The action goes away after a success, so focus can't return there.
+      focusSearchOnClose.current = true;
+      setConfirmation(null);
+    } catch {
+      setConfirmation({ ...confirmation, status: "error" });
+    }
+  }
 
   if (!rows.length) {
     return <div className="site-admin-message" role="status">Ainda não há registros nesta seção.</div>;
@@ -209,6 +246,9 @@ function AdminTable({ data }: { data: AdminData }) {
           </Select>
         </label>
       </div>
+      {data.section === "songbooks" && (
+        <div role="status">{notice && <p className="alert alert-success mx-3">{notice}</p>}</div>
+      )}
       {!matches.length ? (
         <div className="site-admin-message">
           <p role="status">Nenhum resultado. Tente outro termo{hasPublicationFilter ? " ou ajuste o filtro de publicação" : ""}.</p>
@@ -236,8 +276,19 @@ function AdminTable({ data }: { data: AdminData }) {
                       {row.subtitle && <small>{row.subtitle}</small>}
                     </th>
                     {row.cells.map((cell, index) => <td key={info.columns[index]}>{cell}</td>)}
-                    <td><Button variant="text" size="sm" aria-label={`Detalhes: ${row.name}`}
-                      onClick={() => setDetails(row)}>Detalhes</Button></td>
+                    <td>
+                      <div className="d-flex flex-wrap justify-content-end gap-1">
+                        <Button variant="text" size="sm" aria-label={`Detalhes: ${row.name}`}
+                          onClick={() => setDetails(row)}>Detalhes</Button>
+                        {data.section === "songbooks" && row.published && onUnpublishSongbook && (
+                          <Button variant="text" size="sm" aria-label={`Despublicar: ${row.name}`}
+                            onClick={() => {
+                              setNotice("");
+                              setConfirmation({ id: row.id, name: row.name, status: "confirming" });
+                            }}>Despublicar</Button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -282,6 +333,34 @@ function AdminTable({ data }: { data: AdminData }) {
                 {details.source && <div><dt>Partitura de origem</dt><dd>{details.source}</dd></div>}
               </dl>
             </Modal.Body>
+          </>
+        )}
+      </Modal>
+      <Modal show={confirmation !== null} onHide={() => { if (!saving) { setConfirmation(null); } }}
+        onExited={() => {
+          if (focusSearchOnClose.current) {
+            focusSearchOnClose.current = false;
+            search.current?.focus();
+          }
+        }}
+        aria-labelledby="site-admin-unpublish-title" data-analytics-ignore centered>
+        {confirmation && (
+          <>
+            <Modal.Header>
+              <Modal.Title id="site-admin-unpublish-title">Despublicar caderninho?</Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+              <p>“{confirmation.name}” deixará de aparecer no site público. O conteúdo será mantido e o dono do projeto poderá publicá-lo novamente.</p>
+              {confirmation.status === "error" && (
+                <p className="alert alert-danger mb-0" role="alert">Não foi possível despublicar. Tente novamente.</p>
+              )}
+            </Modal.Body>
+            <Modal.Footer>
+              <Button variant="secondary" disabled={saving} autoFocus onClick={() => setConfirmation(null)}>Cancelar</Button>
+              <Button variant="danger" disabled={saving} aria-busy={saving} onClick={() => void unpublish()}>
+                {saving ? "Despublicando…" : "Despublicar"}
+              </Button>
+            </Modal.Footer>
           </>
         )}
       </Modal>

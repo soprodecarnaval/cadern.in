@@ -24,7 +24,7 @@ export const SongbookScore: Story = {
     await expect(canvas.getByRole("link", { name: "Meus projetos" })).toBeVisible();
     await expect(canvas.getByRole("link", { name: "Carnaval 2026" })).toHaveAttribute(
       "href",
-      "/bloco-exemplo/carnaval/gerenciar?detalhes",
+      "/bloco-exemplo/carnaval/gerenciar",
     );
     await expect(canvas.getByText("Cidade Maravilhosa")).toHaveAttribute("aria-current", "page");
   },

@@ -7,7 +7,6 @@ import { useMemberRole } from "../../../../lib/useMemberRole";
 import { ScoreCard } from "../../../components/scores/card/ScoreCard";
 import { SongbookPrintSettingsSection } from "../../../components/songbooks/generation/SongbookPrintSettingsSection";
 import { SongbookManagePageView } from "./SongbookManagePageView";
-import { PlayableSongbookReader } from "../../../components/songbooks/reader/PlayableSongbookReader";
 const services = {
   ...db, loadPinnedScores, generateSongbookPdfs,
   convertSongbook: (...args: Parameters<typeof import("../../../../lib/convertSongbookBrowser").convertSongbookInBrowser>) =>
@@ -16,7 +15,6 @@ const services = {
 const components = {
   ScoreCard,
   SongbookPrintSettingsSection,
-  SongbookReader: PlayableSongbookReader,
 };
 export function SongbookManagePage() {
   const { slug } = useParams<{ slug: string }>();

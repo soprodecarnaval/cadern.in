@@ -4,7 +4,7 @@ import {
   projectsPath,
   publicSongbookPath,
   scorePath,
-  songbookDetailsPath,
+  songbookPath,
 } from "../../../lib/routes";
 import "./ProjectBreadcrumb.css";
 
@@ -40,7 +40,7 @@ export function ProjectBreadcrumb({
     items.push({
       label: songbook.title,
       to: songbook.member
-        ? songbookDetailsPath(project.id, songbook.slug)
+        ? songbookPath(project.id, songbook.slug)
         : publicSongbookPath(project.id, songbook.slug),
     });
   }

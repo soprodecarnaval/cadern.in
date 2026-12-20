@@ -7,6 +7,7 @@ import { Button } from "../../atoms/Button";
 import { Input } from "../../atoms/Input";
 import { Page } from "../../atoms/Page";
 import "./ExporterPage.css";
+import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 export interface ExporterPageViewProps {
   /** The upload to start in the Exportador: the project, and the score or
@@ -23,6 +24,7 @@ export interface ExporterPageViewProps {
  * download only.
  */
 export function ExporterPageView({ context, copy }: ExporterPageViewProps) {
+  useDocumentTitle("Exportador");
   const link = context && buildExportDeepLink(context);
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
 
