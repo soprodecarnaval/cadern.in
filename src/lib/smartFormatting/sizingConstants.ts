@@ -7,29 +7,31 @@ export type SizingConstants = {
   readonly fingeringMax: number;
   /** Step of the fingering scales tried, from fingeringMin. */
   readonly fingeringStep: number;
-  /** How many staff steps (0.05 mm of staff space each) the trade-off (stage C) may give up. */
+  /** How many staff steps (0.05 mm of staff space each) stage C may go below the largest fitting staff. */
   readonly tradeOffSteps: number;
-  /** Least growth of the fingering digits, in mm, that justifies a smaller staff. */
+  /** How much taller, in mm, the digits must get for stage C to take a smaller staff. */
   readonly gainMinMm: number;
-  /** The trade-off never takes the staff space below this, in mm. */
+  /** Stage C, and the collision search's escalation, never take the staff space below this, in mm. */
   readonly staffMinMm: number;
-  /** Fingerings at least this tall, in mm, are comfortable: no trade-off is tried. */
-  readonly fingerComfortMm: number;
   /** Height of the fingering digits, in staff spaces, at fingering scale 1. */
   readonly digitHeight: number;
   /** True while the values are ticket 043's placeholders, not 045's calibration. */
   readonly placeholder: boolean;
 };
 
+/** Staff sizes the search tries (SHEET_UNITS). */
+const SHEET_UNIT_COUNT = 41;
+
 export const SIZING_CONSTANTS: SizingConstants = Object.freeze({
   fingeringMin: SIZING.F_MIN,
-  fingeringMax: SIZING.F_MAX,
+  // Digits first for a part with fingerings (task 033): up to 1.5 (about 2.2 staff spaces tall),
+  // down to a 1.5 mm staff space, the smallest the calibrated search already picked. A smaller
+  // staff for less than 0.05 mm taller digits is a tie, and the larger staff stays.
+  fingeringMax: 1.5,
   fingeringStep: 0.05,
-  // The staff is never made smaller for larger fingerings: staff first, then fingerings (016).
-  tradeOffSteps: 0,
-  gainMinMm: SIZING.GAIN_MIN,
-  staffMinMm: SIZING.STAFF_MIN,
-  fingerComfortMm: SIZING.FINGER_COMFORT,
+  tradeOffSteps: SHEET_UNIT_COUNT,
+  gainMinMm: 0.05,
+  staffMinMm: 1.5,
   digitHeight: SIZING.FINGER_DIGIT_PER_SCALE,
   placeholder: PLACEHOLDERS.some((name) => name.startsWith("sizing.")),
 });
@@ -39,7 +41,7 @@ export const SIZING_CONSTANTS: SizingConstants = Object.freeze({
  * mm), 3.0 mm to 1.0 mm of staff space in steps of 0.05 mm. Mirrors the renderer's SHEET_UNITS
  * (checked by a test), so a staff the search picks is one the renderer would have tried.
  */
-export const SHEET_UNITS: readonly number[] = Object.freeze(Array.from({ length: 41 }, (_, i) => 15 - i * 0.25));
+export const SHEET_UNITS: readonly number[] = Object.freeze(Array.from({ length: SHEET_UNIT_COUNT }, (_, i) => 15 - i * 0.25));
 
 /**
  * Horizontal spacing tried, in order, when the part fits no staff size with its own spacing.

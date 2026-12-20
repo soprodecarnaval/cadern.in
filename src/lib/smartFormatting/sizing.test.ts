@@ -12,7 +12,6 @@ const testSizing = {
   tradeOffSteps: 3,
   gainMinMm: 0.4,
   staffMinMm: 1.5,
-  fingerComfortMm: 2.6,
   digitHeight: 1.6,
 };
 const NO_TRIM = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -59,16 +58,18 @@ describe("searchSizes", () => {
     expect(TIGHTER_SPACING).toEqual(renderer.TIGHTER_SPACING);
     const scales = fingeringScales();
     expect(scales[0]).toBe(SIZING.F_MIN);
-    expect(scales[scales.length - 1]).toBe(SIZING.F_MAX);
+    expect(scales[scales.length - 1]).toBe(1.5);
   });
 
-  it("goes up to 3 mm of staff space and, by default, never shrinks the staff for fingerings", async () => {
+  it("goes up to 3 mm of staff space and, by default, takes a smaller staff down to 1.5 mm for taller digits", async () => {
     expect(staffMm(SHEET_UNITS[0])).toBe(3);
     expect(staffMm(SHEET_UNITS[SHEET_UNITS.length - 1])).toBe(1);
-    expect(SIZING_CONSTANTS.tradeOffSteps).toBe(0);
-    // Small fingerings at the largest staff (1.0 at 1.8 mm is below comfort) keep that staff.
-    const { fit } = model((staff, scale) => staff <= 1.8 && scale <= 1);
-    expect(await searchSizes({ fit, spacings: ["given"] })).toMatchObject({ staffSpaceMm: 1.8, stage: "B" });
+    // 1.05 at 1.8 mm gives 2.80 mm digits; 1.5 at 1.6 mm gives 3.55 mm.
+    const { fit } = model(maxScale([[1.81, -1], [1.8, 1.05], [1.61, 1.2], [0, 1.5]]));
+    expect(await searchSizes({ fit, spacings: ["given"] })).toMatchObject({ staffSpaceMm: 1.6, fingeringScale: 1.5, stage: "C", reducedFromMm: 1.8 });
+    const floor = model(maxScale([[1.81, -1], [1.8, 1], [1.5, 1], [0, 1.5]]));
+    expect(await searchSizes({ fit: floor.fit, spacings: ["given"] })).toMatchObject({ staffSpaceMm: 1.8, fingeringScale: 1, stage: "B" });
+    expect(floor.calls.filter((call) => call.scale > 1).every((call) => call.staff >= 1.5)).toBe(true);
   });
 
   it("only sizes the staff of a part without fingerings", async () => {
@@ -80,12 +81,12 @@ describe("searchSizes", () => {
     expect(result.layouts).toBeLessThanOrEqual(8);
   });
 
-  it("grows the fingerings at the largest staff", async () => {
-    // 1.0 at 1.8 mm: 2.88 mm digits, comfortable, so no trade-off is tried.
-    const { calls, fit } = model(maxScale([[1.81, -1], [1.8, 1.0], [0, 1.4]]));
+  it("grows the fingerings at the largest staff and keeps it when smaller staffs fit no larger scale", async () => {
+    const { calls, fit } = model(maxScale([[1.81, -1], [1.8, 1.0], [0, 1.0]]));
     const result = await search(fit);
     expect(result).toMatchObject({ staffSpaceMm: 1.8, fingeringScale: 1, stage: "B", fits: true, warnings: [] });
-    expect(grown(calls).every((call) => call.staff === 1.8)).toBe(true);
+    // Each smaller staff is tried once, at the scale that would have beaten 1.0 at 1.8 mm.
+    expect(grown(calls).filter((call) => call.staff < 1.8)).toHaveLength(3);
   });
 
   it("takes a smaller staff when small fingerings grow enough", async () => {
@@ -96,10 +97,11 @@ describe("searchSizes", () => {
       warnings: ["STAFF_REDUCED_FOR_FINGERINGS"] });
   });
 
-  it("prefers the smallest step that qualifies", async () => {
-    // One step smaller gains 0.65 × 1.75 × 1.6 − 1.728 = 0.09 mm; two steps, 1.2 × 1.7 × 1.6 − 1.728 = 1.54 mm.
+  it("takes the tallest digits over the smaller staffs, past a step that gains too little", async () => {
+    // 0.6 at 1.8 mm is 1.73 mm. One step smaller, 0.65 gains under 0.4 mm; two steps, 1.2 at 1.7 mm
+    // is 3.26 mm; three steps, 1.4 at 1.65 mm is 3.70 mm, which beats it by 0.4 mm.
     const { fit } = model(maxScale([[1.81, -1], [1.8, 0.6], [1.75, 0.65], [1.7, 1.2], [0, 1.4]]));
-    expect(await search(fit)).toMatchObject({ staffSpaceMm: 1.7, fingeringScale: 1.2, stage: "C", reducedFromMm: 1.8 });
+    expect(await search(fit)).toMatchObject({ staffSpaceMm: 1.65, fingeringScale: 1.4, stage: "C", reducedFromMm: 1.8 });
   });
 
   it("refuses the trade-off when the fingerings would not grow enough", async () => {
@@ -114,12 +116,12 @@ describe("searchSizes", () => {
     expect(grown(calls).every((call) => call.staff === 1.5)).toBe(true);
   });
 
-  it("refuses the trade-off when the fingerings are already comfortable", async () => {
-    // 0.8 at 2.1 mm is 2.69 mm.
-    const { calls, fit } = model(maxScale([[2.11, -1], [2.1, 0.8], [0, 1.4]]));
-    expect(await search(fit)).toMatchObject({ staffSpaceMm: 2.1, fingeringScale: 0.8, stage: "B" });
+  it("stops when even the largest scale at a smaller staff could not beat the tallest digits", async () => {
+    // 1.4 at 2.1 mm is 4.70 mm; at 2.05 mm, 1.4 gives at most 4.59 mm.
+    const { calls, fit } = model(maxScale([[2.11, -1], [2.1, 1.4], [0, 1.4]]));
+    expect(await search(fit)).toMatchObject({ staffSpaceMm: 2.1, fingeringScale: 1.4, stage: "B" });
     expect(grown(calls).every((call) => call.staff === 2.1)).toBe(true);
-    expect(fingerMm(0.8, 2.1, testSizing)).toBeGreaterThanOrEqual(testSizing.fingerComfortMm);
+    expect(fingerMm(1.4, 2.05, testSizing)).toBeLessThan(fingerMm(1.4, 2.1, testSizing) + testSizing.gainMinMm);
   });
 
   it("keeps a fixed staff and only sizes the fingerings", async () => {
@@ -199,6 +201,16 @@ describe("searchSizes", () => {
     }
     expect(worst).toBeLessThanOrEqual(30);
     expect(worstPlain).toBeLessThanOrEqual(8);
+  });
+
+  it("stays within about 30 layouts for a part with fingerings with the default constants", async () => {
+    // The worst case for stage C: every smaller staff fits a slightly larger scale.
+    let worst = 0;
+    for (const top of [1.6, 1.8, 2.0, 2.4, 3]) {
+      const { fit } = model((staff, scale) => staff <= top + 1e-9 && scale <= 1 + (top - staff) * 1.2 + 1e-9);
+      worst = Math.max(worst, (await searchSizes({ fit, spacings: ["given"] })).layouts);
+    }
+    expect(worst).toBeLessThanOrEqual(30);
   });
 
   it("stops between layouts when aborted", async () => {

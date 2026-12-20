@@ -1,6 +1,6 @@
 // The sizing search of smart formatting (043): per part, the largest staff that fits one page with
-// nothing cut off, then the largest fingerings at that staff, then a smaller staff only when that
-// makes small fingerings noticeably larger. Pure: the layouts come from an injected `fit`, so the
+// nothing cut off; for a part with fingerings, then the staff and fingering scale that give the
+// tallest fingering digits (task 033). Pure: the layouts come from an injected `fit`, so the
 // decisions are tested without the engine (sheetSizes.ts wires it to the renderer).
 import type { TrimSide } from "./types";
 import { SHEET_UNITS, SIZING_CONSTANTS, type SizingConstants } from "./sizingConstants";
@@ -33,13 +33,13 @@ export type SizingResult<Spacing> = {
   fingeringScale: number | null;
   /** The spacing the sizes were found with: `spacings[0]` unless the part fit no staff with it. */
   spacing: Spacing;
-  /** The stage that decided: A (staff only), B (fingerings grown at that staff) or C (trade-off). */
+  /** The stage that decided: A (staff only), B (fingerings grown at that staff) or C (a smaller staff, taller digits). */
   stage: "A" | "B" | "C";
   /** Whether the chosen layout fits (false: nothing did, and this is the best attempt). */
   fits: boolean;
   pages: number;
   trim: Readonly<Record<TrimSide, number>>;
-  /** The staff space before the trade-off, when stage C took a smaller one. */
+  /** The largest staff that fit, when stage C took a smaller one for taller digits. */
   reducedFromMm?: number;
   /** Distinct layouts the search asked for. */
   layouts: number;
@@ -105,11 +105,13 @@ async function largestScale(scales: readonly number[], from: number, fitsAt: (sc
  * Chooses the staff and fingering sizes of one part:
  * A. the largest staff that fits with the smallest fingerings (tighter spacing only when none does);
  * B. at that staff, the largest fingerings that fit;
- * C. for k = 1…K steps smaller, the largest fingerings that fit, taken at the first k where they grow
- *    by at least gainMinMm, the staff stays at least staffMinMm and the fingerings of B were below
- *    fingerComfortMm.
- * Deterministic, and each layout is asked for once: at most 8 layouts without fingerings and 28
- * with them, with the default constants.
+ * C. one staff step smaller at a time, down to staffMinMm (at most tradeOffSteps steps): the
+ *    smallest scale whose digits beat the tallest so far by gainMinMm is laid out, and when it fits,
+ *    larger scales one step at a time while they fit. The tallest digits win; on a near tie (less than
+ *    gainMinMm taller) the larger staff stays. The largest scale that fits grows in jumps as the
+ *    staff shrinks (a system fewer frees room at once), so a step that does not fit does not end
+ *    the search; it ends when even fingeringMax at that staff would not beat the tallest digits.
+ * Deterministic, and each layout is asked for once.
  */
 export async function searchSizes<Spacing>(input: SizingInput<Spacing>): Promise<SizingResult<Spacing>> {
   const constants = input.constants ?? SIZING_CONSTANTS;
@@ -165,21 +167,25 @@ export async function searchSizes<Spacing>(input: SizingInput<Spacing>): Promise
 
   // B. The largest fingerings at that staff.
   const best = scales[await largestScale(scales, 0, async (scale) => fits(await layout(unit, scale, spacing)))];
-  const bestMm = fingerMm(best, staffMm(unit), constants);
 
-  // C. A smaller staff, when small fingerings grow enough with it.
-  if (fixedUnit === undefined && bestMm < constants.fingerComfortMm) {
+  // C. A smaller staff, when that makes the digits taller.
+  let tallest = { unit, scale: best, mm: fingerMm(best, staffMm(unit), constants) };
+  if (fixedUnit === undefined) {
     for (let k = 1; k <= constants.tradeOffSteps && found + k < units.length; k++) {
       const smaller = units[found + k];
-      if (staffMm(smaller) < constants.staffMinMm) {break;}
-      // The smallest scale that would grow the fingerings enough at this staff: when it does not
-      // fit, no larger one does.
-      const needed = scales.findIndex((scale) => fingerMm(scale, staffMm(smaller), constants) - bestMm >= constants.gainMinMm - 1e-9);
-      if (needed < 0) {continue;}
+      if (staffMm(smaller) < constants.staffMinMm - 1e-9) {break;}
+      const target = tallest.mm + constants.gainMinMm - 1e-9;
+      if (fingerMm(scales[scales.length - 1], staffMm(smaller), constants) < target) {break;}
+      // The smallest scale that would beat the tallest digits at this staff: when it does not fit,
+      // no larger one does.
+      const needed = scales.findIndex((scale) => fingerMm(scale, staffMm(smaller), constants) >= target);
       if (!fits(await layout(smaller, scales[needed], spacing))) {continue;}
-      const scale = scales[await largestScale(scales, needed, async (candidate) => fits(await layout(smaller, candidate, spacing)))];
-      return result(smaller, scale, spacing, "C", { reducedFromMm: staffMm(unit) });
+      // Up one scale at a time: one staff step rarely fits more than a step or two larger.
+      let largest = needed;
+      while (largest + 1 < scales.length && fits(await layout(smaller, scales[largest + 1], spacing))) {largest++;}
+      tallest = { unit: smaller, scale: scales[largest], mm: fingerMm(scales[largest], staffMm(smaller), constants) };
     }
   }
+  if (tallest.unit !== unit) {return result(tallest.unit, tallest.scale, spacing, "C", { reducedFromMm: staffMm(unit) });}
   return result(unit, best, spacing, "B");
 }

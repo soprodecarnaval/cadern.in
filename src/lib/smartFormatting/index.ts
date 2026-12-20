@@ -49,9 +49,8 @@ export function partResult(
   if (sizes.pages > 1) {warnings.push({ kind: "overflow", pages: sizes.pages });}
   const sides = SIDES.filter((side) => trim[side] > 0);
   if (sides.length) {warnings.push({ kind: "trimmed", sides });}
-  if (sizes.reducedFromMm !== undefined) {
-    warnings.push({ kind: "staff-reduced-for-fingerings", fromMm: sizes.reducedFromMm, toMm: sizes.staffSpaceMm });
-  }
+  // A staff made smaller for taller digits is the rule for parts with fingerings (task 033), not a
+  // reason to look again; results stored before it may still carry "staff-reduced-for-fingerings".
   const tightened = sizes.spacing.spacingLinear !== given.spacingLinear || sizes.spacing.spacingNonLinear !== given.spacingNonLinear;
   return {
     ordinal,
