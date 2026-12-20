@@ -324,14 +324,30 @@ esperava. Terceira rodada:
   na memória entre as passagens. A linha `legacy pages` mede quanto o
   motor ainda espera por elas.
 
-Com os tempos da próxima execução decidimos o passo seguinte:
+Com essas duas mudanças, a conversão levou 490 s, metade dos 989 s da
+primeira execução. O motor não esperou mais por envio (`waiting for
+upload` não aparece), e as páginas antigas chegaram a tempo (`legacy
+pages` somou 1,3 s). Agora o motor é o limite: na passagem de gravação,
+`open` (~114 s), `render` (216 s) e `target` (22 s) somam cerca de 361 s, e
+a verificação leva cerca de 129 s. O `render` continua em 1,8 s por
+partitura, contra 1,2 s na primeira execução, mesmo sem baixar páginas.
 
-- se a verificação ainda pesar, enviar os arquivos já na primeira
-  passagem e gravar as versões só no fim, sem a segunda abertura;
-- se `waiting for upload` ficar perto de zero, o motor é o limite, e vale
-  testar dois motores em paralelo;
-- se `render` dominar, medir o tempo gasto no nosso JavaScript com o
-  painel de desempenho do navegador.
+### Próximos passos (adiados)
+
+Por ganho esperado; decidimos fazer depois:
+
+1. **Dois motores em paralelo:** até ~180 s a menos na gravação, com
+   cerca de 100–200 MB a mais de memória (não medido).
+2. **Abrir cada partitura uma vez só (opção A):** enviar os arquivos já
+   na primeira passagem e gravar as versões só no fim, sem a segunda
+   abertura; cerca de 115 s a menos. Depende da limpeza recorrente de
+   arquivos sem registro da [031](../031-storage-file-reuse/TASK.md), para
+   os arquivos de uma execução que falhar.
+3. **Medir um `render`** no painel de desempenho do navegador para
+   entender por que passou de 1,2 s para 1,8 s (trabalho no worker do
+   motor ou no nosso JavaScript na thread principal, talvez disputando
+   com os envios). É barato e diz se o passo 1 vale a pena; por isso
+   começar por ele.
 
 ## Validação
 
