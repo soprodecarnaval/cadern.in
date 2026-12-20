@@ -5,17 +5,20 @@ import { loadScoreLibrary } from "../scoreEngine";
 import { caderninhoPartTransform } from "./partTransform";
 import { positionConversionParts } from "./positionConversion";
 import { libraryOptionsFor, resolvePartFormatting, sheetLayoutFor } from "./profile";
-import { loadReformatSource, openScoreParts } from "./reformatSource";
+import { downloadReformatSource, openScoreParts, type DownloadedSource } from "./reformatSource";
 import { renderForUpload } from "./renderForUpload";
 import type { ParsedScore } from "../parseUploadedFiles";
 import type { StageTimings } from "../stageTimings";
 import type { LibraryPool } from "./libraryPool";
+import type { SourceCache } from "./sourceCache";
 
 export type ReformatJob = {
   signal?: AbortSignal;
   /** Libraries shared across the job's scores; without one, each call starts and disposes its own. */
   libraries?: LibraryPool;
   timings?: StageTimings;
+  /** Downloads shared across the job's passes; without one, each call downloads again. */
+  sources?: SourceCache<ScoreRevisionDoc, DownloadedSource>;
 };
 
 /** Validate one score without uploads; a second pass builds one bundle at a time. */
@@ -23,14 +26,12 @@ export async function reformatPositions(
   revision: ScoreRevisionDoc,
   metadata: ScoreMetadata,
   mode: "check" | FingeringOrigin,
-  { signal, libraries, timings }: ReformatJob = {},
+  { signal, libraries, timings, sources }: ReformatJob = {},
 ): Promise<{ kind: "unchanged" | "ready" } | { kind: "rendered"; parsed: ParsedScore }> {
   if (!revision.parts.some(({ instrument }) => chosenFamily(instrument))) {return { kind: "unchanged" };}
   const time = <T>(stage: string, run: () => Promise<T>) => timings ? timings.time(stage, run) : run();
-  const { source, archive } = await time("download", async () => {
-    const loaded = await loadReformatSource(revision, { signal });
-    return { source: loaded, archive: { name: `${metadata.title}.mscz`, bytes: await loaded.readArchive() } };
-  });
+  const source = await time("download", () => sources ? sources.load(revision) : downloadReformatSource(revision, { signal }));
+  const archive = { name: `${metadata.title}.mscz`, bytes: source.archive };
   let profile = source.profile;
   let instruments = new Map<number, Instrument>();
   const options = { ...libraryOptionsFor(profile), partPlayback: true };

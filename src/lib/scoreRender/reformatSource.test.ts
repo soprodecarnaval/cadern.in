@@ -1,7 +1,7 @@
 import { DOMParser } from "@xmldom/xmldom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../types/formattingProfile";
-import { loadReformatSource, openScoreParts } from "./reformatSource";
+import { downloadReformatSource, loadReformatSource, openScoreParts } from "./reformatSource";
 import type { Part, PartLabel, ScoreLibrary, ScoreSession } from "../browserScore/types";
 
 const xml = `<score-partwise><identification><miscellaneous>
@@ -68,6 +68,25 @@ describe("loadReformatSource", () => {
     await vi.runAllTimersAsync();
     vi.useRealTimers();
     expect(await read).toEqual(archive.bytes);
+  });
+});
+
+describe("downloadReformatSource", () => {
+  it("requests the archive without waiting for the manifest and MusicXML", async () => {
+    vi.stubGlobal("DOMParser", DOMParser);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const serve = fixtureFetch(xml, {});
+    const fetchFile = vi.fn(async (url: string) => {
+      if (url !== score.mscz.url) {await held;}
+      return serve(url);
+    });
+    const download = downloadReformatSource(score, { fetchFile });
+    await vi.waitFor(() => expect(fetchFile.mock.calls.map(([url]) => url)).toContain(score.mscz.url));
+    release();
+    const source = await download;
+    expect(source.archive).toEqual(archive.bytes);
+    expect(source.musicXml?.map.parts).toHaveLength(1);
   });
 });
 

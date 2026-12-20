@@ -40,13 +40,29 @@ export async function loadReformatSource(
         ? [[part.name, part.svg[0].url] as const] : [],
     )),
     musicXml: map && musicXml ? { bytes: new TextEncoder().encode(musicXml), map } : undefined,
-    readArchive: async (readSignal = signal) => {
-      return fetchWithRetry(revision.mscz.url, async (response) => {
-        if (!response.ok) {throw new Error("Não foi possível baixar o arquivo desta versão.");}
-        return new Uint8Array(await response.arrayBuffer());
-      }, { signal: readSignal, fetchFile });
-    },
+    readArchive: (readSignal = signal) => readReformatArchive(revision, { signal: readSignal, fetchFile }),
   };
+}
+
+export function readReformatArchive(
+  revision: Pick<ScoreRevisionDoc, "mscz">,
+  { signal, fetchFile = fetch }: { signal?: AbortSignal; fetchFile?: FetchFile } = {},
+): Promise<Uint8Array> {
+  return fetchWithRetry(revision.mscz.url, async (response) => {
+    if (!response.ok) {throw new Error("Não foi possível baixar o arquivo desta versão.");}
+    return new Uint8Array(await response.arrayBuffer());
+  }, { signal, fetchFile });
+}
+
+export type DownloadedSource = Awaited<ReturnType<typeof loadReformatSource>> & { archive: Uint8Array };
+
+/** Everything a reformat reads from storage, the archive fetched alongside the manifest and MusicXML. */
+export async function downloadReformatSource(
+  revision: ReformatRevision,
+  options: { signal?: AbortSignal; fetchFile?: FetchFile } = {},
+): Promise<DownloadedSource> {
+  const [source, archive] = await Promise.all([loadReformatSource(revision, options), readReformatArchive(revision, options)]);
+  return { ...source, archive };
 }
 
 /**

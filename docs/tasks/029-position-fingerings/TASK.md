@@ -264,8 +264,38 @@ Primeira rodada de otimizações:
   com cópias próprias; estender isso a eles e ao acervo é a
   [031](../031-storage-file-reuse/TASK.md).
 
-Com os tempos da próxima execução decidimos se vale converter duas ou
-três partituras ao mesmo tempo.
+A execução seguinte levou 989 s para 119 partituras. O envio ocupou 417 s
+(3,5 s por partitura, quase tudo espera de rede), e cada partitura era
+baixada e aberta duas vezes, uma na verificação e outra na gravação.
+Segunda rodada:
+
+- A gravação virou um pipeline de duas etapas. O motor prepara uma
+  partitura por vez (abre, desenha e decide se reaproveita uma versão de
+  uma execução interrompida). O envio roda em paralelo para até três
+  partituras. Com as três vagas ocupadas, o motor espera, para não
+  acumular partituras prontas na memória. Depois de uma falha nada novo
+  começa; os envios em andamento terminam, e a mensagem lista as versões
+  gravadas, como antes.
+- Cada versão é baixada uma vez por execução. A verificação guarda os
+  arquivos (sidecar, MusicXML e `.mscz`, baixados juntos) e a gravação os
+  reusa; uma partitura sai da memória quando não precisa de conversão ou
+  logo depois de desenhada. Enquanto o motor verifica uma partitura, a
+  próxima já está baixando. Os registros de partitura e de versão do
+  caderninho são lidos antes, seis por vez.
+- O console agora separa o envio em `upload files` e `save version`,
+  conta os arquivos enviados (`files sent`) e mostra `lookups` (leitura
+  dos registros) e `waiting for upload` (tempo em que o motor ficou
+  esperando uma vaga de envio). Como as etapas se sobrepõem, a soma das
+  linhas passa do total.
+
+Com os tempos da próxima execução decidimos o passo seguinte:
+
+- se a verificação ainda pesar, enviar os arquivos já na primeira
+  passagem e gravar as versões só no fim, sem a segunda abertura;
+- se `waiting for upload` ficar perto de zero, o motor é o limite, e vale
+  testar dois motores em paralelo;
+- se `render` dominar, medir o tempo gasto no nosso JavaScript com o
+  painel de desempenho do navegador.
 
 ## Validação
 

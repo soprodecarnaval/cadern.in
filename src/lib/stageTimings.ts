@@ -12,11 +12,21 @@ export class StageTimings {
     try {
       return await run();
     } finally {
-      const entry = this.stages.get(stage) ?? { ms: 0, count: 0 };
-      entry.ms += this.now() - start;
-      entry.count++;
-      this.stages.set(stage, entry);
+      this.add(stage, this.now() - start);
     }
+  }
+
+  /** Record a duration measured elsewhere; `count` can tally items instead of calls. */
+  add(stage: string, ms: number, count = 1): void {
+    const entry = this.stages.get(stage) ?? { ms: 0, count: 0 };
+    entry.ms += ms;
+    entry.count += count;
+    this.stages.set(stage, entry);
+  }
+
+  /** Milliseconds on this instance's clock. */
+  clock(): number {
+    return this.now();
   }
 
   /** One row per stage, in first-use order, plus the total since construction. */

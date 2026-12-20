@@ -2,6 +2,7 @@ import type { User } from "firebase/auth";
 import type { FingeringOrigin, ScoreDoc, ScoreRevisionDoc, SongbookRevisionContent } from "../../types/docs";
 import type { ScoreIdentity } from "../../types/metajson";
 import type { WithId } from "./db";
+import { eachWithLimit, pipeline } from "./concurrency";
 import { canEditSongbook } from "./roles";
 import { resolveScoreMetadata } from "./scoreMetadata";
 
@@ -9,7 +10,7 @@ export type ConversionSnapshot = { songbookId: string; revisionId: string; isPub
 export type ConversionProgress = { stage: "checking" | "converting"; done: number; total: number; title?: string };
 export type ConversionResult = { revisionId?: string; converted: string[]; outsideBase: string[] };
 
-type Candidate = {
+export type Candidate = {
   currentId: string;
   score: WithId<ScoreDoc>;
   source: WithId<ScoreRevisionDoc>;
@@ -18,12 +19,33 @@ type Candidate = {
   currentPin?: string;
 };
 
-export type ConversionServices = Pick<typeof import("./db"),
+/** `prepare` uses the engine and runs one score at a time; `store` only uploads and overlaps the next `prepare`. */
+export type ConversionServices<Prepared = unknown> = Pick<typeof import("./db"),
   "getSongbookById" | "getSongbookRevision" | "getScore" | "getScoreRevision" | "getMemberRole" | "createSongbookRevision"
 > & {
   check: (candidate: Candidate, signal?: AbortSignal) => Promise<boolean>;
-  save: (candidate: Candidate, projectId: string, user: User, signal?: AbortSignal) => Promise<ScoreIdentity>;
+  /** Starts fetching a candidate that will be checked next. */
+  prefetch?: (candidate: Candidate) => void;
+  prepare: (candidate: Candidate, projectId: string, user: User, signal?: AbortSignal) => Promise<Prepared>;
+  store: (prepared: Prepared, projectId: string, user: User, signal?: AbortSignal) => Promise<ScoreIdentity>;
 };
+
+export type ConversionOptions = {
+  onProgress?: (progress: ConversionProgress) => void;
+  signal?: AbortSignal;
+  timings?: { time: <T>(stage: string, run: () => Promise<T>) => Promise<T> };
+};
+
+/** Score and version records read at once while listing the book. */
+const LOOKUP_CONCURRENCY = 6;
+/** Scores uploading while the engine prepares the next one. */
+const UPLOADS_IN_FLIGHT = 3;
+
+type Lookup = { title: string } & (
+  | { kind: "deleted" | "outsideBase" }
+  | { kind: "unavailable"; message: string }
+  | { kind: "candidate"; candidate: Candidate }
+);
 
 /** The result is the current book with only the selected pins (and any fork IDs) replaced. */
 function replacingPins(
@@ -64,14 +86,18 @@ export function isConversionOf(
     legacyTrumpet?.origin.songbookId === songbookId && legacyTrumpet.origin.baseRevisionId === baseRevisionId);
 }
 
+const failureMessage = (error: unknown) =>
+  error instanceof Error ? error.message : "Não foi possível abrir a versão original.";
+
 const changed = "O caderninho mudou durante a conversão. Confira a versão atual e tente de novo.";
 
-export async function convertSongbook(
+export async function convertSongbook<Prepared>(
   snapshot: ConversionSnapshot,
   user: User,
-  services: ConversionServices,
-  { onProgress, signal }: { onProgress?: (progress: ConversionProgress) => void; signal?: AbortSignal } = {},
+  services: ConversionServices<Prepared>,
+  { onProgress, signal, timings }: ConversionOptions = {},
 ): Promise<ConversionResult> {
+  const time = <T>(stage: string, run: () => Promise<T>) => timings ? timings.time(stage, run) : run();
   const assertCurrent = async () => {
     signal?.throwIfAborted();
     const book = await services.getSongbookById(snapshot.songbookId);
@@ -93,36 +119,60 @@ export async function convertSongbook(
   const ready: Candidate[] = [];
   const missing: string[] = [];
   const outsideBase: string[] = [];
-  for (const [done, id] of ids.entries()) {
+  const lookUp = async (id: string): Promise<Lookup> => {
     signal?.throwIfAborted();
     const score = await services.getScore(id);
     const title = score ? resolveScoreMetadata(score).title : id;
-    onProgress?.({ stage: "checking", done, total: ids.length, title });
-    if (score?.deletedAt) {continue;}
+    if (score?.deletedAt) {return { kind: "deleted", title };}
     const origin = score?.forkedFrom?.scoreId;
     const sourceId = base.pins[id] ? id : origin && base.pins[origin] ? origin : null;
-    if (!sourceId) {outsideBase.push(title); continue;}
+    if (!sourceId) {return { kind: "outsideBase", title };}
     try {
       const [sourceScore, source] = await Promise.all([
         sourceId === id ? score : services.getScore(sourceId),
         services.getScoreRevision(sourceId, base.pins[sourceId]),
       ]);
       if (!sourceScore || sourceScore.deletedAt || !source) {throw new Error("Versão fixada indisponível.");}
-      const candidate = {
-        currentId: id, score: sourceScore, source, origin: { songbookId: book.id, baseRevisionId: baseId }, currentPin: current.pins[id],
+      return {
+        kind: "candidate",
+        title,
+        candidate: {
+          currentId: id, score: sourceScore, source, origin: { songbookId: book.id, baseRevisionId: baseId }, currentPin: current.pins[id],
+        },
       };
-      if (await services.check(candidate, signal)) {ready.push(candidate);}
     } catch (error) {
       signal?.throwIfAborted();
-      missing.push(`${title}: ${error instanceof Error ? error.message : "Não foi possível abrir a versão original."}`);
+      return { kind: "unavailable", title, message: failureMessage(error) };
+    }
+  };
+  const lookups: Lookup[] = [];
+  await time("lookups", () => eachWithLimit([...ids.entries()], LOOKUP_CONCURRENCY, async ([index, id]) => {
+    lookups[index] = await lookUp(id);
+  }));
+  const candidates = lookups.flatMap((lookup) => lookup.kind === "candidate" ? [lookup.candidate] : []);
+  let checked = 0;
+  for (const lookup of lookups) {
+    if (lookup.kind === "outsideBase") {outsideBase.push(lookup.title);}
+    if (lookup.kind === "unavailable") {missing.push(`${lookup.title}: ${lookup.message}`);}
+    if (lookup.kind !== "candidate") {continue;}
+    signal?.throwIfAborted();
+    onProgress?.({ stage: "checking", done: checked, total: candidates.length, title: lookup.title });
+    const next = candidates[++checked];
+    if (next) {services.prefetch?.(next);}
+    try {
+      if (await services.check(lookup.candidate, signal)) {ready.push(lookup.candidate);}
+    } catch (error) {
+      signal?.throwIfAborted();
+      missing.push(`${lookup.title}: ${failureMessage(error)}`);
     }
   }
   if (missing.length) {throw new Error(missing.join("\n"));}
   if (new Set(ready.map(({ score }) => score.id)).size !== ready.length) {
     throw new Error("O caderninho contém mais de uma derivação da mesma partitura original.");
   }
-  const convertedNames: string[] = [];
-  if (!ready.length) {return { outsideBase, converted: convertedNames };}
+  const stored: string[] = [];
+  const convertedNames = () => stored.filter(Boolean);
+  if (!ready.length) {return { outsideBase, converted: [] };}
 
   // Uploads are individual immutable score revisions. The book advances only
   // once all of them exist and the confirmed snapshot is still current.
@@ -130,18 +180,25 @@ export async function convertSongbook(
   const converted = new Map<string, ScoreIdentity>();
   const occupied = new Set(ids);
   try {
-    for (const [done, candidate] of ready.entries()) {
-      signal?.throwIfAborted();
-      const title = resolveScoreMetadata(candidate.score).title;
-      onProgress?.({ stage: "converting", done, total: ready.length, title });
-      const result = await services.save(candidate, book.projectId, user, signal);
-      convertedNames.push(title);
-      if (result.scoreId !== candidate.currentId && occupied.has(result.scoreId)) {
-        throw new Error(`A cópia de “${title}” já aparece neste caderninho.`);
-      }
-      occupied.add(result.scoreId);
-      converted.set(candidate.currentId, result);
-    }
+    await pipeline(ready, {
+      inFlight: UPLOADS_IN_FLIGHT,
+      signal,
+      wait: (run) => time("waiting for upload", run),
+      prepare: (candidate, done) => {
+        onProgress?.({ stage: "converting", done, total: ready.length, title: resolveScoreMetadata(candidate.score).title });
+        return services.prepare(candidate, book.projectId, user, signal);
+      },
+      store: async (prepared, candidate, index) => {
+        const result = await services.store(prepared, book.projectId, user, signal);
+        const title = resolveScoreMetadata(candidate.score).title;
+        stored[index] = title;
+        if (result.scoreId !== candidate.currentId && occupied.has(result.scoreId)) {
+          throw new Error(`A cópia de “${title}” já aparece neste caderninho.`);
+        }
+        occupied.add(result.scoreId);
+        converted.set(candidate.currentId, result);
+      },
+    });
     await assertCurrent();
     const revisionId = await services.createSongbookRevision(book.id, {
       ...replacingPins(current, converted),
@@ -151,12 +208,12 @@ export async function convertSongbook(
       note: `Piratas por posição (base: v${base.revisionNumber})`,
       expected: { revisionId: snapshot.revisionId, isPublished: snapshot.isPublished },
     });
-    return { revisionId, outsideBase, converted: convertedNames };
+    return { revisionId, outsideBase, converted: convertedNames() };
   } catch (error) {
-    if (!convertedNames.length) {throw error;}
+    if (!convertedNames().length) {throw error;}
     throw new Error(
       `${error instanceof Error ? error.message : "A conversão não foi concluída."}\n` +
-      `Versões de partituras já gravadas: ${convertedNames.join(", ")}. Nenhuma versão do caderninho foi criada. ` +
+      `Versões de partituras já gravadas: ${convertedNames().join(", ")}. Nenhuma versão do caderninho foi criada. ` +
       "Ao converter de novo, essas versões são reaproveitadas.",
     );
   }

@@ -8,6 +8,7 @@ import { newRevisionId, revisionSlug } from "./revisionId";
 import type { UploadTarget } from "./uploadTarget";
 import type { ScoreIdentity } from "../../types/metajson";
 import type { PositionConversion } from "../../types/docs";
+import { eachWithLimit } from "./concurrency";
 
 export interface UploadProgress {
   stage: "preparing" | "uploading" | "writing-firestore" | "done";
@@ -19,24 +20,6 @@ export type OnProgress = (progress: UploadProgress) => void;
 
 /** Files sent at once: each upload waits on round trips more than on bandwidth. */
 const UPLOAD_CONCURRENCY = 6;
-
-/** Run `task` over `items`, at most `limit` at a time; the first failure stops new starts and is thrown. */
-export async function eachWithLimit<T>(items: readonly T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
-  let next = 0;
-  let failed = false;
-  const worker = async () => {
-    while (!failed && next < items.length) {
-      const item = items[next++];
-      try {
-        await task(item);
-      } catch (error) {
-        failed = true;
-        throw error;
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-}
 
 export async function uploadScore(
   parsed: ParsedScore,

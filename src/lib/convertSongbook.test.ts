@@ -1,6 +1,6 @@
 import type { User } from "firebase/auth";
 import { describe, expect, it, vi } from "vitest";
-import { convertSongbook, isConversionOf, type ConversionServices } from "./convertSongbook";
+import { convertSongbook, isConversionOf, type Candidate, type ConversionServices } from "./convertSongbook";
 
 const user = { uid: "admin" } as User;
 const snapshot = { songbookId: "bloco~caderno", revisionId: "book-v2", isPublished: true };
@@ -21,24 +21,27 @@ function fixture() {
     pins: { "same-score": "same-v1", removed: "removed-v1", "foreign-score": "foreign-v1" },
   };
   const book = { id: snapshot.songbookId, projectId: "bloco", currentRevisionId: current.id, isPublished: true };
-  const save = vi.fn<ConversionServices["save"]>((candidate) =>
+  type Services = ConversionServices<Candidate>;
+  const prepare = vi.fn<Services["prepare"]>((candidate) => Promise.resolve(candidate));
+  const store = vi.fn<Services["store"]>((candidate) =>
     Promise.resolve({ scoreId: candidate.currentId, revisionId: `${candidate.currentId}-v3` }));
+  const prefetch = vi.fn<NonNullable<Services["prefetch"]>>();
   const check = vi.fn<ConversionServices["check"]>(() => Promise.resolve(true));
   const createSongbookRevision = vi.fn<ConversionServices["createSongbookRevision"]>(() => Promise.resolve("book-v3"));
   const getSongbookById = vi.fn(() => Promise.resolve(book)) as unknown as ConversionServices["getSongbookById"];
   const getMemberRole = vi.fn<ConversionServices["getMemberRole"]>(() => Promise.resolve("admin"));
   const getScoreRevision = vi.fn((id: string, revisionId: string) =>
     Promise.resolve({ id: revisionId, scoreId: id })) as unknown as ConversionServices["getScoreRevision"];
-  const services: ConversionServices = {
+  const services: Services = {
     getSongbookById,
     getSongbookRevision: vi.fn((_id: string, rev: string) => Promise.resolve(rev === current.id ? current : base)) as unknown as ConversionServices["getSongbookRevision"],
     getScore: vi.fn((id: string) => Promise.resolve({
       id, title: id, projectId: id === "foreign-score" ? "other" : "bloco",
       ...(id === "local-fork" ? { forkedFrom: { scoreId: "foreign-score" } } : {}),
     })) as unknown as ConversionServices["getScore"],
-    getScoreRevision, getMemberRole, check, save, createSongbookRevision,
+    getScoreRevision, getMemberRole, check, prefetch, prepare, store, createSongbookRevision,
   };
-  return { services, book, current, save, check, getMemberRole, getScoreRevision, createSongbookRevision };
+  return { services, book, current, store, prepare, prefetch, check, getMemberRole, getScoreRevision, createSongbookRevision };
 }
 
 describe("convertSongbook", () => {
@@ -70,32 +73,53 @@ describe("convertSongbook", () => {
   });
 
   it("does no writes on a preflight error or when there is nothing eligible", async () => {
-    const { services, check, save, createSongbookRevision } = fixture();
+    const { services, check, store, createSongbookRevision } = fixture();
     check.mockRejectedValueOnce(new Error("parte ambígua"));
     await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("local-fork: parte ambígua");
     check.mockResolvedValue(false);
     await expect(convertSongbook(snapshot, user, services)).resolves.toMatchObject({ converted: [] });
-    expect(save).not.toHaveBeenCalled();
+    expect(store).not.toHaveBeenCalled();
     expect(createSongbookRevision).not.toHaveBeenCalled();
   });
 
   it("requires a project administrator", async () => {
-    const { services, getMemberRole, save } = fixture();
+    const { services, getMemberRole, store } = fixture();
     getMemberRole.mockResolvedValue("editor");
     await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("Apenas administradores");
-    expect(save).not.toHaveBeenCalled();
+    expect(store).not.toHaveBeenCalled();
   });
 
   it("preserves the book and reports already-written scores when a later upload fails", async () => {
-    const { services, save, createSongbookRevision } = fixture();
-    save.mockResolvedValueOnce({ scoreId: "local-fork", revisionId: "fork-v3" }).mockRejectedValueOnce(new Error("envio falhou"));
+    const { services, store, createSongbookRevision } = fixture();
+    store.mockResolvedValueOnce({ scoreId: "local-fork", revisionId: "fork-v3" }).mockRejectedValueOnce(new Error("envio falhou"));
     await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("Versões de partituras já gravadas: foreign-score.");
     expect(createSongbookRevision).not.toHaveBeenCalled();
   });
 
+  it("fetches the next score ahead while checking the current one", async () => {
+    const { services, check, prefetch } = fixture();
+    await convertSongbook(snapshot, user, services);
+    expect(check.mock.calls.map(([candidate]) => candidate.currentId)).toEqual(["local-fork", "same-score"]);
+    expect(prefetch.mock.calls.map(([candidate]) => candidate.currentId)).toEqual(["same-score"]);
+    expect(prefetch.mock.invocationCallOrder[0]).toBeLessThan(check.mock.invocationCallOrder[0]);
+  });
+
+  it("prepares the next score while the previous one is still uploading", async () => {
+    const { services, store, prepare, createSongbookRevision } = fixture();
+    let finishUpload!: () => void;
+    store.mockImplementationOnce((candidate) => new Promise((resolve) => {
+      finishUpload = () => resolve({ scoreId: candidate.currentId, revisionId: "fork-v3" });
+    }));
+    const run = convertSongbook(snapshot, user, services);
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(2));
+    expect(createSongbookRevision).not.toHaveBeenCalled();
+    finishUpload();
+    await expect(run).resolves.toMatchObject({ revisionId: "book-v3", converted: ["foreign-score", "same-score"] });
+  });
+
   it("does not advance the book if publication changes during an upload", async () => {
-    const { services, book, save, createSongbookRevision } = fixture();
-    save.mockImplementationOnce(() => {
+    const { services, book, store, createSongbookRevision } = fixture();
+    store.mockImplementationOnce(() => {
       book.isPublished = false;
       return Promise.resolve({ scoreId: "local-fork", revisionId: "fork-v3" });
     });

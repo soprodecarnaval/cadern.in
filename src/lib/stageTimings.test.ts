@@ -14,4 +14,19 @@ describe("StageTimings", () => {
       { stage: "total", seconds: 6, count: 1, averageSeconds: 6 },
     ]);
   });
+
+  it("adds durations and item counts measured elsewhere", () => {
+    let clock = 0;
+    const timings = new StageTimings(() => clock);
+    const start = timings.clock();
+    clock += 3000;
+    timings.add("upload files", timings.clock() - start);
+    timings.add("files sent", 0, 12);
+    timings.add("files sent", 0, 8);
+    expect(timings.summary()).toEqual([
+      { stage: "upload files", seconds: 3, count: 1, averageSeconds: 3 },
+      { stage: "files sent", seconds: 0, count: 20, averageSeconds: 0 },
+      { stage: "total", seconds: 3, count: 1, averageSeconds: 3 },
+    ]);
+  });
 });
