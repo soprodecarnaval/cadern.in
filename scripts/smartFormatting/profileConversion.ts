@@ -8,9 +8,11 @@
 //   npx tsx scripts/smartFormatting/profileConversion.ts --songbook carnaval-bh~2026 --out <dir>
 // Options:
 //   --every <n>   every n-th score of the book, in ID order (default 12; 1 = the whole book)
+//   --engines <n> scores converted at once, each with its own engine (default: the conversion's ENGINES)
 //   --profile     also write <out>/main.cpuprofile, the main thread's CPU profile
 //   --refetch     read the sample again instead of reusing <out>/sample.json
 // Env: CHROME=/path/to/chrome (default: Google Chrome on macOS). The files are cached in <out>/cache.
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { existsSync } from "node:fs";
@@ -20,12 +22,14 @@ import { parseArgs } from "node:util";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import type { ScoreRevisionDoc } from "../../types/docs";
+import { ENGINES } from "../../src/lib/convertSongbook";
 
 const { values: args } = parseArgs({
   options: {
     songbook: { type: "string" },
     out: { type: "string" },
     every: { type: "string", default: "12" },
+    engines: { type: "string" },
     profile: { type: "boolean", default: false },
     refetch: { type: "boolean", default: false },
   },
@@ -33,6 +37,8 @@ const { values: args } = parseArgs({
 if (!args.songbook || !args.out) {throw new Error("Pass --songbook <id> and --out <dir>.");}
 const every = Number(args.every);
 if (!Number.isSafeInteger(every) || every < 1) {throw new Error("Expected a positive integer for --every.");}
+const engines = Number(args.engines ?? ENGINES);
+if (!Number.isSafeInteger(engines) || engines < 1) {throw new Error("Expected a positive integer for --engines.");}
 const out = resolve(args.out);
 await mkdir(join(out, "cache"), { recursive: true });
 
@@ -126,13 +132,27 @@ try {
     await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
     await cdp.send("Profiler.start");
   }
+  await page.evaluate((engines) => (globalThis as unknown as { entry: Entry }).entry.useEngines(engines), engines);
+  // Peak resident memory of all Chrome processes (page, engine workers), sampled every second.
+  let peakMb = 0;
+  const sampler = setInterval(() => {
+    const rss = execFileSync("ps", ["-A", "-o", "rss=,command="], { encoding: "utf8" }).split("\n")
+      .filter((line) => line.includes("Chrome") && line.includes("--headless"))
+      .reduce((sum, line) => sum + Number(line.trim().split(/\s+/)[0]), 0);
+    peakMb = Math.max(peakMb, rss / 1024);
+  }, 1000);
   const started = Date.now();
-  for (const { title, revision } of sample) {
-    const result = await page.evaluate(([revision, title]) =>
-      (globalThis as unknown as { entry: Entry }).entry.convert(revision, title), [proxied(revision) as ScoreRevisionDoc, title] as const);
-    console.log(`${title}: ${result.kind}, check ${(result.check / 1000).toFixed(2)} s, convert ${(result.convert / 1000).toFixed(2)} s, ${result.files} parts`);
-  }
-  console.log(`total ${((Date.now() - started) / 1000).toFixed(1)} s for ${sample.length} scores`);
+  let next = 0;
+  await Promise.all(Array.from({ length: engines }, async () => {
+    while (next < sample.length) {
+      const { title, revision } = sample[next++];
+      const result = await page.evaluate(([revision, title]) =>
+        (globalThis as unknown as { entry: Entry }).entry.convert(revision, title), [proxied(revision) as ScoreRevisionDoc, title] as const);
+      console.log(`${title}: ${result.kind}, check ${(result.check / 1000).toFixed(2)} s, convert ${(result.convert / 1000).toFixed(2)} s, ${result.files} parts`);
+    }
+  }));
+  clearInterval(sampler);
+  console.log(`total ${((Date.now() - started) / 1000).toFixed(1)} s for ${sample.length} scores with ${engines} engine(s); Chrome peak ${Math.round(peakMb)} MB`);
   if (args.profile) {
     const { profile } = await cdp.send("Profiler.stop");
     await writeFile(join(out, "main.cpuprofile"), JSON.stringify(profile));

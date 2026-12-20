@@ -42,7 +42,11 @@ Object.defineProperty(DOMParser.prototype, "parseFromString", {
   },
 });
 
-const libraries = libraryPool(async (options) => wrapLibrary(await loadScoreLibrary(options)));
+let libraries = libraryPool(async (options) => wrapLibrary(await loadScoreLibrary(options)));
+/** Engines kept at once, as the conversion's ENGINES; call before the first score. */
+export const useEngines = (capacity: number) => {
+  libraries = libraryPool(async (options) => wrapLibrary(await loadScoreLibrary(options)), { capacity });
+};
 const stages = new StageTimings();
 const sources = sourceCache((revision: ScoreRevisionDoc) => downloadReformatSource(revision));
 const legacyPages = sourceCache((revision: ScoreRevisionDoc) => fetchLegacyPages(revision));
