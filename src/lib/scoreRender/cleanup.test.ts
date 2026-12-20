@@ -111,6 +111,16 @@ describe("cleanupMusicXml", () => {
     expect(count(document, "direction")).toBe(12);
   });
 
+  it("drops old piratas written as staff text on request, and no other text", () => {
+    const { document, report } = run({ fingeringText: true });
+    expect(report.parts[0].staffText).toEqual(["12"]);
+    expect(wordsOf(document)).toEqual(["Allegro", "solo", "dolce", "To Coda", "D.S. al Coda", "Fine", "D.C."]);
+    const marked = cleanupMusicXmlText(SCORE.replace(">solo<", ">&lt;font size=\"15\"/&gt;123<"), { fingeringText: true }, xml);
+    expect(marked.report.parts[0].staffText).toEqual(["12", "123"]);
+    const kept = cleanupMusicXmlText(SCORE.replace(">solo<", ">2x<").replace(">12<", ">4 vezes<"), { fingeringText: true }, xml);
+    expect(kept.report.parts[0].staffText).toEqual([]);
+  });
+
   it("switches each rule off on its own", () => {
     const credits = run({ credits: false });
     expect(count(credits.document, "credit")).toBe(2);

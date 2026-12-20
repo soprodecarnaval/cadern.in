@@ -229,6 +229,13 @@ pirata só no nome.
   sua parte no arquivo é tratado como pirata antigo, mesmo salvo como
   parte simples: é convertido e guarda o original para o verso.
   Trombones de vara ficam como estão.
+- Em algumas partituras (Abre Alas, por exemplo), o plugin antigo
+  escreveu o pirata como texto de pauta («0», «12», «23»), não como
+  dedilhado. A limpeza mantinha esses textos e o pirata novo saía
+  sobreposto ao antigo, numa altura fixa. Nas partes convertidas, a
+  limpeza agora também tira textos de pauta que são só uma combinação de
+  pistos ou uma posição (`fingeringText`); «2x», «solo» e saltos ficam.
+  Envios comuns não mudam.
 
 ## Validação
 

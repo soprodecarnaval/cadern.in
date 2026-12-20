@@ -12,12 +12,15 @@ export type CleanupOptions = {
   fingerings: boolean;
   /** Staff text (`<direction>` with only `<words>`), keeping tempo, jumps, segno/coda and expressions. */
   staffText: boolean;
+  /** Staff text that is only a valve combination or position ("0", "12", "123", "5"): piratas the old plugin wrote as text. */
+  fingeringText: boolean;
 };
 
 export const DEFAULT_CLEANUP: Readonly<CleanupOptions> = Object.freeze({
   credits: true,
   fingerings: true,
   staffText: false,
+  fingeringText: false,
 });
 
 export type PartCleanup = {
@@ -73,6 +76,15 @@ const isStaffText = (direction: Element): boolean => {
     return false;
   }
   return !marks.some((mark) => JUMP_TEXT.test(text(mark)));
+};
+
+const FINGERING_TEXT = /^(?:0|1?2?3?|[1-9]|1[0-2])$/;
+const isFingeringText = (direction: Element): boolean => {
+  const types = named(direction, "direction-type");
+  const marks = types.flatMap(elements);
+  if (marks.length !== 1 || marks[0].localName !== "words" || named(direction, "sound").length) {return false;}
+  const value = withoutMarkup(marks[0].textContent ?? "");
+  return value !== "" && FINGERING_TEXT.test(value);
 };
 
 const SYMBOLS: Record<string, string> = { coda: "Coda", segno: "Segno" };
@@ -134,6 +146,12 @@ export function cleanupMusicXml(
       for (const fingering of descendants(part, "fingering")) {
         prune(fingering, "note");
         result.fingerings++;
+      }
+    }
+    if (settings.fingeringText) {
+      for (const direction of descendants(part, "direction").filter(isFingeringText)) {
+        result.staffText.push(withoutMarkup(text(direction)));
+        remove(direction);
       }
     }
     if (settings.staffText) {

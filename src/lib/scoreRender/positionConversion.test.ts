@@ -31,7 +31,7 @@ describe("positionConversionParts", () => {
     expect(resolvePartFormatting(result.profile, { name: "Trompete 1", ordinal: 1 })).toMatchObject({
       staffSize: 2.4,
       fingering: { enabled: true, notation: "positions" },
-      cleanup: { fingerings: true, staffText: false },
+      cleanup: { fingerings: true, staffText: false, fingeringText: true },
     });
     expect(resolvePartFormatting(result.profile, { name: "Bombardino", ordinal: 4 }).fingering.enabled).toBe(false);
   });

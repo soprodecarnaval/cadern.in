@@ -30,6 +30,8 @@ export const zCleanup = z.object({
   credits: z.boolean().optional(),
   fingerings: z.boolean().optional(),
   staffText: z.boolean().optional(),
+  /** Old piratas written as staff text: a lone fingering number (029). */
+  fingeringText: z.boolean().optional(),
 });
 
 export const zSpacing = z.object({

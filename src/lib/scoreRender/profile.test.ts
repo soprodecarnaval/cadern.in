@@ -38,7 +38,7 @@ describe("FormattingProfile", () => {
         dynamicTrombone: false,
         size: "auto",
       },
-      cleanup: { credits: true, fingerings: true, staffText: false },
+      cleanup: { credits: true, fingerings: true, staffText: false, fingeringText: false },
     });
     expect(sheetLayoutFor(part)).toEqual({
       spacingLinear: 0.15,

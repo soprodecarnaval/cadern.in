@@ -140,7 +140,7 @@ export function positionConversionParts(
     const override = partOverride(profile, part);
     overrides[partKey(part)] = {
       ...override,
-      cleanup: { ...override.cleanup, fingerings: true, staffText: false },
+      cleanup: { ...override.cleanup, fingerings: true, staffText: false, fingeringText: true },
       fingering: { ...override.fingering, enabled: true, notation: "positions" },
     };
   }
