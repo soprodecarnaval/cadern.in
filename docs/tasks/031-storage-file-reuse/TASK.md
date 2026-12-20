@@ -76,3 +76,7 @@ muitas cópias idênticas.
   comparar?
 - A limpeza recorrente roda como Cloud Function agendada ou como script
   manual? Qual prazo mínimo antes de apagar um arquivo sem registro?
+- Arquivos de texto podem estar gravados com gzip (`Content-Encoding:
+  gzip`; ver a [032](../032-compressed-score-uploads/TASK.md)). Comparar
+  pelo hash do conteúdo descomprimido, para que a mesma página comprimida
+  e sem compressão conte como igual.
