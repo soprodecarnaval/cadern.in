@@ -4,6 +4,8 @@ import { DEFAULT_FORMATTING_PROFILE } from "../../../types/formattingProfile";
 import { zMetajson } from "../../../types/metajson";
 import type { PartCatalog, PartLabel, ScoreLibrary, ScoreSession } from "../browserScore/types";
 import { readPartMap, type PartMap } from "./musicXmlPartMap";
+import { chosenFamily } from "../instruments";
+import { fetchLegacyPage } from "./collisionSvg";
 
 type ReformatRevision = Pick<ScoreRevisionDoc, "mscz" | "metajson" | "musicxml" | "parts">;
 type MappedMusicXml = { bytes: Uint8Array; map: PartMap };
@@ -35,13 +37,32 @@ export async function loadReformatSource(
   return {
     profile: manifest?.formatting ?? DEFAULT_FORMATTING_PROFILE,
     parts: manifest?.parts ?? [],
-    partPages: new Map(revision.parts.flatMap((part) =>
-      part.svg[0]?.url && revision.parts.filter(({ name }) => name === part.name).length === 1
-        ? [[part.name, part.svg[0].url] as const] : [],
-    )),
+    partPages: firstPartPages(revision),
     musicXml: map && musicXml ? { bytes: new TextEncoder().encode(musicXml), map } : undefined,
     readArchive: (readSignal = signal) => readReformatArchive(revision, { signal: readSignal, fetchFile }),
   };
+}
+
+/** Each uniquely named part's stored first page, where old manual edits can be recovered. */
+function firstPartPages(revision: Pick<ScoreRevisionDoc, "parts">): Map<string, string> {
+  return new Map(revision.parts.flatMap((part) =>
+    part.svg[0]?.url && revision.parts.filter(({ name }) => name === part.name).length === 1
+      ? [[part.name, part.svg[0].url] as const] : [],
+  ));
+}
+
+/**
+ * Fetch the first pages a position conversion reads, those of parts with valve fingerings, all at
+ * once. A page that can't be read is null, like a page that has no manual edits.
+ */
+export async function fetchLegacyPages(
+  revision: Pick<ScoreRevisionDoc, "parts">,
+  { signal, fetchFile }: { signal?: AbortSignal; fetchFile?: FetchFile } = {},
+): Promise<Map<string, string | null>> {
+  const valved = new Set(revision.parts.flatMap(({ name, instrument }) => chosenFamily(instrument) ? [name] : []));
+  const pages = [...firstPartPages(revision)].filter(([name]) => valved.has(name));
+  return new Map(await Promise.all(pages.map(async ([name, url]) =>
+    [name, await fetchLegacyPage(url, { signal, fetchFile })] as const)));
 }
 
 export function readReformatArchive(

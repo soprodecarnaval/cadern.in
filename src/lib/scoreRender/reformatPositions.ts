@@ -19,6 +19,8 @@ export type ReformatJob = {
   timings?: StageTimings;
   /** Downloads shared across the job's passes; without one, each call downloads again. */
   sources?: SourceCache<ScoreRevisionDoc, DownloadedSource>;
+  /** Old valve part pages fetched ahead of the render; without them, the render fetches each one. */
+  legacyPages?: SourceCache<ScoreRevisionDoc, ReadonlyMap<string, string | null>>;
 };
 
 /** Validate one score without uploads; a second pass builds one bundle at a time. */
@@ -26,7 +28,7 @@ export async function reformatPositions(
   revision: ScoreRevisionDoc,
   metadata: ScoreMetadata,
   mode: "check" | FingeringOrigin,
-  { signal, libraries, timings, sources }: ReformatJob = {},
+  { signal, libraries, timings, sources, legacyPages }: ReformatJob = {},
 ): Promise<{ kind: "unchanged" | "ready" } | { kind: "rendered"; parsed: ParsedScore }> {
   if (!revision.parts.some(({ instrument }) => chosenFamily(instrument))) {return { kind: "unchanged" };}
   const time = <T>(stage: string, run: () => Promise<T>) => timings ? timings.time(stage, run) : run();
@@ -50,10 +52,12 @@ export async function reformatPositions(
       if (plan.choices.length === plan.untouched.size) {return { kind: "unchanged" };}
       if (mode === "check") {return { kind: "ready" };}
       instruments = new Map(plan.choices.map(({ ordinal, instrument }) => [ordinal, instrument]));
+      const pages = legacyPages && await time("legacy pages", () => legacyPages.load(revision));
       const { parsed } = await time("render", () => renderForUpload(archive.bytes, archive.name, plan.profile, plan.choices, {
         signal,
         metadata,
         legacyPartPages: source.partPages,
+        ...(pages ? { legacyPages: pages } : {}),
         conversion: { origin: mode, original: revision, untouched: plan.untouched, unmatched: plan.unmatched, legacyTrumpets: plan.legacyTrumpets, converted: plan.converted },
         openSession: { session, catalog, renderer: library.renderer, useProfile: (next) => { profile = next; } },
       }));

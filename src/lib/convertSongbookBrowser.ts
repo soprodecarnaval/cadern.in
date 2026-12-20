@@ -8,7 +8,7 @@ import type { ParsedScore } from "./parseUploadedFiles";
 import { loadScoreLibrary } from "./scoreEngine";
 import { libraryPool, type LibraryPool } from "./scoreRender/libraryPool";
 import { reformatPositions } from "./scoreRender/reformatPositions";
-import { downloadReformatSource, type DownloadedSource } from "./scoreRender/reformatSource";
+import { downloadReformatSource, fetchLegacyPages, type DownloadedSource } from "./scoreRender/reformatSource";
 import { sourceCache, type SourceCache } from "./scoreRender/sourceCache";
 import { StageTimings } from "./stageTimings";
 import { resolveScoreMetadata } from "./scoreMetadata";
@@ -19,7 +19,13 @@ type Prepared =
   | { kind: "reused"; identity: ScoreIdentity }
   | { kind: "rendered"; candidate: Candidate; parsed: ParsedScore; target: UploadTarget };
 
-type Job = { libraries: LibraryPool; timings: StageTimings; sources: SourceCache<ScoreRevisionDoc, DownloadedSource> };
+type Job = {
+  libraries: LibraryPool;
+  timings: StageTimings;
+  sources: SourceCache<ScoreRevisionDoc, DownloadedSource>;
+  /** Fetched one score ahead in the convert pass only, so the check pass doesn't hold them all. */
+  legacyPages: SourceCache<ScoreRevisionDoc, ReadonlyMap<string, string | null>>;
+};
 
 const metadataFor = ({ source, score }: Candidate) =>
   resolveScoreMetadata(source.metadata ? { ...score, cachedMetadata: source.metadata } : score);
@@ -35,6 +41,7 @@ export async function convertSongbookInBrowser(
     libraries: libraryPool(loadScoreLibrary),
     timings,
     sources: sourceCache((revision) => downloadReformatSource(revision, { signal: options.signal })),
+    legacyPages: sourceCache((revision) => fetchLegacyPages(revision, { signal: options.signal })),
   };
   try {
     return await convertSongbook(snapshot, user, services(job), { ...options, timings });
@@ -45,10 +52,10 @@ export async function convertSongbookInBrowser(
   }
 }
 
-function services({ libraries, timings, sources }: Job): ConversionServices<Prepared> {
+function services({ libraries, timings, sources, legacyPages }: Job): ConversionServices<Prepared> {
   return {
     ...db,
-    prefetch: (candidate) => void sources.load(candidate.source),
+    prefetch: (candidate, pass) => void (pass === "check" ? sources : legacyPages).load(candidate.source),
     async check(candidate, signal) {
       try {
         const result = await timings.time("check", () =>
@@ -80,11 +87,12 @@ function services({ libraries, timings, sources }: Job): ConversionServices<Prep
             return { kind: "reused", identity: { scoreId: target.scoreId, revisionId: latest.id } };
           }
         }
-        const result = await reformatPositions(candidate.source, metadata, candidate.origin, { signal, libraries, timings, sources });
+        const result = await reformatPositions(candidate.source, metadata, candidate.origin, { signal, libraries, timings, sources, legacyPages });
         if (result.kind !== "rendered") {throw new Error(`Não foi possível reformatar “${metadata.title}”.`);}
         return { kind: "rendered", candidate, parsed: result.parsed, target };
       } finally {
         sources.drop(candidate.source);
+        legacyPages.drop(candidate.source);
       }
     },
     async store(prepared, projectId, uploader, signal) {

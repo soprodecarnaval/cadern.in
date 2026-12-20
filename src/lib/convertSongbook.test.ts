@@ -100,8 +100,16 @@ describe("convertSongbook", () => {
     const { services, check, prefetch } = fixture();
     await convertSongbook(snapshot, user, services);
     expect(check.mock.calls.map(([candidate]) => candidate.currentId)).toEqual(["local-fork", "same-score"]);
-    expect(prefetch.mock.calls.map(([candidate]) => candidate.currentId)).toEqual(["same-score"]);
+    expect(prefetch.mock.calls.map(([candidate, pass]) => [candidate.currentId, pass])).toEqual([["same-score", "check"], ["same-score", "convert"]]);
     expect(prefetch.mock.invocationCallOrder[0]).toBeLessThan(check.mock.invocationCallOrder[0]);
+  });
+
+  it("fetches the next score ahead while preparing the current one", async () => {
+    const { services, prepare, prefetch } = fixture();
+    await convertSongbook(snapshot, user, services);
+    const convertPrefetch = prefetch.mock.invocationCallOrder[prefetch.mock.calls.findIndex(([, pass]) => pass === "convert")];
+    expect(convertPrefetch).toBeLessThan(prepare.mock.invocationCallOrder[0]);
+    expect(prepare.mock.calls.map(([candidate]) => candidate.currentId)).toEqual(["local-fork", "same-score"]);
   });
 
   it("prepares the next score while the previous one is still uploading", async () => {

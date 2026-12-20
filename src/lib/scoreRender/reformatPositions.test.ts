@@ -32,11 +32,13 @@ describe("reformatPositions", () => {
     } as unknown as Awaited<ReturnType<typeof openScoreParts>>);
     const sources = { load: vi.fn(() => Promise.resolve(source)), drop: vi.fn() };
     const libraries = { get: vi.fn(() => Promise.resolve({} as ScoreLibrary)) } as unknown as LibraryPool;
-    const result = await reformatPositions(revision, { title: "Cilada" } as ScoreMetadata, "check", { sources, libraries });
+    const legacyPages = { load: vi.fn(), drop: vi.fn() };
+    const result = await reformatPositions(revision, { title: "Cilada" } as ScoreMetadata, "check", { sources, libraries, legacyPages });
     expect(result).toEqual({ kind: "ready" });
     expect(sources.load).toHaveBeenCalledWith(revision);
     expect(downloadReformatSource).not.toHaveBeenCalled();
     expect(vi.mocked(openScoreParts).mock.calls[0][1]).toEqual({ name: "Cilada.mscz", bytes: source.archive });
     expect(dispose).toHaveBeenCalled();
+    expect(legacyPages.load).not.toHaveBeenCalled();
   });
 });

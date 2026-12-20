@@ -214,6 +214,38 @@ describe("renderForUpload with the preview session", () => {
     expect(signedSvg).toHaveBeenCalledOnce();
   });
 
+  it("recovers manual edits from an old page fetched ahead without fetching it again", async () => {
+    const part = { id: "p1", ordinal: 1, name: "Trompete", origin: "existing" as const, instrumentNames: [], staffCount: null,
+      instruments: [{ id: "bb-trumpet", soundId: null, longName: "Trompete", shortName: "Tpt." }], instrumentIds: ["bb-trumpet"] };
+    const page = '<svg xmlns="http://www.w3.org/2000/svg" id="first"><g id="mark" class="fing"><text>1</text></g></svg>';
+    const edited = page.replace('class="fing"', 'class="fing" transform="translate(1 -2)"');
+    const fetchPage = vi.fn(() => Promise.resolve(new Response(page)));
+    vi.stubGlobal("fetch", fetchPage);
+    const session = {
+      importInfo: { metaTags: { workTitle: "Eva" } },
+      getPages: () => Promise.resolve({ revision: 1, pageCount: 1 }),
+      renderPage: () => Promise.resolve({ svg: page, warnings: [] }),
+      renderArrangement: () => Promise.resolve({ pages: [page], playback: { midi: new Uint8Array([1]), frames: [] } }),
+      getPartPlayback: () => Promise.resolve({ midi: new Uint8Array([1]), frames: [] }),
+      exportMidi: () => Promise.resolve({ midi: new Uint8Array([1]), warnings: [] }),
+      exportMusicXml: () => Promise.resolve({ musicXml: "<score-partwise/>", parts: [] }),
+    } as unknown as ScoreSession;
+    const mscx = new TextEncoder().encode('<museScore version="4.20"><Score/></museScore>');
+    const { parsed } = await renderForUpload(mscx, "Eva.mscx", zFormattingProfile.parse({ profileVersion: 1 }),
+      [{ ordinal: 1, instrument: "trompete" }], {
+        legacyPartPages: new Map([["Trompete", "https://example.test/legacy.svg"]]),
+        legacyPages: new Map([["Trompete", edited]]),
+        openSession: {
+          session,
+          catalog: { revision: 1, parts: [part], coverage: "complete", warnings: [] },
+          renderer: { library: "l", engine: "e", renderer: "r", manifestSha256: "0".repeat(64), fonts: [] },
+          useProfile: () => undefined,
+        },
+      });
+    expect(await parsed.fileMap.get(parsed.parts[0].svg[0])?.text()).toBe(edited);
+    expect(fetchPage).not.toHaveBeenCalled();
+  });
+
   it("stores the metadata the user checked instead of the file's tags", async () => {
     const part = { id: "p1", ordinal: 1, name: "Trompete", origin: "existing" as const, instrumentNames: [], staffCount: null,
       instruments: [{ id: "bb-trumpet", soundId: null, longName: "Trompete", shortName: "Tpt." }], instrumentIds: ["bb-trumpet"] };

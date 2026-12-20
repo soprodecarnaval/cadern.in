@@ -1,7 +1,7 @@
 import { DOMParser } from "@xmldom/xmldom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../types/formattingProfile";
-import { downloadReformatSource, loadReformatSource, openScoreParts } from "./reformatSource";
+import { downloadReformatSource, fetchLegacyPages, loadReformatSource, openScoreParts } from "./reformatSource";
 import type { Part, PartLabel, ScoreLibrary, ScoreSession } from "../browserScore/types";
 
 const xml = `<score-partwise><identification><miscellaneous>
@@ -87,6 +87,24 @@ describe("downloadReformatSource", () => {
     const source = await download;
     expect(source.archive).toEqual(archive.bytes);
     expect(source.musicXml?.map.parts).toHaveLength(1);
+  });
+});
+
+describe("fetchLegacyPages", () => {
+  it("fetches the first page of each valve part and reads a failed one as null", async () => {
+    const revision = { parts: [
+      score.parts[0],
+      { ...score.parts[0], name: "Trompete 2", svg: [file("broken.svg")] },
+      { ...score.parts[0], name: "Flauta", instrument: "flauta" as const, svg: [file("flute.svg")] },
+    ] };
+    const fetchFile = vi.fn((url: string) => Promise.resolve(url.endsWith("broken.svg")
+      ? new Response(null, { status: 404 }) : new Response(`<svg data-url="${url}"/>`)));
+    const pages = await fetchLegacyPages(revision, { fetchFile });
+    expect(pages).toEqual(new Map([
+      ["Trompete", `<svg data-url="${score.parts[0].svg[0].url}"/>`],
+      ["Trompete 2", null],
+    ]));
+    expect(fetchFile.mock.calls.map(([url]) => url)).not.toContain(file("flute.svg").url);
   });
 });
 

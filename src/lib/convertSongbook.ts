@@ -24,8 +24,8 @@ export type ConversionServices<Prepared = unknown> = Pick<typeof import("./db"),
   "getSongbookById" | "getSongbookRevision" | "getScore" | "getScoreRevision" | "getMemberRole" | "createSongbookRevision"
 > & {
   check: (candidate: Candidate, signal?: AbortSignal) => Promise<boolean>;
-  /** Starts fetching a candidate that will be checked next. */
-  prefetch?: (candidate: Candidate) => void;
+  /** Starts fetching what the next `check` or `prepare` of a candidate will read. */
+  prefetch?: (candidate: Candidate, pass: "check" | "convert") => void;
   prepare: (candidate: Candidate, projectId: string, user: User, signal?: AbortSignal) => Promise<Prepared>;
   store: (prepared: Prepared, projectId: string, user: User, signal?: AbortSignal) => Promise<ScoreIdentity>;
 };
@@ -39,10 +39,11 @@ export type ConversionOptions = {
 /** Score and version records read at once while listing the book. */
 const LOOKUP_CONCURRENCY = 6;
 /**
- * Scores uploading while the engine prepares the next one. Three at once filled the upload link
- * on carnaval-bh/2026 and slowed every request, database reads included (task 029).
+ * Scores uploading while the engine prepares the next one. With uncompressed pages, three at once
+ * filled the upload link on carnaval-bh/2026 and slowed every request; compressed, an upload is
+ * bound by round trips and two keep the engine from waiting (task 029).
  */
-const UPLOADS_IN_FLIGHT = 1;
+const UPLOADS_IN_FLIGHT = 2;
 
 type Lookup = { title: string } & (
   | { kind: "deleted" | "outsideBase" }
@@ -161,7 +162,7 @@ export async function convertSongbook<Prepared>(
     signal?.throwIfAborted();
     onProgress?.({ stage: "checking", done: checked, total: candidates.length, title: lookup.title });
     const next = candidates[++checked];
-    if (next) {services.prefetch?.(next);}
+    if (next) {services.prefetch?.(next, "check");}
     try {
       if (await services.check(lookup.candidate, signal)) {ready.push(lookup.candidate);}
     } catch (error) {
@@ -189,6 +190,8 @@ export async function convertSongbook<Prepared>(
       wait: (run) => time("waiting for upload", run),
       prepare: (candidate, done) => {
         onProgress?.({ stage: "converting", done, total: ready.length, title: resolveScoreMetadata(candidate.score).title });
+        const next = ready[done + 1];
+        if (next) {services.prefetch?.(next, "convert");}
         return services.prepare(candidate, book.projectId, user, signal);
       },
       store: async (prepared, candidate, index) => {

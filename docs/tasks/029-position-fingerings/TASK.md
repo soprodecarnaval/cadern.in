@@ -307,6 +307,23 @@ staging e no emulador. Numa amostra, o envio cai de 124 MB para cerca de
 19 MB. Só a conversão usa isso por enquanto; os outros envios ficam para
 a [032](../032-compressed-score-uploads/TASK.md).
 
+Com a compressão, a conversão levou 588 s. As leituras do banco voltaram
+ao normal (`target` 0,1 s, `save version` 0,3 s por partitura). O envio
+de uma partitura ficou em 3,1 s, quase o mesmo de antes da compressão:
+agora o limite são as idas e voltas por arquivo, não o tamanho. O motor
+leva cerca de 3 s por partitura, e esperou 103 s por uma vaga de envio.
+Parte do desenho também era rede: cada parte convertida baixava a
+primeira página antiga, para recuperar ajustes manuais, enquanto o motor
+esperava. Terceira rodada:
+
+- Dois envios ao mesmo tempo. Com os arquivos comprimidos isso não enche
+  mais a conexão.
+- As primeiras páginas antigas das partes com pistos são baixadas juntas,
+  uma partitura à frente, enquanto o motor prepara a anterior. Só na
+  passagem de gravação, para não guardar as páginas de todo o caderninho
+  na memória entre as passagens. A linha `legacy pages` mede quanto o
+  motor ainda espera por elas.
+
 Com os tempos da próxima execução decidimos o passo seguinte:
 
 - se a verificação ainda pesar, enviar os arquivos já na primeira

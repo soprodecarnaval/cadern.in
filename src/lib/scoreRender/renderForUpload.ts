@@ -3,7 +3,7 @@ import { comparePartsByInstrument, partInstrumentLabel, partInstrumentLabels } f
 // uploadScore accept (ticket 010): open → prepare parts → clean-up, tuba
 // notation and fingerings per part → fitted pages → MIDI → identity, with the
 // formatting profile and renderer recorded in the v2 .metajson.
-import { applyManualOffsets, manualOffsetsFor, recoverManualOffsets } from "./collisionSvg";
+import { applyManualOffsets, manualOffsetsFor, offsetsFromLegacyPage, recoverManualOffsets } from "./collisionSvg";
 import type { FingeringOrigin, PartData, ScoreMetadata, ScoreRevisionDoc, StorageFile } from "../../../types/docs";
 import type { FormattingProfile } from "../../../types/formattingProfile";
 import type { Instrument } from "../../../types/instrument";
@@ -131,6 +131,8 @@ export type RenderOptions = {
   metadata?: ScoreMetadata;
   onProgress?: (progress: RenderProgress) => void;
   legacyPartPages?: ReadonlyMap<string, string>;
+  /** Old first pages already fetched, by part name; used instead of fetching `legacyPartPages`. */
+  legacyPages?: ReadonlyMap<string, string | null>;
   /** A position conversion re-engraves only selected parts, not the other saved assets. */
   conversion?: {
     origin: FingeringOrigin;
@@ -290,7 +292,9 @@ export async function renderForUpload(
           const key = `parts/${basename}-${page}.svg`;
           const fileName = `${basename}-${page}.svg`;
           if (!stored && page === 1) {
-            const recovered = await recoverManualOffsets(rendered.svg, options.legacyPartPages?.get(part.name), signal);
+            const recovered = options.legacyPages?.has(part.name)
+              ? offsetsFromLegacyPage(rendered.svg, options.legacyPages.get(part.name) ?? null)
+              : await recoverManualOffsets(rendered.svg, options.legacyPartPages?.get(part.name), signal);
             if (recovered.length) {
               pendingOffsets = recovered;
               effective = { ...effective, manualOffsets: { ...effective.manualOffsets, [part.ordinal]: recovered } };
