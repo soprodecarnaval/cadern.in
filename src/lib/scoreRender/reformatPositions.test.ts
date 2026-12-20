@@ -44,10 +44,15 @@ const page = '<svg xmlns="http://www.w3.org/2000/svg"><g id="mark" class="reh"><
 const origin = { songbookId: "bloco~caderno", baseRevisionId: "book-v1" };
 
 let session: { dispose: ReturnType<typeof vi.fn>; invalidate: ReturnType<typeof vi.fn> };
-const job = () => ({
-  sources: { load: vi.fn(() => Promise.resolve(source)), drop: vi.fn() },
-  libraries: { get: vi.fn(() => Promise.resolve({ renderer: {} } as ScoreLibrary)) } as unknown as LibraryPool,
-});
+const job = () => {
+  const library = { renderer: {} } as ScoreLibrary;
+  const pool = {
+    get: vi.fn(() => Promise.resolve(library)),
+    release: vi.fn(() => Promise.resolve()),
+    discard: vi.fn(() => Promise.resolve()),
+  };
+  return { sources: { load: vi.fn(() => Promise.resolve(source)), drop: vi.fn() }, libraries: pool as unknown as LibraryPool, pool, library };
+};
 
 beforeEach(() => {
   vi.stubGlobal("DOMParser", DOMParser);
@@ -64,13 +69,16 @@ describe("reformatPositions", () => {
   it("opens the archive the job's source cache holds instead of downloading it", async () => {
     const legacyPages = { load: vi.fn(), drop: vi.fn() };
     const smartFormatting = vi.fn<RunSmartFormatting>();
-    const { sources, libraries } = job();
+    const { sources, libraries, pool, library } = job();
     const result = await reformatPositions(revision, { title: "Cilada" } as ScoreMetadata, "check", { sources, libraries, legacyPages, smartFormatting });
     expect(result).toEqual({ kind: "ready" });
     expect(sources.load).toHaveBeenCalledWith(revision);
     expect(downloadReformatSource).not.toHaveBeenCalled();
     expect(vi.mocked(openScoreParts).mock.calls[0][1]).toEqual({ name: "Cilada.mscz", bytes: source.archive });
     expect(session.dispose).toHaveBeenCalled();
+    // Given back for the next score, so two scores at once each get their own engine.
+    expect(pool.release).toHaveBeenCalledWith(library);
+    expect(pool.discard).not.toHaveBeenCalled();
     expect(legacyPages.load).not.toHaveBeenCalled();
     expect(smartFormatting).not.toHaveBeenCalled();
   });

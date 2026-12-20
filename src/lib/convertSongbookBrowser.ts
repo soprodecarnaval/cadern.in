@@ -2,7 +2,7 @@ import type { User } from "firebase/auth";
 import type { ScoreRevisionDoc } from "../../types/docs";
 import type { ScoreIdentity } from "../../types/metajson";
 import * as db from "./db";
-import { convertSongbook, isConversionOf, type Candidate, type ConversionServices } from "./convertSongbook";
+import { convertSongbook, ENGINES, isConversionOf, type Candidate, type ConversionServices } from "./convertSongbook";
 import { stampMsczIdentityBytes } from "./msczIdentity";
 import type { ParsedScore } from "./parseUploadedFiles";
 import { loadScoreLibrary } from "./scoreEngine";
@@ -43,7 +43,7 @@ export async function convertSongbookInBrowser(
   // One engine and one download per score for the whole run; the stage times are logged at the end, finished or not.
   const timings = new StageTimings();
   const job: Job = {
-    libraries: libraryPool(loadScoreLibrary),
+    libraries: libraryPool(loadScoreLibrary, { capacity: ENGINES }),
     timings,
     sources: sourceCache((revision) => downloadReformatSource(revision, { signal: options.signal })),
     legacyPages: sourceCache((revision) => fetchLegacyPages(revision, { signal: options.signal })),

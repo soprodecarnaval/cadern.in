@@ -17,7 +17,7 @@ import type { SourceCache } from "./sourceCache";
 
 export type ReformatJob = {
   signal?: AbortSignal;
-  /** Libraries shared across the job's scores; without one, each call starts and disposes its own. */
+  /** Libraries shared across the job's scores, one checked out per call; without one, each call starts and disposes its own. */
   libraries?: LibraryPool;
   timings?: StageTimings;
   /** Downloads shared across the job's passes; without one, each call downloads again. */
@@ -99,6 +99,6 @@ export async function reformatPositions(
     failed = true;
     throw error;
   } finally {
-    if (!libraries) {await library.dispose();} else if (failed) {await libraries.discard(library);}
+    if (!libraries) {await library.dispose();} else if (failed) {await libraries.discard(library);} else {await libraries.release(library);}
   }
 }

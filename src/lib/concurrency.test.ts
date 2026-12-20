@@ -142,4 +142,52 @@ describe("pipeline", () => {
     })).rejects.toThrow();
     expect(prepared).toEqual([1]);
   });
+
+  it("prepares up to `preparing` items at once, started in order, and stores each once", async () => {
+    const gates = [deferred(), deferred(), deferred()];
+    let active = 0, peak = 0;
+    const started: number[] = [];
+    const stored: number[] = [];
+    const run = pipeline([0, 1, 2], {
+      preparing: 2,
+      inFlight: 2,
+      prepare: async (item) => {
+        started.push(item);
+        peak = Math.max(peak, ++active);
+        await gates[item].promise;
+        active--;
+        return item;
+      },
+      store: (item) => { stored.push(item); return Promise.resolve(); },
+    });
+    await tick();
+    expect(started).toEqual([0, 1]);
+    gates[1].resolve();
+    await tick();
+    expect(started).toEqual([0, 1, 2]);
+    gates[0].resolve();
+    gates[2].resolve();
+    await run;
+    expect(peak).toBe(2);
+    expect(stored.sort()).toEqual([0, 1, 2]);
+  });
+
+  it("lets the other prepare finish but stores nothing new after a prepare fails", async () => {
+    const other = deferred();
+    const stored: number[] = [];
+    const run = pipeline([0, 1, 2], {
+      preparing: 2,
+      inFlight: 2,
+      prepare: async (item) => {
+        if (item === 0) {throw new Error("render");}
+        await other.promise;
+        return item;
+      },
+      store: (item) => { stored.push(item); return Promise.resolve(); },
+    });
+    await tick();
+    other.resolve();
+    await expect(run).rejects.toThrow("render");
+    expect(stored).toEqual([]);
+  });
 });

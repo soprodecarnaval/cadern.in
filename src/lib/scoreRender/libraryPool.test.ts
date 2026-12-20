@@ -17,14 +17,35 @@ function factory() {
 }
 
 describe("libraryPool", () => {
-  it("shares one library per option set across scores", async () => {
+  it("hands a released library to the next score with the same options", async () => {
     const { create, made, disposals } = factory();
-    const pool = libraryPool(create);
-    expect(await pool.get(options())).toBe(await pool.get(options()));
-    expect(await pool.get(options(120))).not.toBe(made[0]);
-    expect(create).toHaveBeenCalledTimes(2);
+    const pool = libraryPool(create, { capacity: 2 });
+    const first = await pool.get(options());
+    await pool.release(first);
+    expect(await pool.get(options())).toBe(first);
+    expect(create).toHaveBeenCalledOnce();
     await pool.dispose();
-    expect(made.map(disposals)).toEqual([1, 1]);
+    expect(made.map(disposals)).toEqual([1]);
+  });
+
+  it("gives scores prepared at once their own libraries", async () => {
+    const { create } = factory();
+    const pool = libraryPool(create, { capacity: 2 });
+    const [first, second] = await Promise.all([pool.get(options()), pool.get(options())]);
+    expect(first).not.toBe(second);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps at most `capacity` libraries, retiring an idle one for new options", async () => {
+    const { create, made, disposals } = factory();
+    const pool = libraryPool(create, { capacity: 2 });
+    const [first, second] = await Promise.all([pool.get(options()), pool.get(options())]);
+    await pool.release(first);
+    const wider = await pool.get(options(120));
+    expect(wider).not.toBe(first);
+    expect(disposals(first)).toBe(1);
+    expect(disposals(second)).toBe(0);
+    expect(made).toHaveLength(3);
   });
 
   it("starts a fresh library after a failure or after its uses run out", async () => {
@@ -35,7 +56,8 @@ describe("libraryPool", () => {
     expect(disposals(first)).toBe(1);
     const second = await pool.get(options());
     expect(second).not.toBe(first);
-    await pool.get(options());
+    await pool.release(second);
+    await pool.release(await pool.get(options()));
     const third = await pool.get(options());
     expect(third).not.toBe(second);
     expect(disposals(second)).toBe(1);
