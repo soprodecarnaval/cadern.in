@@ -2,6 +2,45 @@
 
 Mudanças do cadern.in publicadas em produção, da mais recente para a mais antiga.
 
+## 2026-12-19
+
+### Caderninhos
+
+- Para membros do projeto, o nome do caderninho abre a página de
+  gerenciamento, em `/:projeto/:caderninho/gerenciar`. O editor ganhou
+  endereço próprio, `/:projeto/:caderninho/editar`.
+  ([#534](https://github.com/soprodecarnaval/cadern.in/pull/534))
+- "Abrir no leitor" leva à página pública do caderninho. Membros também leem
+  ali caderninhos não publicados e versões antigas.
+  ([#534](https://github.com/soprodecarnaval/cadern.in/pull/534))
+- "Atualizar todas" virou **Novas versões**: um modal lista as partituras com
+  versão nova, com links para comparar, e atualiza só as que forem marcadas,
+  numa única versão do caderninho, com uma nota opcional.
+  ([#532](https://github.com/soprodecarnaval/cadern.in/pull/532))
+
+### Navegação
+
+- A aba do navegador mostra o nome da tela, do caderninho e do projeto, como
+  `Carnaval 2026 · Bloco de exemplo · cadern.in`.
+  ([#531](https://github.com/soprodecarnaval/cadern.in/pull/531))
+- Nas telas de caderninho, o caminho no topo mostra o nome do projeto em vez
+  do endereço dele. ([#531](https://github.com/soprodecarnaval/cadern.in/pull/531))
+
+### Partituras
+
+- No envio pelo navegador, os piratas de trombone saem certos em Mi2 (7ª),
+  Sol4 (4ª), Lá4 (2ª) e Si♭4 (1ª). Antes, duas dessas notas ficavam sem
+  pirata e as outras duas tinham a posição errada.
+  ([#527](https://github.com/soprodecarnaval/cadern.in/pull/527))
+
+### Administração
+
+- Em `/admin`, as abas seguem o visual do site, a lista de projetos mostra o
+  dono e a de perfis lista as contas cadastradas, ainda sem e-mails.
+  ([#530](https://github.com/soprodecarnaval/cadern.in/pull/530))
+- A conta do cadern.in pode despublicar um caderninho na aba **Caderninhos**,
+  sem apagar o conteúdo. ([#533](https://github.com/soprodecarnaval/cadern.in/pull/533))
+
 ## 2026-12-17
 
 ### PDF do caderninho
