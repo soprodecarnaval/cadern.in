@@ -25,7 +25,7 @@ export type ConversionServices<Prepared = unknown> = Pick<typeof import("./db"),
 > & {
   check: (candidate: Candidate, signal?: AbortSignal) => Promise<boolean>;
   /** Starts fetching what the next `check` or `prepare` of a candidate will read. */
-  prefetch?: (candidate: Candidate, pass: "check" | "convert") => void;
+  prefetch?: (candidate: Candidate, pass: "check" | "convert", projectId: string) => void;
   prepare: (candidate: Candidate, projectId: string, user: User, signal?: AbortSignal) => Promise<Prepared>;
   store: (prepared: Prepared, projectId: string, user: User, signal?: AbortSignal) => Promise<ScoreIdentity>;
 };
@@ -190,7 +190,7 @@ export async function convertSongbook<Prepared>(
     signal?.throwIfAborted();
     onProgress?.({ stage: "checking", done: checked, total: candidates.length, title: lookup.title });
     const next = candidates[++checked];
-    if (next) {services.prefetch?.(next, "check");}
+    if (next) {services.prefetch?.(next, "check", book.projectId);}
     try {
       if (await services.check(lookup.candidate, signal)) {ready.push(lookup.candidate);}
     } catch (error) {
@@ -219,7 +219,7 @@ export async function convertSongbook<Prepared>(
       prepare: (candidate, done) => {
         onProgress?.({ stage: "converting", done, total: ready.length, title: resolveScoreMetadata(candidate.score).title });
         const next = ready[done + 1];
-        if (next) {services.prefetch?.(next, "convert");}
+        if (next) {services.prefetch?.(next, "convert", book.projectId);}
         return services.prepare(candidate, book.projectId, user, signal);
       },
       store: async (prepared, candidate, index) => {
