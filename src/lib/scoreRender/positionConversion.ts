@@ -1,7 +1,7 @@
 import type { PartData } from "../../../types/docs";
 import type { FormattingProfile } from "../../../types/formattingProfile";
 import { plainInstrument, type Instrument } from "../../../types/instrument";
-import type { Part } from "../browserScore/types";
+import type { MusicXmlExport, Part } from "../browserScore/types";
 import { chosenFamily, detectPartInstrument } from "../instruments";
 import { keyedByOrdinal, partKey, partOverride, resolvePartFormatting } from "./profile";
 import type { PartChoice } from "./renderForUpload";
@@ -77,6 +77,22 @@ const storedInstrument = ({ name, instrument }: Pick<PartData, "name" | "instrum
     : instrument;
 
 /**
+ * Ordinals of the catalog parts whose music already has fingerings. Old uploads often filed a
+ * pirata trumpet as a plain "pete" or "trompete em bb"; its fingerings are what make it one.
+ */
+export function fingeredOrdinals(
+  exported: Pick<MusicXmlExport, "musicXml" | "parts">,
+  catalog: readonly (CatalogPart & Pick<Part, "id">)[],
+): Set<number> {
+  const fingered = new Set<string>();
+  for (const [, id, body] of exported.musicXml.matchAll(/<part\s+id="([^"]+)"[^>]*>([\s\S]*?)<\/part>/g)) {
+    if (/<fingering[\s>]/.test(body)) {fingered.add(id);}
+  }
+  return new Set(catalog.filter(({ id }) => exported.parts.some((part) =>
+    part.catalogPart?.id === id && fingered.has(part.id))).map(({ ordinal }) => ordinal));
+}
+
+/**
  * Parts from a saved revision, matched to the catalog opened from that revision's files. Old
  * exports saved a plain copy next to a pirata trumpet or trombone ("pete" and "pete pirata"); the
  * plain copy is left out when it is the pirata's namesake or has no part of its own in the file, and
@@ -86,6 +102,8 @@ export function positionConversionParts(
   saved: readonly PartData[],
   catalog: readonly CatalogPart[],
   storedProfile: FormattingProfile,
+  /** Catalog parts whose music has fingerings (`fingeredOrdinals`). */
+  fingered: ReadonlySet<number> = new Set(),
 ) {
   const pirataOf = (part: PartData) => saved.filter((other) =>
     (part.instrument === "trompete" || part.instrument === "trombone") &&
@@ -101,8 +119,7 @@ export function positionConversionParts(
   /** Saved parts with no catalog pair that are copied as they are. */
   const unmatched: PartData[] = [];
   const legacyTrumpets = new Map<number, PartData>();
-  const converts = (original: PartData, part?: CatalogPart) => {
-    const instrument = storedInstrument(original);
+  const converts = (original: PartData, part?: CatalogPart, instrument = storedInstrument(original)) => {
     const family = chosenFamily(instrument);
     const { fingering } = resolvePartFormatting(profile, part ?? { name: original.name, ordinal: -1 });
     const off = fingering.enabled === false ||
@@ -117,9 +134,10 @@ export function positionConversionParts(
     (index) => converts(stored[index]) || storedInstrument(stored[index]).endsWith(" pirata"));
   for (const [index, original] of stored.entries()) {
     const part = pairs.get(index);
-    const instrument = storedInstrument(original);
+    const filed = storedInstrument(original);
+    const instrument = filed === "trompete" && part && fingered.has(part.ordinal) ? "trompete pirata" : filed;
     const family = chosenFamily(instrument);
-    const convert = converts(original, part);
+    const convert = converts(original, part, instrument);
     if (!part) {
       // A part that would be re-engraved must never be drawn from the wrong music.
       if (convert) {throw new Error(`Não foi possível identificar a parte “${original.name}” sem ambiguidade.`);}

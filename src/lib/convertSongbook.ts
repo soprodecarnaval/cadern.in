@@ -14,6 +14,8 @@ type Candidate = {
   score: WithId<ScoreDoc>;
   source: WithId<ScoreRevisionDoc>;
   origin: FingeringOrigin;
+  /** The score's pin in the book being converted. */
+  currentPin?: string;
 };
 
 export type ConversionServices = Pick<typeof import("./db"),
@@ -42,14 +44,16 @@ function replacingPins(
 }
 
 /**
- * Whether a saved revision is this candidate's conversion from an interrupted run.
- * Revisions saved before the marker existed are recognized by their old trumpet's origin.
+ * Whether a saved revision is this candidate's conversion from an interrupted run. One the book
+ * already pins came from a finished run, and converting again renders anew. Revisions saved
+ * before the marker existed are recognized by their old trumpet's origin.
  */
 export function isConversionOf(
-  revision: Pick<ScoreRevisionDoc, "positionConversion" | "kind" | "uploadedBy" | "parts">,
-  candidate: Pick<Candidate, "source" | "origin">,
+  revision: WithId<Pick<ScoreRevisionDoc, "positionConversion" | "kind" | "uploadedBy" | "parts">>,
+  candidate: Pick<Candidate, "source" | "origin" | "currentPin">,
   uid: string,
 ): boolean {
+  if (revision.id === candidate.currentPin) {return false;}
   const { songbookId, baseRevisionId } = candidate.origin;
   const marker = revision.positionConversion;
   if (marker) {
@@ -104,7 +108,9 @@ export async function convertSongbook(
         services.getScoreRevision(sourceId, base.pins[sourceId]),
       ]);
       if (!sourceScore || sourceScore.deletedAt || !source) {throw new Error("Versão fixada indisponível.");}
-      const candidate = { currentId: id, score: sourceScore, source, origin: { songbookId: book.id, baseRevisionId: baseId } };
+      const candidate = {
+        currentId: id, score: sourceScore, source, origin: { songbookId: book.id, baseRevisionId: baseId }, currentPin: current.pins[id],
+      };
       if (await services.check(candidate, signal)) {ready.push(candidate);}
     } catch (error) {
       signal?.throwIfAborted();

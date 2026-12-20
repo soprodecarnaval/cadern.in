@@ -219,7 +219,17 @@ pirata só no nome.
   depois de uma falha, a última versão de uma partitura que já é essa
   conversão é reaproveitada, em vez de gravar outra. As versões gravadas
   antes deste campo são reconhecidas pelo pirata antigo com a mesma
-  origem; as que não têm trompete convertido são gravadas de novo.
+  origem; as que não têm trompete convertido são gravadas de novo. Uma
+  versão que o caderninho atual já fixa veio de uma conversão concluída:
+  converter de novo grava outra.
+- O PDF de trompete frente e verso recusou 80 partituras de
+  `carnaval-bh/2026`. Nelas o trompete foi salvo como parte simples
+  («pete», «trompete em bb»), mas a parte do arquivo tem dedilhados de
+  pirata (`0`, `12`, `23`…), e a conversão a deixava como estava, sem
+  pirata antigo para o verso. Agora um trompete salvo como simples cuja
+  música já tem dedilhados é tratado como pirata: é convertido e guarda o
+  original para o verso. Trombones continuam fora, porque o «bone» antigo
+  mostra posições de vara.
 
 ## Validação
 

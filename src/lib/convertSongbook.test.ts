@@ -112,16 +112,21 @@ describe("isConversionOf", () => {
     ({ legacyTrumpet: { svg: [], midi: { path: "", url: "" }, origin } }) as unknown as Parameters<typeof isConversionOf>[0]["parts"][number];
 
   it("reuses a revision saved by an interrupted run of the same conversion", () => {
-    expect(isConversionOf({ positionConversion: marker, parts: [], uploadedBy: "other" }, candidate, user.uid)).toBe(true);
-    expect(isConversionOf({ positionConversion: { ...marker, sourceRevisionId: "same-v0" }, parts: [] , uploadedBy: "admin" }, candidate, user.uid)).toBe(false);
-    expect(isConversionOf({ positionConversion: { ...marker, baseRevisionId: "book-v0" }, parts: [], uploadedBy: "admin" }, candidate, user.uid)).toBe(false);
+    expect(isConversionOf({ id: "same-v3", positionConversion: marker, parts: [], uploadedBy: "other" }, candidate, user.uid)).toBe(true);
+    expect(isConversionOf({ id: "same-v3", positionConversion: { ...marker, sourceRevisionId: "same-v0" }, parts: [], uploadedBy: "admin" }, candidate, user.uid)).toBe(false);
+    expect(isConversionOf({ id: "same-v3", positionConversion: { ...marker, baseRevisionId: "book-v0" }, parts: [], uploadedBy: "admin" }, candidate, user.uid)).toBe(false);
   });
 
   it("recognizes earlier unmarked conversions by their old trumpet", () => {
-    const saved = { kind: "reformat" as const, uploadedBy: "admin", parts: [trumpet(candidate.origin)] };
+    const saved = { id: "same-v3", kind: "reformat" as const, uploadedBy: "admin", parts: [trumpet(candidate.origin)] };
     expect(isConversionOf(saved, candidate, user.uid)).toBe(true);
     expect(isConversionOf({ ...saved, uploadedBy: "other" }, candidate, user.uid)).toBe(false);
     expect(isConversionOf({ ...saved, parts: [trumpet({ ...candidate.origin, baseRevisionId: "book-v0" })] }, candidate, user.uid)).toBe(false);
     expect(isConversionOf({ ...saved, kind: undefined }, candidate, user.uid)).toBe(false);
+  });
+
+  it("renders again when the book already pins the conversion from a finished run", () => {
+    const saved = { id: "same-v3", positionConversion: marker, parts: [], uploadedBy: "admin" };
+    expect(isConversionOf(saved, { ...candidate, currentPin: "same-v3" }, user.uid)).toBe(false);
   });
 });
