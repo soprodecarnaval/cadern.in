@@ -43,6 +43,13 @@ muitas cópias idênticas.
    existe. Nenhuma limpeza apaga um arquivo ainda referenciado por algum
    registro, incluindo `legacyTrumpet`, capas de caderninho e cópias
    legadas em `revisions`.
+4. **Limpeza recorrente:** depois do script inicial, uma limpeza
+   periódica apaga arquivos que nenhum registro referencia, como os que
+   sobram de envios que falharam antes de gravar a versão. Isso permite
+   enviar os arquivos de uma conversão antes de gravar as versões (ver
+   [029](../029-position-fingerings/TASK.md), "Desempenho da conversão").
+   Só apaga arquivos mais antigos que um prazo, para não pegar um envio
+   em andamento.
 
 ## Riscos a resolver no planejamento
 
@@ -67,3 +74,5 @@ muitas cópias idênticas.
   inteiro?
 - Guardar o hash no registro da versão para evitar baixar os arquivos ao
   comparar?
+- A limpeza recorrente roda como Cloud Function agendada ou como script
+  manual? Qual prazo mínimo antes de apagar um arquivo sem registro?
