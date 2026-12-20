@@ -300,10 +300,14 @@ de saída e atrasaram todo o resto. Agora há um envio por vez, ainda
 sobreposto à preparação da partitura seguinte, e a linha `target` mede
 as leituras que escolhem o destino da versão.
 
-Com os tempos da próxima execução decidimos o passo seguinte:
+A conversão agora envia os arquivos de texto (páginas SVG, MusicXML e
+JSON) comprimidos com gzip, quando ficam menores. O Storage os serve com
+`Content-Encoding: gzip`, e quem lê recebe o arquivo descomprimido, no
+staging e no emulador. Numa amostra, o envio cai de 124 MB para cerca de
+19 MB. Só a conversão usa isso por enquanto; os outros envios ficam para
+a [032](../032-compressed-score-uploads/TASK.md).
 
-- se o envio continuar dominando, enviar menos bytes: páginas SVG e
-  MusicXML comprimidos (gzip), servidos já descomprimidos ao navegador;
+Com os tempos da próxima execução decidimos o passo seguinte:
 
 - se a verificação ainda pesar, enviar os arquivos já na primeira
   passagem e gravar as versões só no fim, sem a segunda abertura;

@@ -95,6 +95,7 @@ function services({ libraries, timings, sources }: Job): ConversionServices<Prep
       let filesSent: { at: number; count: number } | undefined;
       const identity = await uploadScore(parsed, projectId, target, uploader, {
         kind: "reformat",
+        compressText: true,
         positionConversion: { ...candidate.origin, sourceRevisionId: candidate.source.id },
         stampMscz: async (file, scoreIdentity) => new File(
           [stampMsczIdentityBytes(new Uint8Array(await file.arrayBuffer()), scoreIdentity)], file.name, { type: file.type },

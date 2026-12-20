@@ -52,6 +52,26 @@ describe("project-scoped score uploads", () => {
     expect(stored.midi.path).toBe(`${base}/parts/trompete.midi`);
   });
 
+  it("gzips text files only when asked", async () => {
+    const page = `<svg>${"<g/>".repeat(100)}</svg>`;
+    const score: ParsedScore = {
+      ...parsed,
+      fileMap: new Map([
+        ["mscz", new File([page], "score.mscz", { type: "application/octet-stream" })],
+        ["parts/trompete-1.svg", new File([page], "trompete-1.svg", { type: "image/svg+xml" })],
+      ]),
+    };
+    const sent = () => new Map(vi.mocked(uploadBytes).mock.calls.map(([target, bytes, metadata]) =>
+      [(target as unknown as { fullPath: string }).fullPath.split("/").pop(), { size: (bytes as ArrayBuffer | Uint8Array).byteLength, metadata }]));
+    await uploadScore(score, "destination", { kind: "new", scoreId: "new-score" }, user, { compressText: true });
+    expect(sent().get("trompete-1.svg")).toEqual({ size: expect.any(Number) as number, metadata: { contentType: "image/svg+xml", contentEncoding: "gzip" } });
+    expect(sent().get("trompete-1.svg")!.size).toBeLessThan(page.length);
+    expect(sent().get("score.mscz")).toEqual({ size: page.length, metadata: { contentType: "application/octet-stream" } });
+    vi.mocked(uploadBytes).mockClear();
+    await uploadScore(score, "destination", { kind: "new", scoreId: "new-score" }, user);
+    expect(sent().get("trompete-1.svg")).toEqual({ size: page.length, metadata: { contentType: "image/svg+xml" } });
+  });
+
   it("points at linked files without uploading them", async () => {
     const base = { path: "projects/destination/scores/abre/v1/parts/flauta-1.svg", url: "https://example.com/v1-flauta" };
     const midi = { path: "projects/destination/scores/abre/v1/score.midi", url: "https://example.com/v1-midi" };
