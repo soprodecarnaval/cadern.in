@@ -288,7 +288,22 @@ Segunda rodada:
   esperando uma vaga de envio). Como as etapas se sobrepõem, a soma das
   linhas passa do total.
 
+A execução com três envios ao mesmo tempo ficou mais lenta: 1286 s. O
+download caiu de 232 s para 12 s e a verificação de 208 s para 125 s, mas
+o envio de uma partitura passou de 3,5 s para 14 s, e as leituras do banco
+e as páginas antigas buscadas durante o desenho também ficaram mais
+lentas. A conversão envia 124 MB (1506 arquivos): 61 MB de páginas SVG
+(160 KB em média) e 51 MB de MusicXML (428 KB em média; as versões base
+não têm MusicXML, então não há o que reaproveitar). A primeira execução já
+enviava cerca de 2,4 Mbit/s; mais envios em paralelo encheram a conexão
+de saída e atrasaram todo o resto. Agora há um envio por vez, ainda
+sobreposto à preparação da partitura seguinte, e a linha `target` mede
+as leituras que escolhem o destino da versão.
+
 Com os tempos da próxima execução decidimos o passo seguinte:
+
+- se o envio continuar dominando, enviar menos bytes: páginas SVG e
+  MusicXML comprimidos (gzip), servidos já descomprimidos ao navegador;
 
 - se a verificação ainda pesar, enviar os arquivos já na primeira
   passagem e gravar as versões só no fim, sem a segunda abertura;

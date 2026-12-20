@@ -38,8 +38,11 @@ export type ConversionOptions = {
 
 /** Score and version records read at once while listing the book. */
 const LOOKUP_CONCURRENCY = 6;
-/** Scores uploading while the engine prepares the next one. */
-const UPLOADS_IN_FLIGHT = 3;
+/**
+ * Scores uploading while the engine prepares the next one. Three at once filled the upload link
+ * on carnaval-bh/2026 and slowed every request, database reads included (task 029).
+ */
+const UPLOADS_IN_FLIGHT = 1;
 
 type Lookup = { title: string } & (
   | { kind: "deleted" | "outsideBase" }

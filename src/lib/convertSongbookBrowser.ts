@@ -63,7 +63,7 @@ function services({ libraries, timings, sources }: Job): ConversionServices<Prep
     async prepare(candidate, projectId, uploader, signal) {
       const source = { scoreId: candidate.score.id, revisionId: candidate.source.id };
       const metadata = metadataFor(candidate);
-      const target = await resolveUploadTarget({ title: metadata.title, source }, projectId);
+      const target = await timings.time("target", () => resolveUploadTarget({ title: metadata.title, source }, projectId));
       if (target.kind === "new" || (target.kind === "fork" && target.source.revisionId !== source.revisionId)) {
         throw new Error(`O destino de “${metadata.title}” mudou. Tente novamente.`);
       }
@@ -72,8 +72,10 @@ function services({ libraries, timings, sources }: Job): ConversionServices<Prep
       }
       try {
         if (target.kind === "version") {
-          const latestId = (await db.getScore(target.scoreId))?.latestRevisionId;
-          const latest = latestId ? await db.getScoreRevision(target.scoreId, latestId) : null;
+          const latest = await timings.time("target", async () => {
+            const latestId = (await db.getScore(target.scoreId))?.latestRevisionId;
+            return latestId ? await db.getScoreRevision(target.scoreId, latestId) : null;
+          });
           if (latest && isConversionOf(latest, candidate, uploader.uid)) {
             return { kind: "reused", identity: { scoreId: target.scoreId, revisionId: latest.id } };
           }
