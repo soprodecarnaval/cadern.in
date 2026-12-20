@@ -118,6 +118,7 @@ export async function uploadScore(
       onProgress?.({ stage: "uploading", filesUploaded, filesTotal });
     };
     await eachWithLimit([...parsed.fileMap], UPLOAD_CONCURRENCY, uploadOne);
+    for (const [key, file] of parsed.linked ?? []) {storageFiles.set(key, file);}
 
     onProgress?.({
       stage: "writing-firestore",

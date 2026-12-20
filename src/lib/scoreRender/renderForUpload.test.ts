@@ -54,7 +54,7 @@ describe("profileWithChoices", () => {
 });
 
 describe("renderForUpload with the preview session", () => {
-  it("copies the saved untouched and unmatched parts and arrangement, keeping the legacy trumpet beside the new one", async () => {
+  it("links the saved untouched and unmatched parts, score MIDI and arrangement, keeping the legacy trumpet beside the new one", async () => {
     const storage = (name: string) => ({ path: name, url: `https://example.test/${name}` });
     const trumpet = { name: "Trompete", instrument: "trompete pirata" as const,
       svg: [storage("old-trumpet.svg")], midi: storage("old-trumpet.midi") };
@@ -65,11 +65,12 @@ describe("renderForUpload with the preview session", () => {
     const sax = { name: "sax alto", instrument: "sax alto" as const, svg: [storage("old-sax.svg")], midi: storage("old-sax.midi") };
     const getPages = vi.fn(() => Promise.resolve({ revision: 1, pageCount: 1 }));
     const renderArrangement = vi.fn();
+    const exportMidi = vi.fn();
     const session = {
       importInfo: { metaTags: { workTitle: "Eva" } },
       getPages,
       renderPage: () => Promise.resolve({ svg: "<svg>new trumpet</svg>", warnings: [] }),
-      exportMidi: () => Promise.resolve({ midi: new Uint8Array([1]), warnings: [] }),
+      exportMidi,
       exportMusicXml: () => Promise.resolve({ musicXml: "<score-partwise/>", parts: [] }),
       renderArrangement,
     } as unknown as ScoreSession;
@@ -77,7 +78,8 @@ describe("renderForUpload with the preview session", () => {
       id: `p${ordinal}`, ordinal, name, origin: "existing" as const,
       instrumentNames: [], staffCount: null, instruments: [], instrumentIds: [],
     });
-    vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(new Response(url))));
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
     const archive = new TextEncoder().encode('<museScore version="4.20"><Score/></museScore>');
     const { parsed } = await renderForUpload(archive, "Eva.mscx", { profileVersion: 1 }, [
       { ordinal: 1, instrument: trumpet.instrument, fingerings: true },
@@ -89,6 +91,7 @@ describe("renderForUpload with the preview session", () => {
         untouched: new Map([[2, flute]]),
         unmatched: [sax],
         legacyTrumpets: new Map([[1, trumpet]]),
+        converted: new Map([[1, trumpet]]),
       },
       openSession: {
         session,
@@ -104,15 +107,23 @@ describe("renderForUpload with the preview session", () => {
     const keptFlute = parsed.parts.find(({ name }) => name === flute.name)!;
     expect(newTrumpet.legacyTrumpet).toEqual({ origin, svg: trumpet.svg, midi: trumpet.midi });
     expect(await parsed.fileMap.get(newTrumpet.svg[0])?.text()).toBe("<svg>new trumpet</svg>");
-    expect(await parsed.fileMap.get(keptFlute.svg[0])?.text()).toBe(flute.svg[0].url);
-    expect(await parsed.fileMap.get(keptFlute.playback!.timing)?.text()).toBe(flute.playback.timing.url);
+    const linked = parsed.linked!;
+    expect(linked.get(newTrumpet.midi)).toEqual(trumpet.midi);
+    expect(parsed.fileMap.has(newTrumpet.midi)).toBe(false);
+    expect(linked.get(keptFlute.svg[0])).toEqual(flute.svg[0]);
+    expect(linked.get(keptFlute.playback!.timing)).toEqual(flute.playback.timing);
     const keptSax = parsed.parts.find(({ name }) => name === sax.name)!;
     expect(keptSax).toMatchObject({ instrument: "sax alto", basename: "Eva-sax alto" });
-    expect(await parsed.fileMap.get(keptSax.svg[0])?.text()).toBe(sax.svg[0].url);
-    expect(await parsed.fileMap.get(keptSax.midi)?.text()).toBe(sax.midi.url);
+    expect(linked.get(keptSax.svg[0])).toEqual(sax.svg[0]);
+    expect(linked.get(keptSax.midi)).toEqual(sax.midi);
     expect(parsed.parts.map(({ name }) => name)).toEqual(["Trompete", "sax alto", "Flauta"]);
-    expect(await parsed.fileMap.get(parsed.arrangement!.svg[0])?.text()).toBe(storage("old-arrangement.svg").url);
-    expect(await parsed.fileMap.get("midi")?.text()).toBe(storage("old-score.midi").url);
+    expect(linked.get(parsed.arrangement!.svg[0])).toEqual(storage("old-arrangement.svg"));
+    expect(linked.get("midi")).toEqual(storage("old-score.midi"));
+    expect([...parsed.fileMap.keys()].some((key) => linked.has(key))).toBe(false);
+    const sidecar = JSON.parse(await parsed.fileMap.get("metajson")!.text()) as { parts: { name: string; svg: string[]; midi: string }[] };
+    expect(sidecar.parts.find(({ name }) => name === flute.name)).toMatchObject({ svg: ["old-flute.svg"], midi: "old-flute.midi" });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(exportMidi).not.toHaveBeenCalled();
   });
 
   it("reuses the open session: no library, the final profile first, and the session stays open", async () => {

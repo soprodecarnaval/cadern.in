@@ -101,6 +101,8 @@ export function positionConversionParts(
   /** Saved parts with no catalog pair that are copied as they are. */
   const unmatched: PartData[] = [];
   const legacyTrumpets = new Map<number, PartData>();
+  /** The saved part each converted catalog part redraws. */
+  const converted = new Map<number, PartData>();
   const converts = (original: PartData, part?: CatalogPart, instrument = storedInstrument(original)) => {
     const family = chosenFamily(instrument);
     const { fingering } = resolvePartFormatting(profile, part ?? { name: original.name, ordinal: -1 });
@@ -137,6 +139,7 @@ export function positionConversionParts(
       untouched.set(part.ordinal, original);
       continue;
     }
+    converted.set(part.ordinal, original);
     const override = partOverride(profile, part);
     overrides[partKey(part)] = {
       ...override,
@@ -144,5 +147,5 @@ export function positionConversionParts(
       fingering: { ...override.fingering, enabled: true, notation: "positions" },
     };
   }
-  return { profile: { ...profile, parts: overrides }, choices, untouched, unmatched, dropped, legacyTrumpets };
+  return { profile: { ...profile, parts: overrides }, choices, untouched, unmatched, dropped, legacyTrumpets, converted };
 }

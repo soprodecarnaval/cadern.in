@@ -251,12 +251,21 @@ Primeira rodada de otimizações:
   ou logo depois de uma falha.
 - Ao terminar, com ou sem erro, a conversão escreve no console do
   navegador o tempo por etapa: `check` (verificação inteira),
-  `download`, `engine`, `open`, `render` (inclui `copy`, os arquivos
-  copiados sem mudança) e `upload`, mais o total.
+  `download`, `engine`, `open`, `render` e `upload`, mais o total.
+- A nova versão aponta para os arquivos da versão base que não mudam, em
+  vez de baixá-los e enviá-los de novo: páginas, MIDI e playback das
+  partes não convertidas e das partes sem par, MIDI da partitura, grade
+  do arranjo e o MIDI das partes convertidas (o som não muda). O registro
+  da versão guarda o caminho e a URL desses arquivos, e o sidecar os
+  nomeia pelo caminho completo no Storage. O formato salvo não muda,
+  porque o app só encontra os arquivos pelo registro. O playback das
+  partes convertidas é gerado de novo: aponta para as notas das páginas
+  novas e sai da mesma passagem que as desenha. Envios comuns continuam
+  com cópias próprias; estender isso a eles e ao acervo é a
+  [031](../031-storage-file-reuse/TASK.md).
 
-Com esses tempos decidimos os próximos passos: apontar para os arquivos
-sem mudança em vez de copiá-los (exige mudar o formato do sidecar) e
-converter duas ou três partituras ao mesmo tempo.
+Com os tempos da próxima execução decidimos se vale converter duas ou
+três partituras ao mesmo tempo.
 
 ## Validação
 

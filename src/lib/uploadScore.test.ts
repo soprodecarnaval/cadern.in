@@ -52,6 +52,22 @@ describe("project-scoped score uploads", () => {
     expect(stored.midi.path).toBe(`${base}/parts/trompete.midi`);
   });
 
+  it("points at linked files without uploading them", async () => {
+    const base = { path: "projects/destination/scores/abre/v1/parts/flauta-1.svg", url: "https://example.com/v1-flauta" };
+    const midi = { path: "projects/destination/scores/abre/v1/score.midi", url: "https://example.com/v1-midi" };
+    const score: ParsedScore = {
+      ...parsed,
+      parts: [...parsed.parts, { name: "Flauta", basename: "flauta", instrument: "flauta", svg: ["parts/flauta-1.svg"], midi: "parts/trompete.midi" }],
+      fileMap: new Map([...parsed.fileMap].filter(([key]) => key !== "midi")),
+      linked: new Map([["parts/flauta-1.svg", base], ["midi", midi]]),
+    };
+    await uploadScore(score, "destination", { kind: "version", scoreId: "abre", title: "Abre Alas" }, user);
+    expect(uploadBytes).toHaveBeenCalledTimes(4);
+    const revision = vi.mocked(commitScoreRevision).mock.calls[0][2];
+    expect(revision.parts[1].svg).toEqual([base]);
+    expect(revision.midi).toEqual(midi);
+  });
+
   it.each<UploadTarget>([
     { kind: "new", scoreId: "new-score" },
     { kind: "version", scoreId: "legacy-score-id", title: "Abre Alas" },

@@ -51,10 +51,9 @@ export async function reformatPositions(
       instruments = new Map(plan.choices.map(({ ordinal, instrument }) => [ordinal, instrument]));
       const { parsed } = await time("render", () => renderForUpload(archive.bytes, archive.name, plan.profile, plan.choices, {
         signal,
-        timings,
         metadata,
         legacyPartPages: source.partPages,
-        conversion: { origin: mode, original: revision, untouched: plan.untouched, unmatched: plan.unmatched, legacyTrumpets: plan.legacyTrumpets },
+        conversion: { origin: mode, original: revision, untouched: plan.untouched, unmatched: plan.unmatched, legacyTrumpets: plan.legacyTrumpets, converted: plan.converted },
         openSession: { session, catalog, renderer: library.renderer, useProfile: (next) => { profile = next; } },
       }));
       return { kind: "rendered", parsed };

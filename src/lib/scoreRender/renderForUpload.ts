@@ -4,14 +4,12 @@ import { comparePartsByInstrument, partInstrumentLabel, partInstrumentLabels } f
 // notation and fingerings per part → fitted pages → MIDI → identity, with the
 // formatting profile and renderer recorded in the v2 .metajson.
 import { applyManualOffsets, manualOffsetsFor, recoverManualOffsets } from "./collisionSvg";
-import type { FingeringOrigin, PartData, ScoreMetadata, ScoreRevisionDoc } from "../../../types/docs";
+import type { FingeringOrigin, PartData, ScoreMetadata, ScoreRevisionDoc, StorageFile } from "../../../types/docs";
 import type { FormattingProfile } from "../../../types/formattingProfile";
 import type { Instrument } from "../../../types/instrument";
 import { METAJSON_VERSION, type Metajson } from "../../../types/metajson";
 import type { Warning as AppWarning } from "../../result";
 import type { MusicXmlExport, Part, PartCatalog, RendererInfo, PartPlayback, ScoreLibrary, ScoreSession, SheetLayoutResult, Warning } from "../browserScore/types";
-import { fetchWithRetry } from "../fetchRetry";
-import type { StageTimings } from "../stageTimings";
 import { guessInstrument, pirataInstrument } from "../instruments";
 import { packageMscx, readMsczIdentityBytes } from "../msczIdentity";
 import { buildPartBasenames, safeFilename } from "../partFiles";
@@ -33,40 +31,34 @@ function savePlayback(files: Map<string, File>, stem: string, playback: PartPlay
   return { midi, timing };
 }
 
-/** Package an unchanged asset under the new revision's own filenames. */
-async function copyAsset(asset: PartData["midi"], name: string, signal?: AbortSignal) {
-  const type = name.endsWith(".svg") ? "image/svg+xml"
-    : name.endsWith(".midi") ? "audio/midi" : "application/json";
-  return fetchWithRetry(asset.url, async (response) => {
-    if (!response.ok) {throw new Error(`Não foi possível preservar o arquivo ${asset.path}.`);}
-    return new File([await response.blob()], name, { type });
-  }, { signal });
-}
-
-async function keepFile(files: Map<string, File>, asset: PartData["midi"], key: string, signal?: AbortSignal) {
-  files.set(key, await copyAsset(asset, key.split("/").at(-1)!, signal));
+/**
+ * A conversion's unchanged files are not copied: the new revision points at the base revision's
+ * Storage files (029). `linked` maps the bundle key to the existing file; the sidecar names it by
+ * its full Storage path.
+ */
+function linkFile(linked: Map<string, StorageFile>, asset: StorageFile, key: string) {
+  linked.set(key, { path: asset.path, url: asset.url });
   return key;
 }
 
-/** A saved part's files under the new revision's names. */
-async function keepUntouched(files: Map<string, File>, basename: string, original: PartData, signal?: AbortSignal) {
-  const svg = await Promise.all(original.svg.map((asset, i) =>
-    keepFile(files, asset, `parts/${basename}-${i + 1}.svg`, signal)));
-  const midi = await keepFile(files, original.midi, `parts/${basename}.midi`, signal);
-  const playback = await keepPlayback(files, basename, original.playback, signal);
+/** A saved part's files, linked under the new revision's keys. */
+function linkPart(linked: Map<string, StorageFile>, basename: string, original: PartData) {
+  const svg = original.svg.map((asset, i) => linkFile(linked, asset, `parts/${basename}-${i + 1}.svg`));
+  const midi = linkFile(linked, original.midi, `parts/${basename}.midi`);
+  const playback = linkPlayback(linked, basename, original.playback);
   return {
     part: { svg, midi, ...(playback ? { playback } : {}) },
-    metajson: { svg: svg.map((key) => key.split("/").at(-1)!), midi: `${basename}.midi` },
+    metajson: { svg: original.svg.map(({ path }) => path), midi: original.midi.path },
   };
 }
 
-async function keepPlayback(
-  files: Map<string, File>, stem: string, playback: PartData["playback"], signal?: AbortSignal, folder = "playback",
-): Promise<ParsedPlayback | undefined> {
+function linkPlayback(
+  linked: Map<string, StorageFile>, stem: string, playback: PartData["playback"], folder = "playback",
+): ParsedPlayback | undefined {
   if (!playback) {return;}
   return {
-    midi: await keepFile(files, playback.midi, `${folder}/${stem}-playback.midi`, signal),
-    timing: await keepFile(files, playback.timing, `${folder}/${stem}-timing.json`, signal),
+    midi: linkFile(linked, playback.midi, `${folder}/${stem}-playback.midi`),
+    timing: linkFile(linked, playback.timing, `${folder}/${stem}-timing.json`),
   };
 }
 
@@ -147,9 +139,9 @@ export type RenderOptions = {
     /** Saved parts with no part in the catalog, copied as they are. */
     unmatched?: readonly PartData[];
     legacyTrumpets: ReadonlyMap<number, PartData>;
+    /** The saved part each converted part redraws: its MIDI is linked, the sound being the same. */
+    converted?: ReadonlyMap<number, PartData>;
   };
-  /** Times the files copied unchanged ("copy"), part of the render. */
-  timings?: StageTimings;
   /** A library created with `libraryOptionsFor(profile)`; created (and disposed) here when absent. */
   library?: ScoreLibrary;
   /** Creates the library when none is given (the app passes loadScoreLibrary). */
@@ -206,7 +198,6 @@ export async function renderForUpload(
   options: RenderOptions = {},
 ): Promise<{ parsed: ParsedScore; report: RenderReport }> {
   const { signal, onProgress } = options;
-  const copying = <T>(run: () => Promise<T>) => options.timings ? options.timings.time("copy", run) : run();
   if (!choices.length) {throw new Error("Choose at least one part");}
   onProgress?.({ step: "open", done: 0, total: choices.length });
   const reused = options.openSession;
@@ -266,6 +257,7 @@ export async function renderForUpload(
         ...kept.map(({ id, original }) => ({ id, instrument: original.instrument })),
       ]);
       const fileMap = new Map<string, File>();
+      const linked = new Map<string, StorageFile>();
       const parts: ParsedPart[] = [];
       const reportParts: PartRenderReport[] = [];
       const metajsonParts: Metajson["parts"] = [];
@@ -280,7 +272,7 @@ export async function renderForUpload(
           ? { origin: options.conversion.origin, svg: legacy.svg, midi: legacy.midi, ...(legacy.playback ? { playback: legacy.playback } : {}) }
           : undefined;
         if (untouched) {
-          const copied = await copying(() => keepUntouched(fileMap, basename, untouched, signal));
+          const copied = linkPart(linked, basename, untouched);
           parts.push({ name, basename, instrument: untouched.instrument, ...copied.part, ...(legacyTrumpet ? { legacyTrumpet } : {}) });
           metajsonParts.push({ name, instrument: untouched.instrument, ...copied.metajson });
           continue;
@@ -317,15 +309,19 @@ export async function renderForUpload(
         // A part filed under another instrument than its staff's plays as that instrument: its MIDI
         // is the playback's, made from the rewritten part MusicXML; the engine's plays the staff's (025).
         const refiled = refiledInstrument(part, choice.instrument) && playback?.midi.length ? playback : null;
-        const midi = refiled
-          ? { midi: refiled.midi, warnings: [{ code: "MIDI_FROM_PART_MUSICXML", message: "This part's MIDI was made from its MusicXML, filed under the chosen instrument." }] }
-          : await session.exportMidi(view, { expectedRevision: catalog.revision, signal });
-        fileMap.set(`parts/${basename}.midi`, new File([midi.midi], `${basename}.midi`, { type: "audio/midi" }));
-        const uploadedPart: ParsedPart = { name, basename, instrument, svg, midi: `parts/${basename}.midi` };
+        const savedMidi = options.conversion?.converted?.get(part.ordinal)?.midi;
+        const midiKey = `parts/${basename}.midi`;
+        const midi = savedMidi
+          ? { midi: null, warnings: [] }
+          : refiled
+            ? { midi: refiled.midi, warnings: [{ code: "MIDI_FROM_PART_MUSICXML", message: "This part's MIDI was made from its MusicXML, filed under the chosen instrument." }] }
+            : await session.exportMidi(view, { expectedRevision: catalog.revision, signal });
+        if (savedMidi) {linkFile(linked, savedMidi, midiKey);} else {fileMap.set(midiKey, new File([midi.midi!], `${basename}.midi`, { type: "audio/midi" }));}
+        const uploadedPart: ParsedPart = { name, basename, instrument, svg, midi: midiKey };
         uploadedPart.playback = savePlayback(fileMap, basename, playback);
         if (legacyTrumpet) {uploadedPart.legacyTrumpet = legacyTrumpet;}
         parts.push(uploadedPart);
-        metajsonParts.push({ name, instrument, svg: svgNames, midi: `${basename}.midi` });
+        metajsonParts.push({ name, instrument, svg: svgNames, midi: savedMidi?.path ?? `${basename}.midi` });
         reportParts.push({
           ordinal: part.ordinal,
           name,
@@ -340,7 +336,7 @@ export async function renderForUpload(
 
       for (const { id, original } of kept) {
         const basename = basenames.get(id)!;
-        const copied = await copying(() => keepUntouched(fileMap, basename, original, signal));
+        const copied = linkPart(linked, basename, original);
         parts.push({ name: original.name, basename, instrument: original.instrument, ...copied.part });
         metajsonParts.push({ name: original.name, instrument: original.instrument, ...copied.metajson });
       }
@@ -352,8 +348,7 @@ export async function renderForUpload(
       }
 
       if (options.conversion) {
-        const original = options.conversion.original;
-        fileMap.set("midi", await copying(() => copyAsset(original.midi, `${title}.midi`, signal)));
+        linkFile(linked, options.conversion.original.midi, "midi");
       } else {
         const scoreMidi = await session.exportMidi({ kind: "score" }, { expectedRevision: catalog.revision, signal });
         fileMap.set("midi", new File([scoreMidi.midi], `${title}.midi`, { type: "audio/midi" }));
@@ -382,10 +377,8 @@ export async function renderForUpload(
       let arrangement: ParsedArrangement | undefined;
       const originalArrangement = options.conversion?.original.arrangement;
       if (originalArrangement) {
-        const [svg, playback] = await copying(() => Promise.all([
-          Promise.all(originalArrangement.svg.map((asset, i) => keepFile(fileMap, asset, `arrangement/arrangement-${i + 1}.svg`, signal))),
-          keepPlayback(fileMap, "full", originalArrangement.playback, signal, "arrangement"),
-        ]));
+        const svg = originalArrangement.svg.map((asset, i) => linkFile(linked, asset, `arrangement/arrangement-${i + 1}.svg`));
+        const playback = linkPlayback(linked, "full", originalArrangement.playback, "arrangement");
         arrangement = { svg, ...(playback ? { playback } : {}) };
       } else if (arrangementRender) {
         const svg = arrangementRender.pages.map((markup, index) => {
@@ -432,6 +425,7 @@ export async function renderForUpload(
           parts,
           ...(arrangement ? { arrangement } : {}),
           fileMap,
+          ...(linked.size ? { linked } : {}),
           warnings,
           ...(source ? { source } : {}),
         },
