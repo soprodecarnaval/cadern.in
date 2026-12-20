@@ -27,6 +27,9 @@ npm run emulators:seed
 npm run plugin:package
 ```
 
+`plugin:package` writes the plugin ZIP to `_build/plugin/`; `release-plugin.yaml`
+publishes it as a GitHub Release (see CONTRIBUTING.md).
+
 Migrations and cloning default to dry run. The dataset migration command above
 executes changes; review backups and the
 [rollout runbook](../docs/milestones/collab-flow/DEPLOY.md) first. Clone environment
