@@ -3,7 +3,7 @@ import type { Instrument } from "../../../types/instrument";
 import { chosenFamily } from "../instruments";
 import { loadScoreLibrary } from "../scoreEngine";
 import { caderninhoPartTransform } from "./partTransform";
-import { fingeredOrdinals, positionConversionParts } from "./positionConversion";
+import { positionConversionParts } from "./positionConversion";
 import { libraryOptionsFor, resolvePartFormatting, sheetLayoutFor } from "./profile";
 import { loadReformatSource, openScoreParts } from "./reformatSource";
 import { renderForUpload } from "./renderForUpload";
@@ -31,11 +31,7 @@ export async function reformatPositions(
     });
     const { session, catalog } = opened;
     try {
-      // A trumpet saved as plain is a pirata when its music has fingerings.
-      const fingered = revision.parts.some(({ instrument }) => instrument === "trompete")
-        ? fingeredOrdinals(await session.exportMusicXml({ expectedRevision: catalog.revision, signal }), catalog.parts)
-        : undefined;
-      const plan = positionConversionParts(revision.parts, catalog.parts, profile, fingered);
+      const plan = positionConversionParts(revision.parts, catalog.parts, profile);
       if (plan.choices.length === plan.untouched.size) {return { kind: "unchanged" };}
       if (mode === "check") {return { kind: "ready" };}
       instruments = new Map(plan.choices.map(({ ordinal, instrument }) => [ordinal, instrument]));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PartData } from "../../../types/docs";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../types/formattingProfile";
-import { fingeredOrdinals, positionConversionParts } from "./positionConversion";
+import { positionConversionParts } from "./positionConversion";
 import { resolvePartFormatting } from "./profile";
 
 const part = (name: string, instrument: PartData["instrument"]): PartData => ({
@@ -24,10 +24,10 @@ describe("positionConversionParts", () => {
         Bombardino: { fingering: { enabled: false } },
       },
     });
-    expect([...result.untouched.values()]).toEqual([parts[1], parts[3], parts[4], parts[5]]);
-    expect([...result.legacyTrumpets]).toEqual([[1, parts[0]]]);
+    expect([...result.untouched.values()]).toEqual([parts[3], parts[4], parts[5]]);
+    expect([...result.legacyTrumpets]).toEqual([[1, parts[0]], [2, parts[1]]]);
     expect(result.choices.map(({ ordinal, fingerings }) => [ordinal, fingerings === true]))
-      .toEqual([[1, true], [2, false], [3, true], [4, false], [5, false], [6, false]]);
+      .toEqual([[1, true], [2, true], [3, true], [4, false], [5, false], [6, false]]);
     expect(resolvePartFormatting(result.profile, { name: "Trompete 1", ordinal: 1 })).toMatchObject({
       staffSize: 2.4,
       fingering: { enabled: true, notation: "positions" },
@@ -131,26 +131,19 @@ describe("positionConversionParts", () => {
     expect(result.dropped).toEqual([parts[1]]);
   });
 
-  it("keeps a second trumpet that has its own part in the file", () => {
+  it("converts a second trumpet that has its own part in the file", () => {
     const parts = [part("Trompete 1", "trompete pirata"), part("Trompete 2", "trompete")];
     const catalog = [catalogPart(1, "Trompete 1", "bb-trumpet"), catalogPart(2, "Trompete 2", "bb-trumpet")];
     const result = positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE);
     expect(result.dropped).toEqual([]);
-    expect([...result.untouched.values()]).toEqual([parts[1]]);
+    expect([...result.untouched.values()]).toEqual([]);
+    expect([...result.legacyTrumpets]).toEqual([[1, parts[0]], [2, parts[1]]]);
   });
 
-  it("keeps a plain trumpet without a legacy copy when the score has no pirata", () => {
-    const parts = [part("pete", "trompete")];
-    const result = positionConversionParts(parts, [catalogPart(1, "PETE", "bb-trumpet")], DEFAULT_FORMATTING_PROFILE);
-    expect(result.dropped).toEqual([]);
-    expect([...result.untouched.values()]).toEqual(parts);
-    expect([...result.legacyTrumpets]).toEqual([]);
-  });
-
-  it("converts a plain trumpet whose music already has fingerings, as an old pirata", () => {
+  it("converts a trumpet saved as plain, as an old pirata, and leaves the trombone", () => {
     const parts = [part("pete", "trompete"), part("bone", "trombone"), part("sax tenor", "sax tenor")];
     const catalog = [catalogPart(1, "PETE", "brass.trumpet"), catalogPart(2, "BONE", "brass.trombone"), catalogPart(3, "SAX TENOR", "brass.trumpet")];
-    const result = positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE, new Set([1, 2, 3]));
+    const result = positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE);
     expect(result.choices.map(({ ordinal, instrument, fingerings }) => [ordinal, instrument, fingerings === true]))
       .toEqual([[1, "trompete pirata", true], [2, "trombone", false], [3, "sax tenor", false]]);
     expect([...result.legacyTrumpets]).toEqual([[1, parts[0]]]);
@@ -161,22 +154,5 @@ describe("positionConversionParts", () => {
     const catalog = [catalogPart(1, "Trompete 1", "bb-trumpet"), catalogPart(2, "Trompete 2", "bb-trumpet")];
     expect(() => positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE))
       .toThrow("Não foi possível identificar a parte “pete pirata” sem ambiguidade.");
-  });
-});
-
-describe("fingeredOrdinals", () => {
-  it("finds the catalog parts drawn from MusicXML parts with fingerings", () => {
-    const musicXml = `<score-partwise><part-list/>
-<part id="P1"><measure><note><notations><technical><fingering>12</fingering></technical></notations></note></measure></part>
-<part id="P2"><measure><note/></measure></part></score-partwise>`;
-    const exported = {
-      musicXml,
-      parts: [
-        { id: "P1", name: "Bb - Pirata", instrumentNames: [], transposeChromatic: -2, catalogPart: { id: "pete", name: "PETE", origin: "existing" as const } },
-        { id: "P2", name: "Bb", instrumentNames: [], transposeChromatic: -2, catalogPart: { id: "sax", name: "SAX TENOR", origin: "existing" as const } },
-      ],
-    };
-    const catalog = [{ id: "pete", ordinal: 4, name: "PETE" }, { id: "sax", ordinal: 3, name: "SAX TENOR" }];
-    expect([...fingeredOrdinals(exported, catalog)]).toEqual([4]);
   });
 });

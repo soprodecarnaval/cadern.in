@@ -1,7 +1,7 @@
 import type { PartData } from "../../../types/docs";
 import type { FormattingProfile } from "../../../types/formattingProfile";
 import { plainInstrument, type Instrument } from "../../../types/instrument";
-import type { MusicXmlExport, Part } from "../browserScore/types";
+import type { Part } from "../browserScore/types";
 import { chosenFamily, detectPartInstrument } from "../instruments";
 import { keyedByOrdinal, partKey, partOverride, resolvePartFormatting } from "./profile";
 import type { PartChoice } from "./renderForUpload";
@@ -77,22 +77,6 @@ const storedInstrument = ({ name, instrument }: Pick<PartData, "name" | "instrum
     : instrument;
 
 /**
- * Ordinals of the catalog parts whose music already has fingerings. Old uploads often filed a
- * pirata trumpet as a plain "pete" or "trompete em bb"; its fingerings are what make it one.
- */
-export function fingeredOrdinals(
-  exported: Pick<MusicXmlExport, "musicXml" | "parts">,
-  catalog: readonly (CatalogPart & Pick<Part, "id">)[],
-): Set<number> {
-  const fingered = new Set<string>();
-  for (const [, id, body] of exported.musicXml.matchAll(/<part\s+id="([^"]+)"[^>]*>([\s\S]*?)<\/part>/g)) {
-    if (/<fingering[\s>]/.test(body)) {fingered.add(id);}
-  }
-  return new Set(catalog.filter(({ id }) => exported.parts.some((part) =>
-    part.catalogPart?.id === id && fingered.has(part.id))).map(({ ordinal }) => ordinal));
-}
-
-/**
  * Parts from a saved revision, matched to the catalog opened from that revision's files. Old
  * exports saved a plain copy next to a pirata trumpet or trombone ("pete" and "pete pirata"); the
  * plain copy is left out when it is the pirata's namesake or has no part of its own in the file, and
@@ -102,8 +86,6 @@ export function positionConversionParts(
   saved: readonly PartData[],
   catalog: readonly CatalogPart[],
   storedProfile: FormattingProfile,
-  /** Catalog parts whose music has fingerings (`fingeredOrdinals`). */
-  fingered: ReadonlySet<number> = new Set(),
 ) {
   const pirataOf = (part: PartData) => saved.filter((other) =>
     (part.instrument === "trompete" || part.instrument === "trombone") &&
@@ -135,7 +117,8 @@ export function positionConversionParts(
   for (const [index, original] of stored.entries()) {
     const part = pairs.get(index);
     const filed = storedInstrument(original);
-    const instrument = filed === "trompete" && part && fingered.has(part.ordinal) ? "trompete pirata" : filed;
+    // Every trumpet in the file is taken as an old pirata: old uploads saved many as plain "pete".
+    const instrument = filed === "trompete" && part ? "trompete pirata" : filed;
     const family = chosenFamily(instrument);
     const convert = converts(original, part, instrument);
     if (!part) {

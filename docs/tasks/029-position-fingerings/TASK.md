@@ -192,8 +192,7 @@ pirata só no nome.
 - Quando há a versão pirata, a cópia simples do mesmo instrumento sai da
   nova versão se tiver o mesmo nome («pete» e «pete pirata», «bone» e
   «bone pirata») ou se não tiver parte própria no arquivo. Uma segunda
-  parte com parte própria («Trompete 2») é mantida. Só o trompete
-  convertido guarda o pirata antigo.
+  parte com parte própria («Trompete 2») é mantida e também convertida.
 - O pirata é pareado antes da cópia simples do mesmo instrumento. Quando
   o arquivo tem uma só parte para os dois, ela fica com o pirata.
 - Um segundo nome salvo para um instrumento já pareado («flauta» ao lado
@@ -226,10 +225,10 @@ pirata só no nome.
   `carnaval-bh/2026`. Nelas o trompete foi salvo como parte simples
   («pete», «trompete em bb»), mas a parte do arquivo tem dedilhados de
   pirata (`0`, `12`, `23`…), e a conversão a deixava como estava, sem
-  pirata antigo para o verso. Agora um trompete salvo como simples cuja
-  música já tem dedilhados é tratado como pirata: é convertido e guarda o
-  original para o verso. Trombones continuam fora, porque o «bone» antigo
-  mostra posições de vara.
+  pirata antigo para o verso. Por enquanto, todo trompete que encontra
+  sua parte no arquivo é tratado como pirata antigo, mesmo salvo como
+  parte simples: é convertido e guarda o original para o verso.
+  Trombones de vara ficam como estão.
 
 ## Validação
 
