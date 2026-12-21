@@ -136,6 +136,7 @@ export function SongbookPageView({
         </>
       }
       items={items}
+      fingeringOrigin={revision.fingeringBaseRevisionId ? { songbookId: songbook.id, baseRevisionId: revision.fingeringBaseRevisionId } : undefined}
       actions={actions}
       onDownloadPdf={(instrument) =>
         services.generateSongbookPdfs({

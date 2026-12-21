@@ -1,10 +1,16 @@
-import type { ScoreDoc, ScoreRevisionDoc } from "../../types/docs";
+import type { PartData, ScoreDoc, ScoreRevisionDoc } from "../../types/docs";
 import type {
   ScoreRevisionViewModel,
   ScoreViewModel,
 } from "../../types/viewModels";
 import type { WithId } from "./db";
 import { resolveScoreMetadata } from "./scoreMetadata";
+
+const partFiles = ({ svg, midi, playback }: Pick<PartData, "svg" | "midi" | "playback">) => ({
+  svg: svg.map(({ url }) => url),
+  midi: midi.url,
+  ...(playback ? { playback: { midi: playback.midi.url, timing: playback.timing.url } } : {}),
+});
 
 export function toScoreRevisionViewModel(
   revision: WithId<ScoreRevisionDoc>,
@@ -17,11 +23,11 @@ export function toScoreRevisionViewModel(
     mscz: revision.mscz.url,
     metajson: revision.metajson.url,
     midi: revision.midi.url,
-    parts: revision.parts.map(({ playback, ...p }) => ({
-      ...p,
-      svg: p.svg.map((f) => f.url),
-      midi: p.midi.url,
-      ...(playback ? { playback: { midi: playback.midi.url, timing: playback.timing.url } } : {}),
+    parts: revision.parts.map(({ name, instrument, legacyTrumpet, ...files }) => ({
+      name,
+      instrument,
+      ...partFiles(files),
+      ...(legacyTrumpet ? { legacyTrumpet: { ...partFiles(legacyTrumpet), origin: legacyTrumpet.origin } } : {}),
     })),
     ...(revision.arrangement ? { arrangementSvg: revision.arrangement.svg.map(({ url }) => url) } : {}),
     notes: revision.notes,

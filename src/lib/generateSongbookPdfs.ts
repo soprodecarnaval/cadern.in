@@ -1,4 +1,5 @@
 import type { Instrument } from "../../types/instrument";
+import type { FingeringOrigin } from "../../types/docs";
 import { createSongBook } from "../createSongBook";
 import { instrumentFallbacks, type Section } from "./pdfGeneration";
 
@@ -10,6 +11,7 @@ export interface GenerateSongbookPdfsOptions {
   fallbackInstruments: Set<Instrument>;
   carnivalMode: boolean;
   backSheetPageNumber: boolean;
+  trumpetDuplex?: FingeringOrigin;
   antiAssedioPages: boolean;
   debugBoundingBoxes?: boolean;
   onStart?: (instrument: Instrument) => void;
@@ -25,6 +27,7 @@ export async function generateSongbookPdfs({
   fallbackInstruments,
   carnivalMode,
   backSheetPageNumber,
+  trumpetDuplex,
   antiAssedioPages,
   debugBoundingBoxes,
   onStart,
@@ -44,6 +47,7 @@ export async function generateSongbookPdfs({
       coverImageUrl: covers[instrument] || "",
       carnivalMode,
       backSheetPageNumber,
+      ...(trumpetDuplex && instrument === "trompete" ? { trumpetDuplex } : {}),
       antiAssedioPages,
       debugBoundingBoxes,
     });

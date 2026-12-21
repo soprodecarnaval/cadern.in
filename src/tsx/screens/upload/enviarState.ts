@@ -2,8 +2,8 @@
 // pirata instrument rule, and the choices handed to renderForUpload.
 import type { FormattingProfile, PartFormatting } from "../../../../types/formattingProfile";
 import type { Instrument } from "../../../../types/instrument";
-import type { Part, PartLabel, PlaybackFrame } from "../../../lib/browserScore/types";
-import { chosenFamily, guessInstrument, mapInstrumentId, pirataInstrument, sameInstrumentFamily } from "../../../lib/instruments";
+import type { Part, PlaybackFrame } from "../../../lib/browserScore/types";
+import { chosenFamily, detectPartInstrument, pirataInstrument } from "../../../lib/instruments";
 import type { SheetLayoutResult, Warning } from "../../../lib/browserScore/types";
 import type { RenderProgress } from "../../../lib/scoreRender/renderForUpload";
 import type { PartChoice } from "../../../lib/scoreRender/renderForUpload";
@@ -18,7 +18,6 @@ import type { UploadProgress } from "../../../lib/uploadScore";
 import type { UploadTarget } from "../../../lib/uploadTarget";
 import type { SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import { applyManualOffsets, manualOffsetsFromMoves } from "../../../lib/scoreRender/collisionSvg";
-import type { PartMap } from "../../../lib/scoreRender/musicXmlPartMap";
 import type { LowBrassChoice } from "./lowBrassState";
 
 export type Step = "arquivo" | "partes" | "dados" | "formatacao" | "enviar" | "feito";
@@ -38,23 +37,6 @@ export const STEPS: readonly { step: Exclude<Step, "feito">; label: string }[] =
 export function stepsFor(reformat: boolean, partsFromRevision: boolean): typeof STEPS {
   if (!reformat) {return STEPS;}
   return STEPS.filter(({ step }) => step === "formatacao" || step === "enviar" || (step === "partes" && !partsFromRevision));
-}
-
-/**
- * A reformat's part names and ordinals when it starts from the revision's MusicXML (`map`, see
- * musicXmlPartMap): the engine generates one part per score part, in part-list order and named
- * after it. Each mapped part takes its stored name and ordinal, so the stored rows and settings
- * find it; the others get ordinals after them and are not offered, as they were not uploaded. Null
- * when the generated parts don't line up with the file's score parts: the reformat then starts
- * from the .mscz.
- */
-export function partLabels(parts: readonly PartLabel[], map: PartMap): PartLabel[] | null {
-  if (parts.length !== map.scoreParts.length || parts.some((part, index) => part.name !== map.scoreParts[index].name)) {return null;}
-  const last = Math.max(...map.parts.map(({ ordinal }) => ordinal));
-  return map.scoreParts.map(({ id }, index) => {
-    const entry = map.parts.find(({ musicXmlParts }) => musicXmlParts[0] === id);
-    return entry ? { name: entry.name, ordinal: entry.ordinal } : { name: parts[index].name, ordinal: last + index + 1 };
-  });
 }
 
 export type PartRow = {
@@ -88,13 +70,7 @@ export type PartRow = {
 export function partRows(parts: readonly Pick<Part, "ordinal" | "name" | "instruments">[]): PartRow[] {
   return parts.map((part) => {
     const first = part.instruments[0];
-    const names = [part.name, first?.longName, first?.shortName];
-    const byId = first ? (mapInstrumentId(first.id, names) ?? (first.soundId ? mapInstrumentId(first.soundId, names) : null)) : null;
-    // Only the part's own name: the instrument names are the reused staff's.
-    const byName = guessInstrument([part.name]);
-    const overridden = !!byId && !!byName && !sameInstrumentFamily(byId, byName);
-    const guess = byId ? null : guessInstrument(names);
-    const base = overridden ? byName : (byId ?? guess);
+    const { instrument: base, byId, guessed, overridden } = detectPartInstrument(part);
     const family = base ? chosenFamily(base) : null;
     const fingeringsAvailable = !!family;
     return {
@@ -102,8 +78,8 @@ export function partRows(parts: readonly Pick<Part, "ordinal" | "name" | "instru
       name: part.name,
       museScoreInstrument: first ? [first.longName, first.id || first.soundId].filter(Boolean).join(" · ") : "—",
       instrument: base ? pirataInstrument(base, fingeringsAvailable) : null,
-      guessed: !byId && !!guess,
-      ...(overridden ? { idInstrument: byId } : {}),
+      guessed,
+      ...(overridden && byId ? { idInstrument: byId } : {}),
       fingeringsAvailable,
       fingerings: fingeringsAvailable,
       family,

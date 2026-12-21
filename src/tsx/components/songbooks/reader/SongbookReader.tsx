@@ -26,6 +26,8 @@ import {
   BsX,
 } from "react-icons/bs";
 import { partsFor, printInstruments, type Instrument } from "../../../../../types/instrument";
+import type { FingeringOrigin } from "../../../../../types/docs";
+import { legacyTrumpetFor } from "../../../../lib/trumpetDuplex";
 import type {
   NumberedSongbookItemViewModel,
   PartViewModel,
@@ -57,7 +59,16 @@ interface Song {
   composer: string;
   section: number;
   parts: PartViewModel[];
+  legacyTrumpet?: PartViewModel;
 }
+
+const LEGACY_TRUMPET = "trompete-antigo";
+type ReaderInstrument = Instrument | typeof LEGACY_TRUMPET;
+const readerInstrumentLabel = (instrument: ReaderInstrument) =>
+  instrument === LEGACY_TRUMPET ? "Trompete (pirata antigo)" : instrumentLabel(instrument);
+
+const readingPart = (song: Song, instrument: ReaderInstrument) =>
+  instrument === LEGACY_TRUMPET ? song.legacyTrumpet : partsFor(song.parts, instrument)[0];
 
 type Entry =
   | { kind: "song"; song: Song }
@@ -69,7 +80,7 @@ interface Group {
   entries: Entry[];
 }
 
-function buildBook(items: NumberedSongbookItemViewModel[]) {
+function buildBook(items: NumberedSongbookItemViewModel[], fingeringOrigin?: FingeringOrigin) {
   const groups: Group[] = [];
   const songs: Song[] = [];
   const current = () => {
@@ -93,13 +104,16 @@ function buildBook(items: NumberedSongbookItemViewModel[]) {
       continue;
     }
     const group = current();
+    const parts = getScoreRevision(item).parts;
+    const trumpet = partsFor(parts, "trompete").find((part) => legacyTrumpetFor(part, fingeringOrigin)?.svg.length);
     const song: Song = {
       pos: songs.length,
       number: item.index,
       title: item.score.title,
       composer: item.score.composer,
       section: groups.length - 1,
-      parts: getScoreRevision(item).parts,
+      parts,
+      ...(trumpet?.legacyTrumpet ? { legacyTrumpet: { name: trumpet.name, instrument: trumpet.instrument, ...trumpet.legacyTrumpet } } : {}),
     };
     songs.push(song);
     group.entries.push({ kind: "song", song });
@@ -147,6 +161,7 @@ export function SongbookReader({
   title,
   badges,
   items,
+  fingeringOrigin,
   actions,
   onDownloadPdf,
   MidiPlayer,
@@ -154,6 +169,7 @@ export function SongbookReader({
   title: string;
   badges?: ReactNode;
   items: NumberedSongbookItemViewModel[];
+  fingeringOrigin?: FingeringOrigin;
   // Shown above the index title, e.g. the breadcrumb.
   actions?: ReactNode;
   // Builds and downloads the songbook's PDF for one instrument.
@@ -161,27 +177,22 @@ export function SongbookReader({
   // Plays the open part from the top bar; without it there is no audio.
   MidiPlayer?: ComponentType<MidiPlayerProps>;
 }) {
-  const { groups, songs } = useMemo(() => buildBook(items), [items]);
-  const instruments = useMemo(
-    () =>
-      // Piratas are read as their instrument, as they print.
-      printInstruments.filter((i) =>
-        songs.some((s) => partsFor(s.parts, i).length > 0),
-      ),
-    [songs],
-  );
+  const { groups, songs } = useMemo(() => buildBook(items, fingeringOrigin), [items, fingeringOrigin]);
+  const instruments = useMemo(() => {
+    const choices: ReaderInstrument[] = printInstruments.filter((i) => songs.some((s) => readingPart(s, i)));
+    if (songs.some((s) => s.legacyTrumpet)) {choices.push(LEGACY_TRUMPET);}
+    return choices;
+  }, [songs]);
 
   const [params, setParams] = useSearchParams();
   const songParam = params.get(SONG_PARAM);
   const cur = songs.find((s) => String(s.number) === songParam) ?? null;
 
-  const [instrument, setInstrumentState] = useState<Instrument | null>(() => {
-    const stored = readPreferredInstrument();
-    return instruments.find((i) => i === stored) ?? instruments[0] ?? null;
-  });
-  const setInstrument = (i: Instrument) => {
+  const [selectedInstrument, setInstrumentState] = useState<ReaderInstrument | null>(readPreferredInstrument);
+  const instrument = instruments.find((i) => i === selectedInstrument) ?? instruments[0] ?? null;
+  const setInstrument = (i: ReaderInstrument) => {
     setInstrumentState(i);
-    storePreferredInstrument(i);
+    if (i !== LEGACY_TRUMPET) {storePreferredInstrument(i);}
   };
 
   const [query, setQuery] = useState("");
@@ -554,7 +565,7 @@ export function SongbookReader({
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfError, setPdfError] = useState("");
   const downloadPdf = async () => {
-    if (!onDownloadPdf || !instrument) {
+    if (!onDownloadPdf || !instrument || instrument === LEGACY_TRUMPET) {
       return;
     }
     setPdfBusy(true);
@@ -567,7 +578,7 @@ export function SongbookReader({
       setPdfBusy(false);
     }
   };
-  const pdfButton = onDownloadPdf && instrument && (
+  const pdfButton = onDownloadPdf && instrument && instrument !== LEGACY_TRUMPET && (
     <Button
       size="sm"
       variant="secondary"
@@ -623,7 +634,7 @@ export function SongbookReader({
   // The part on screen, and its playback with the band.
   const shownSong = wide ? modalSong : cur;
   const shownPart =
-    shownSong && instrument ? partsFor(shownSong.parts, instrument)[0] : undefined;
+    shownSong && instrument ? readingPart(shownSong, instrument) : undefined;
   const playback = usePartPlayback({
     midiUrl: shownPart?.midi || null,
     playback: shownPart?.playback && {
@@ -690,13 +701,13 @@ export function SongbookReader({
 
   const sheet = (song: Song) => {
     const part = instrument
-      ? partsFor(song.parts, instrument)[0]
+      ? readingPart(song, instrument)
       : undefined;
     if (!part) {
       return (
         <p className="reader-missing">
           {instrument
-            ? `Esta música não tem parte de ${instrumentLabel(instrument)}.`
+            ? `Esta música não tem parte de ${readerInstrumentLabel(instrument)}.`
             : "Esta música não tem partes."}
         </p>
       );
@@ -733,7 +744,7 @@ export function SongbookReader({
       <span>
         {[
           groups[song.section]?.title,
-          instrument && instrumentLabel(instrument),
+          instrument && readerInstrumentLabel(instrument),
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -1033,9 +1044,9 @@ function SongIndex({
   highlighted: number | null;
   query: string;
   onQuery: (q: string) => void;
-  instrument: Instrument | null;
-  instruments: Instrument[];
-  onInstrument: (i: Instrument) => void;
+  instrument: ReaderInstrument | null;
+  instruments: ReaderInstrument[];
+  onInstrument: (i: ReaderInstrument) => void;
   collapsed: Set<number>;
   onToggleSection: (i: number) => void;
   onOpen: (song: Song) => void;
@@ -1145,11 +1156,11 @@ function SongIndex({
               className="w-auto"
               aria-label="Instrumento"
               value={instrument}
-              onChange={(e) => onInstrument(e.target.value as Instrument)}
+              onChange={(e) => onInstrument(e.target.value as ReaderInstrument)}
             >
               {instruments.map((i) => (
                 <option key={i} value={i}>
-                  {instrumentLabel(i)}
+                  {readerInstrumentLabel(i)}
                 </option>
               ))}
             </Select>

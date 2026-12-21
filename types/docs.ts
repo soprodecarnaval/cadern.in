@@ -12,12 +12,20 @@ export type StorageFile = z.infer<typeof zStorageFile>;
 
 const zPlaybackFiles = z.object({ midi: zStorageFile, timing: zStorageFile });
 
-export const zPartData = z.object({
-  name: z.string(),
-  instrument: zInstrument,
+const zPartFiles = z.object({
   svg: z.array(zStorageFile),
   midi: zStorageFile,
   playback: zPlaybackFiles.optional(),
+});
+const zFingeringOrigin = z.object({ songbookId: z.string(), baseRevisionId: z.string() });
+export type FingeringOrigin = z.infer<typeof zFingeringOrigin>;
+const zPositionConversion = zFingeringOrigin.extend({ sourceRevisionId: z.string() });
+export type PositionConversion = z.infer<typeof zPositionConversion>;
+export const zPartData = zPartFiles.extend({
+  name: z.string(),
+  instrument: zInstrument,
+  /** Original trumpet pages from a songbook's first conversion base. */
+  legacyTrumpet: zPartFiles.extend({ origin: zFingeringOrigin }).optional(),
 });
 export type PartData = z.infer<typeof zPartData>;
 
@@ -162,6 +170,8 @@ export const zScoreRevisionData = z.object({
   origin: zScoreRevisionOrigin.optional(),
   /** "reformat": the same .mscz as the revision before, formatted again in the browser (ticket 013). */
   kind: z.enum(["upload", "reformat"]).optional(),
+  /** A songbook conversion's output, so an interrupted run reuses it (029). */
+  positionConversion: zPositionConversion.optional(),
 });
 export const zScoreRevisionDoc = zScoreRevisionData.extend({
   uploadedAt: zTimestamp,
@@ -248,6 +258,8 @@ export const zSongbookRevisionContent = z.object({
   covers: z.record(zInstrument, zCoverFile),
   // Print settings. Admin-only; carried over by every other write.
   print: zSongbookPrintSettings.optional(),
+  /** Immutable starting revision for position conversion reruns; not inherited by duplicates. */
+  fingeringBaseRevisionId: z.string().optional(),
 });
 export type SongbookRevisionContent = z.infer<typeof zSongbookRevisionContent>;
 

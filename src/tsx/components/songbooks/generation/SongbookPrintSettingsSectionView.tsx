@@ -108,8 +108,8 @@ export function SongbookPrintSettingsSectionView({
       if (url) {draftCovers[instrument] = { path: "", url };}
       else {delete draftCovers[instrument];}
     }
-    return { revision: { covers: draftCovers, print: revision.print }, items };
-  }, [covers, coverChanges, coverUrls, revision.print, items]);
+    return { revision: { covers: draftCovers, print: revision.print, fingeringBaseRevisionId: revision.fingeringBaseRevisionId }, items };
+  }, [covers, coverChanges, coverUrls, revision.print, revision.fingeringBaseRevisionId, items]);
 
   useEffect(() => {
     setSavedCovers(null);

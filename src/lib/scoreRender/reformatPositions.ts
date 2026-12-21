@@ -1,0 +1,74 @@
+import type { FingeringOrigin, ScoreMetadata, ScoreRevisionDoc } from "../../../types/docs";
+import type { Instrument } from "../../../types/instrument";
+import { chosenFamily } from "../instruments";
+import { loadScoreLibrary } from "../scoreEngine";
+import { caderninhoPartTransform } from "./partTransform";
+import { positionConversionParts } from "./positionConversion";
+import { libraryOptionsFor, resolvePartFormatting, sheetLayoutFor } from "./profile";
+import { downloadReformatSource, openScoreParts, type DownloadedSource } from "./reformatSource";
+import { renderForUpload } from "./renderForUpload";
+import type { ParsedScore } from "../parseUploadedFiles";
+import type { StageTimings } from "../stageTimings";
+import type { LibraryPool } from "./libraryPool";
+import type { SourceCache } from "./sourceCache";
+
+export type ReformatJob = {
+  signal?: AbortSignal;
+  /** Libraries shared across the job's scores; without one, each call starts and disposes its own. */
+  libraries?: LibraryPool;
+  timings?: StageTimings;
+  /** Downloads shared across the job's passes; without one, each call downloads again. */
+  sources?: SourceCache<ScoreRevisionDoc, DownloadedSource>;
+  /** Old valve part pages fetched ahead of the render; without them, the render fetches each one. */
+  legacyPages?: SourceCache<ScoreRevisionDoc, ReadonlyMap<string, string | null>>;
+};
+
+/** Validate one score without uploads; a second pass builds one bundle at a time. */
+export async function reformatPositions(
+  revision: ScoreRevisionDoc,
+  metadata: ScoreMetadata,
+  mode: "check" | FingeringOrigin,
+  { signal, libraries, timings, sources, legacyPages }: ReformatJob = {},
+): Promise<{ kind: "unchanged" | "ready" } | { kind: "rendered"; parsed: ParsedScore }> {
+  if (!revision.parts.some(({ instrument }) => chosenFamily(instrument))) {return { kind: "unchanged" };}
+  const time = <T>(stage: string, run: () => Promise<T>) => timings ? timings.time(stage, run) : run();
+  const source = await time("download", () => sources ? sources.load(revision) : downloadReformatSource(revision, { signal }));
+  const archive = { name: `${metadata.title}.mscz`, bytes: source.archive };
+  let profile = source.profile;
+  let instruments = new Map<number, Instrument>();
+  const options = { ...libraryOptionsFor(profile), partPlayback: true };
+  const library = await time("engine", () => libraries ? libraries.get(options) : loadScoreLibrary({ ...options, signal }));
+  let failed = false;
+  try {
+    const opened = await time("open", () => openScoreParts(library, archive, source.musicXml, {
+      signal,
+      compatibility: "allowUnverified",
+      partTransform: (input) => caderninhoPartTransform(profile, undefined, (part) => instruments.get(part.ordinal))(input),
+      partLayout: (part) => sheetLayoutFor(resolvePartFormatting(profile, part)),
+    }));
+    const { session, catalog } = opened;
+    try {
+      const plan = positionConversionParts(revision.parts, catalog.parts, profile);
+      if (plan.choices.length === plan.untouched.size) {return { kind: "unchanged" };}
+      if (mode === "check") {return { kind: "ready" };}
+      instruments = new Map(plan.choices.map(({ ordinal, instrument }) => [ordinal, instrument]));
+      const pages = legacyPages && await time("legacy pages", () => legacyPages.load(revision));
+      const { parsed } = await time("render", () => renderForUpload(archive.bytes, archive.name, plan.profile, plan.choices, {
+        signal,
+        metadata,
+        legacyPartPages: source.partPages,
+        ...(pages ? { legacyPages: pages } : {}),
+        conversion: { origin: mode, original: revision, untouched: plan.untouched, unmatched: plan.unmatched, legacyTrumpets: plan.legacyTrumpets, converted: plan.converted },
+        openSession: { session, catalog, renderer: library.renderer, useProfile: (next) => { profile = next; } },
+      }));
+      return { kind: "rendered", parsed };
+    } finally {
+      await session.dispose();
+    }
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    if (!libraries) {await library.dispose();} else if (failed) {await libraries.discard(library);}
+  }
+}

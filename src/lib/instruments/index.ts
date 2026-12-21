@@ -158,6 +158,32 @@ export const guessInstrument = (names: InstrumentNames): Instrument | null => {
   return NAME_ALIASES.find(([alias]) => haystack.includes(alias))?.[1] ?? null;
 };
 
+type DetectablePart = {
+  name: string;
+  instruments: readonly { id: string; soundId: string | null; longName: string; shortName: string }[];
+};
+
+/**
+ * A part's instrument from its MuseScore id (or sound id), else guessed from its names. When the
+ * part's own name names another family than the id's, the name wins (024): the file reuses another
+ * instrument's staff.
+ */
+export function detectPartInstrument(part: DetectablePart): {
+  instrument: Instrument | null;
+  byId: Instrument | null;
+  guessed: boolean;
+  overridden: boolean;
+} {
+  const first = part.instruments[0];
+  const names = [part.name, first?.longName, first?.shortName];
+  const byId = first ? (mapInstrumentId(first.id, names) ?? (first.soundId ? mapInstrumentId(first.soundId, names) : null)) : null;
+  // Only the part's own name: the instrument names are the reused staff's.
+  const byName = guessInstrument([part.name]);
+  const overridden = !!byId && !!byName && !sameInstrumentFamily(byId, byName);
+  const guess = byId ? null : guessInstrument(names);
+  return { instrument: overridden ? byName : (byId ?? guess), byId, guessed: !byId && !!guess, overridden };
+}
+
 export type TubaPolicy = {
   tuning: "Bb" | "Eb";
   /**

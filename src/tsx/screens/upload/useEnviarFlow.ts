@@ -8,22 +8,22 @@ import { fontFaceCss, loadTextFonts, withTextFonts } from "../../../lib/sharedFo
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormattingProfile, ManualOffset } from "../../../../types/formattingProfile";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../../types/formattingProfile";
-import type { Part, PartCatalog, PartLabel, ScoreLibrary, ScoreSession } from "../../../lib/browserScore/types";
+import type { Part, PartCatalog, ScoreLibrary, ScoreSession } from "../../../lib/browserScore/types";
 import { packageMscx, readMsczIdentityBytes, stampMsczIdentityBytes } from "../../../lib/msczIdentity";
 import { caderninhoPartTransform } from "../../../lib/scoreRender/partTransform";
 import { keyedByOrdinal, libraryOptionsFor, resolvePartFormatting, sheetLayoutFor, type PartRef } from "../../../lib/scoreRender/profile";
 import { arrangementOptions, profileWithChoices, renderForUpload } from "../../../lib/scoreRender/renderForUpload";
+import { loadReformatSource, openScoreParts } from "../../../lib/scoreRender/reformatSource";
 import { commitUpload, prepareUpload, type UploadContext, type UploadFlowServices } from "../../../lib/uploadFlow";
 import {
   MAX_SCORE_BYTES, applySmartFormatting, choicesFrom, initialSmartFormatting, initialState, metadataFromTags, reformatMetadata,
-  partLabels, partRows, rowsFromStored, undoSmartFormatting, type EnviarState, type PartRow, type Step, type StoredPart,
+  partRows, rowsFromStored, undoSmartFormatting, type EnviarState, type PartRow, type Step, type StoredPart,
 } from "./enviarState";
-import { zMetajson } from "../../../../types/metajson";
 import type { ScoreMetadata } from "../../../../types/docs";
 import { applyManualOffsets, manualOffsetsFor, moveMarking, readManualOffsets, recoverManualOffsets, type MarkingMove } from "../../../lib/scoreRender/collisionSvg";
 import type { Instrument } from "../../../../types/instrument";
 import type { RunSmartFormatting, SmartFormattingTarget } from "../../../lib/smartFormatting/types";
-import { readPartMap, type PartMap } from "../../../lib/scoreRender/musicXmlPartMap";
+import type { PartMap } from "../../../lib/scoreRender/musicXmlPartMap";
 import { adaptLowBrass } from "../../../lib/scoreRender/lowBrassAdaptation";
 import type { PartInstrument } from "../../../lib/browserScore/types";
 import { LOW_BRASS_LABELS, LOW_BRASS_TARGETS, effectiveLowBrass, lowBrassOffer, withAdaptedRows, type LowBrassChoice, type LowBrassTarget } from "./lowBrassState";
@@ -124,57 +124,32 @@ export function useEnviarFlow(deps: EnviarDeps) {
 
   /** Opens the score; `fromMusicXml` says the parts came from a reformat's stored MusicXML. */
   const openSession = useCallback(async (fileName: string, signal: AbortSignal): Promise<{ session: ScoreSession; catalog: PartCatalog; fromMusicXml: boolean }> => {
-    const musicXml = musicXmlSource.current;
-    let linedUp = true;
-    let open: ScoreSession | null = null;
-    try {
-      open = await library.current!.open(
-        musicXml
-          ? { bytes: musicXml.bytes, format: "musicxml", name: fileName.replace(/\.(mscz|mscx)$/i, ".musicxml") }
-          : { bytes: bytes.current!, format: fileName.toLowerCase().endsWith(".mscx") ? "mscx" : "mscz", name: fileName },
-        {
-          signal,
-          compatibility: "allowUnverified",
-          partTransform: (input) => caderninhoPartTransform(effective.current, undefined, (part) => instruments.current.get(part.ordinal))(input),
-          partLayout: (part) => sheetLayoutFor(resolvePartFormatting(effective.current, part)),
-          // Parts generated from the MusicXML take the stored names and ordinals.
-          ...(musicXml ? { relabelParts: (listed: readonly PartLabel[]) => {
-            const labels = partLabels(listed, musicXml.map);
-            linedUp = !!labels;
-            return labels ?? listed;
-          } } : {}),
-        },
-      );
-      if (signal.aborted) {
-        await open.dispose();
-        signal.throwIfAborted();
-      }
-      session.current = open;
-      const catalog = await open.prepareParts({ policy: "preserveExistingOrGenerateIfNone", expectedRevision: 0, signal });
+    const { session: open, catalog: offered, fromMusicXml } = await openScoreParts(
+      library.current!,
+      { bytes: bytes.current!, name: fileName },
+      musicXmlSource.current,
+      {
+        signal,
+        compatibility: "allowUnverified",
+        partTransform: (input) => caderninhoPartTransform(effective.current, undefined, (part) => instruments.current.get(part.ordinal))(input),
+        partLayout: (part) => sheetLayoutFor(resolvePartFormatting(effective.current, part)),
+      },
+    );
+    if (signal.aborted) {
+      await open.dispose();
       signal.throwIfAborted();
-      if (!musicXml || linedUp) {
-        // Only the parts the revision had are offered.
-        const offered = musicXml
-          ? { ...catalog, parts: catalog.parts.filter((part) => musicXml.map.parts.some(({ ordinal }) => ordinal === part.ordinal)) }
-          : catalog;
-        let listed = offered;
-        const added = adapted.current;
-        if (added && open.addMusicXmlParts) {
-          const withAdded = await open.addMusicXmlParts({ musicXml: added.musicXml, parts: added.parts.map(({ musicXmlPartId, name, instruments }) => ({ musicXmlPartId, name, instruments })) }, { signal });
-          listed = { ...offered, revision: withAdded.revision, parts: [...offered.parts, ...withAdded.parts.filter((part) => part.musicXmlPartId !== undefined)] };
-        }
-        parts.current = listed.parts;
-        catalogRef.current = listed;
-        return { session: open, catalog: listed, fromMusicXml: !!musicXml };
-      }
-    } catch (error) {
-      if (!musicXml || signal.aborted) {throw error;}
     }
-    // The MusicXML could not be opened or its parts don't line up: start from the .mscz.
-    musicXmlSource.current = null;
-    if (session.current === open) {session.current = null;}
-    await open?.dispose().catch(() => undefined);
-    return openSession(fileName, signal);
+    if (!fromMusicXml) {musicXmlSource.current = null;}
+    session.current = open;
+    let listed = offered;
+    const added = adapted.current;
+    if (added && open.addMusicXmlParts) {
+      const withAdded = await open.addMusicXmlParts({ musicXml: added.musicXml, parts: added.parts.map(({ musicXmlPartId, name, instruments }) => ({ musicXmlPartId, name, instruments })) }, { signal });
+      listed = { ...offered, revision: withAdded.revision, parts: [...offered.parts, ...withAdded.parts.filter((part) => part.musicXmlPartId !== undefined)] };
+    }
+    parts.current = listed.parts;
+    catalogRef.current = listed;
+    return { session: open, catalog: listed, fromMusicXml };
   }, []);
 
   const clearMidi = useCallback(() => {
@@ -317,34 +292,14 @@ export function useEnviarFlow(deps: EnviarDeps) {
           services.getScore(context.scoreId!),
           services.getScoreRevision(context.scoreId!, context.baseRevisionId!),
         ]);
-        if (!revision?.mscz.url) {throw new Error("Não foi possível encontrar esta versão da partitura.");}
-        const metajson = revision.metajson.url
-          ? zMetajson.safeParse(await fetch(revision.metajson.url).then((response) => (response.ok ? response.json() : null)).catch(() => null))
-          : null;
-        const manifest = metajson?.success ? metajson.data : null;
+        if (!revision) {throw new Error("Não foi possível encontrar esta versão da partitura.");}
+        const source = await loadReformatSource(revision);
         const metadata = reformatMetadata(score, revision.metadata, context.scoreId!);
-        // Start from the stored full-score MusicXML when it says which parts were uploaded;
-        // revisions stored before that (or without MusicXML) start from their .mscz.
-        const musicXmlText = revision.musicxml?.url
-          ? await fetch(revision.musicxml.url).then((response) => (response.ok ? response.text() : null)).catch(() => null)
-          : null;
-        const map = musicXmlText ? readPartMap(musicXmlText) : null;
         await openBytes(
-          (signal) => fetch(revision.mscz.url, { signal }).then(async (response) => {
-            if (!response.ok) {throw new Error("Não foi possível baixar o arquivo desta versão.");}
-            return new Uint8Array(await response.arrayBuffer());
-          }),
+          source.readArchive,
           `${metadata.title}.mscz`,
-          {
-            profile: manifest?.formatting ?? DEFAULT_FORMATTING_PROFILE,
-            parts: manifest?.parts ?? [],
-            partPages: new Map(revision.parts.flatMap((part) =>
-              part.svg[0]?.url && revision.parts.filter(({ name }) => name === part.name).length === 1
-                ? [[part.name, part.svg[0].url] as const] : [],
-            )),
-            metadata,
-          },
-          map ? { bytes: new TextEncoder().encode(musicXmlText!), map } : undefined,
+          { profile: source.profile, parts: source.parts, partPages: source.partPages, metadata },
+          source.musicXml,
         );
       } catch (error) {
         fail(error);

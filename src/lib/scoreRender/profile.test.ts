@@ -26,7 +26,7 @@ describe("FormattingProfile", () => {
     expect(zFormattingProfile.parse({ profileVersion: 1, fingering: { valveCount: 4 } }).fingering).toEqual({});
   });
 
-  it("defaults to automatic layout, positions and every clean-up rule", () => {
+  it("defaults to automatic layout and positions, preserving staff text", () => {
     const part = resolvePartFormatting(DEFAULT_FORMATTING_PROFILE, { ordinal: 1, name: "Trompete" });
     expect(part).toEqual({
       staffSize: "auto",
@@ -38,7 +38,7 @@ describe("FormattingProfile", () => {
         dynamicTrombone: false,
         size: "auto",
       },
-      cleanup: { credits: true, fingerings: true, staffText: true },
+      cleanup: { credits: true, fingerings: true, staffText: false, fingeringText: false },
     });
     expect(sheetLayoutFor(part)).toEqual({
       spacingLinear: 0.15,

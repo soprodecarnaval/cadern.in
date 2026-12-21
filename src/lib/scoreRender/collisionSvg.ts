@@ -1,4 +1,5 @@
 import type { FormattingProfile, ManualOffset } from "../../../types/formattingProfile";
+import { fetchWithRetry } from "../fetchRetry";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -144,12 +145,27 @@ export function applyManualOffsets(svg: string, offsets: readonly ManualOffset[]
 }
 
 export async function recoverManualOffsets(svg: string, url: string | undefined, signal?: AbortSignal): Promise<ManualOffset[]> {
-  if (!url) {return [];}
+  return offsetsFromLegacyPage(svg, url ? await fetchLegacyPage(url, { signal }) : null);
+}
+
+/** An old stored page's markup; null when it can't be read. */
+export async function fetchLegacyPage(
+  url: string,
+  { signal, fetchFile }: { signal?: AbortSignal; fetchFile?: (url: string, init?: RequestInit) => Promise<Response> } = {},
+): Promise<string | null> {
   try {
-    const response = await fetch(url, { signal });
-    return response.ok ? readManualOffsets(svg, await response.text()) : [];
+    return await fetchWithRetry(url, async (response) => response.ok ? await response.text() : null, { signal, fetchFile });
   } catch {
     signal?.throwIfAborted();
+    return null;
+  }
+}
+
+export function offsetsFromLegacyPage(svg: string, legacy: string | null): ManualOffset[] {
+  if (!legacy) {return [];}
+  try {
+    return readManualOffsets(svg, legacy);
+  } catch {
     return [];
   }
 }

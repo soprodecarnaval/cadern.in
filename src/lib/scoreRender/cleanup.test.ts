@@ -94,8 +94,8 @@ describe("cleanupMusicXml", () => {
     expect(report.parts[0].fingerings).toBe(2);
   });
 
-  it("drops staff text but keeps tempo, jumps, segno/coda, rehearsal, expressions and dynamics", () => {
-    const { document, report } = run();
+  it("drops staff text only on request, keeping tempo, jumps, rehearsal, expressions and dynamics", () => {
+    const { document, report } = run({ staffText: true });
     expect(report.parts[0].staffText).toEqual(["12", "solo"]);
     expect(wordsOf(document)).toEqual([
       "Allegro",
@@ -111,6 +111,16 @@ describe("cleanupMusicXml", () => {
     expect(count(document, "direction")).toBe(12);
   });
 
+  it("drops old piratas written as staff text on request, and no other text", () => {
+    const { document, report } = run({ fingeringText: true });
+    expect(report.parts[0].staffText).toEqual(["12"]);
+    expect(wordsOf(document)).toEqual(["Allegro", "solo", "dolce", "To Coda", "D.S. al Coda", "Fine", "D.C."]);
+    const marked = cleanupMusicXmlText(SCORE.replace(">solo<", ">&lt;font size=\"15\"/&gt;123<"), { fingeringText: true }, xml);
+    expect(marked.report.parts[0].staffText).toEqual(["12", "123"]);
+    const kept = cleanupMusicXmlText(SCORE.replace(">solo<", ">2x<").replace(">12<", ">4 vezes<"), { fingeringText: true }, xml);
+    expect(kept.report.parts[0].staffText).toEqual([]);
+  });
+
   it("switches each rule off on its own", () => {
     const credits = run({ credits: false });
     expect(count(credits.document, "credit")).toBe(2);
@@ -118,8 +128,8 @@ describe("cleanupMusicXml", () => {
     const fingerings = run({ fingerings: false });
     expect(count(fingerings.document, "fingering")).toBe(2);
     expect(fingerings.report.parts[0].fingerings).toBe(0);
-    const staffText = run({ staffText: false });
-    expect(wordsOf(staffText.document)).toContain("solo");
+    const staffText = run();
+    expect(wordsOf(staffText.document)).toEqual(expect.arrayContaining(["solo", "12"]));
     expect(staffText.report.parts[0].staffText).toEqual([]);
   });
 
