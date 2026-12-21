@@ -26,6 +26,8 @@ export type ScoreRevisionViewModel = {
   parts: PartViewModel[];
   arrangementSvg?: string[];
   notes: string;
+  /** Set on a version a songbook conversion wrote (029): its parts already use positions. */
+  positionConversion?: boolean;
 };
 
 export type ScoreViewModel = {
