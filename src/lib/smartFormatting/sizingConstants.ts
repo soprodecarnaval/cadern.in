@@ -13,6 +13,13 @@ export type SizingConstants = {
   readonly gainMinMm: number;
   /** Stage C, and the collision search's escalation, never take the staff space below this, in mm. */
   readonly staffMinMm: number;
+  /**
+   * Room per note a line needs, as a multiple of the digit height (lines.ts): below it, one more line
+   * is tried with a smaller staff.
+   */
+  readonly minRoomPerDigit: number;
+  /** How many staff steps smaller one more line (or even lines) may take (lines.ts), below staffMinMm too. */
+  readonly extraLineStaffSteps: number;
   /** Height of the fingering digits, in staff spaces, at fingering scale 1. */
   readonly digitHeight: number;
   /** True while the values are ticket 043's placeholders, not 045's calibration. */
@@ -32,6 +39,10 @@ export const SIZING_CONSTANTS: SizingConstants = Object.freeze({
   tradeOffSteps: SHEET_UNIT_COUNT,
   gainMinMm: 0.05,
   staffMinMm: 1.5,
+  // Crowded lines (task 033): the layouts judged crowded in the sample had 1.00–1.16 digit heights
+  // of room per note, those judged good 1.29 and up; Andança (tuba) needed 4 steps for its 4th line.
+  minRoomPerDigit: 1.25,
+  extraLineStaffSteps: 4,
   digitHeight: SIZING.FINGER_DIGIT_PER_SCALE,
   placeholder: PLACEHOLDERS.some((name) => name.startsWith("sizing.")),
 });

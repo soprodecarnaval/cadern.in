@@ -15,8 +15,9 @@ import { AUTO_SYSTEMS, outcomeOf, searchSheetSizes, spacingsFor, type ParseSvg, 
 import { fits, staffMm, type SizingResult } from "./sizing";
 import { SHEET_UNITS, SIZING_CONSTANTS, type SizingConstants } from "./sizingConstants";
 import { COLLISION_CONSTANTS, type CollisionConstants } from "./collisionConstants";
-import { resolveWithEscalation, shiftedGeometry, unresolvedOf } from "./collisions";
-import { pageGeometry, trimOf, type Box } from "./geometry";
+import { collisionsOf, resolveWithEscalation, shiftedGeometry, unresolvedOf } from "./collisions";
+import { pageGeometry, tightestLineMm, trimOf, type Box } from "./geometry";
+import { chooseLines } from "./lines";
 import { markingMoves, pageMarkings } from "./pageMoves";
 
 export type * from "./types";
@@ -164,28 +165,6 @@ export function profileWithSmartFormatting(
 const rect = ({ x, y, w, h }: Box): PageRect => ({ x, y, w, h });
 
 /**
- * The systems a part is drawn with (task 033): one more than the spacing gives when the part still
- * fits one page with nothing cut at the sizes chosen, so dense lines get room; else the count the
- * spacing gives, written only when the part had a count set (the sizes were found without it).
- * `natural` is the layout at the sizes chosen with the spacing's count; `withSystems` lays it out
- * with a set count. Returns the count to write (undefined: leave the part's own) and its layout.
- */
-export async function extraSystem(
-  profile: FormattingProfile, part: Pick<Part, "ordinal" | "name">, natural: SheetMeasure,
-  withSystems: (count: number) => Promise<SheetMeasure>, parse: ParseSvg = parseSvg,
-): Promise<{ systems: number | undefined; measure: SheetMeasure }> {
-  const own = resolvePartFormatting(profile, part).systemsPerPage;
-  if (natural.pageCount !== 1 || !natural.page) {return { systems: undefined, measure: natural };}
-  const count = pageGeometry(parse(natural.page.svg), natural.page.fingerings).systems.length;
-  const more = await withSystems(count + 1);
-  // The renderer never makes more systems than measures: a count it could not draw is not taken.
-  if (more.page && fits(outcomeOf(more, parse)) && pageGeometry(parse(more.page.svg), more.page.fingerings).systems.length === count + 1) {
-    return { systems: count + 1, measure: more };
-  }
-  return { systems: own === "auto" ? undefined : count, measure: natural };
-}
-
-/**
  * The marking moves of a part's first page (044): resolves the collisions at the sizes chosen,
  * escalating to smaller sizes while fingerings stay in collisions, then draws the upload-ready page
  * at the sizes kept and expresses the moves on it. When there are other pages, it reports the
@@ -195,13 +174,25 @@ async function resolvePart(
   session: ScoreSession, part: Part, profile: FormattingProfile, sizes: SizingResult<SheetSpacing>, given: SheetSpacing,
   { signal, useProfile: applyProfile, parse = parseSvg }: { signal: AbortSignal; useProfile: (profile: FormattingProfile) => void; parse?: ParseSvg },
 ): Promise<{ result: SmartFormattingPartResult; profile: FormattingProfile } | null> {
-  const first = { staffSpaceMm: sizes.staffSpaceMm, fingeringScale: sizes.fingeringScale };
   const measureAt = ({ staffSpaceMm, fingeringScale }: LayoutSizes, systems: number, includeFirstPageOnOverflow = false) =>
     session.measureSheet(part.id, {
       staffSpaceMm, fingeringScale: fingeringScale ?? SIZING_CONSTANTS.fingeringMin, systems, ...sizes.spacing,
     }, { signal, includeFirstPageOnOverflow });
-  const { systems, measure: firstMeasure } = await extraSystem(
-    profile, part, await measureAt(first, AUTO_SYSTEMS, true), (count) => measureAt(first, count), parse);
+  const lines = await chooseLines<SheetMeasure>({
+    sizes: { staffSpaceMm: sizes.staffSpaceMm, fingeringScale: sizes.fingeringScale },
+    own: resolvePartFormatting(profile, part).systemsPerPage,
+    lay: async (at, count) => {
+      const measure = await measureAt(at, count ?? AUTO_SYSTEMS, count === undefined);
+      if (measure.pageCount !== 1 || !measure.page) {return { fits: false, systems: 0, tightestMm: Infinity, page: measure };}
+      const geometry = pageGeometry(parse(measure.page.svg), measure.page.fingerings);
+      // Digits held down onto the noteheads (no room left above the first line) do not fit either.
+      const digitsOnNotes = collisionsOf(geometry).some(({ a, b }) => a.class === "fing" && b.class === "note");
+      return { fits: fits(outcomeOf(measure, parse)) && !digitsOnNotes, systems: geometry.systems.length, tightestMm: tightestLineMm(geometry), page: measure };
+    },
+  });
+  const { systems } = lines;
+  const first: LayoutSizes = lines.sizes;
+  const firstMeasure = lines.layout.page;
   const layouts = new Map<LayoutSizes, { geometry: ReturnType<typeof pageGeometry>; pageCount: number }>();
   const { attempt } = await resolveWithEscalation<LayoutSizes>({
     sizes: escalationSizes(first),

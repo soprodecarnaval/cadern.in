@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Part, ScoreSession, SheetLayout, SheetMeasure } from "../browserScore/types";
 import { DEFAULT_FORMATTING_PROFILE, type FormattingProfile } from "../../../types/formattingProfile";
 import { SIZING_CONSTANTS } from "./sizingConstants";
-import { SMART_FORMATTING_VERSION, escalationSizes, extraSystem, partResult, profileWithSmartFormatting, runSmartFormatting, withPartFormatting, type SmartFormattingProgress } from ".";
+import { SMART_FORMATTING_VERSION, escalationSizes, partResult, profileWithSmartFormatting, runSmartFormatting, withPartFormatting, type SmartFormattingProgress } from ".";
 
 const part = (ordinal: number, name: string) => ({ part: { id: `p${ordinal}`, ordinal, name } as Part, instrument: "tuba" as const });
 // A page with nothing on it: nothing crosses any side.
@@ -169,45 +169,6 @@ describe("partResult", () => {
   it("writes the number of systems the part is drawn with", () => {
     expect(partResult(3, sizes, given, { systems: 4 }).formatting).toEqual({ staffSize: 1.75, fingering: { size: 1.4 }, systemsPerPage: 4 });
     expect(partResult(3, sizes, given).formatting).not.toHaveProperty("systemsPerPage");
-  });
-});
-
-describe("extraSystem", () => {
-  const parse = (svg: string) => new DOMParser().parseFromString(svg, "image/svg+xml") as unknown as Document;
-  /** A page with `count` empty systems (nothing crosses a side). */
-  const measured = (count: number, pageCount = 1): SheetMeasure => ({
-    pageCount, staffSpaceMm: 1.8, fingeringScale: 1, fingered: true,
-    page: { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><svg class="definition-scale" viewBox="0 0 10000 5000">${
-      Array.from({ length: count }, (_, i) => `<g id="s${i}" class="system"/>`).join("")}</svg></svg>`, fingerings: [] },
-  });
-  const tuba = { ordinal: 2, name: "Tuba" };
-  const fixedCount = { ...DEFAULT_FORMATTING_PROFILE, parts: { "#2": { systemsPerPage: 5 } } };
-
-  it("takes one more system when it still fits one page", async () => {
-    const more = measured(4);
-    const withSystems = vi.fn((count: number) => Promise.resolve(count === 4 ? more : measured(count, 2)));
-    expect(await extraSystem(DEFAULT_FORMATTING_PROFILE, tuba, measured(3), withSystems, parse)).toEqual({ systems: 4, measure: more });
-    expect(withSystems).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps the count the spacing gives when one more does not fit, writing it only over a count set", async () => {
-    const natural = measured(3);
-    const overflowing = () => Promise.resolve({ ...measured(4, 2), page: undefined });
-    expect(await extraSystem(DEFAULT_FORMATTING_PROFILE, tuba, natural, overflowing, parse)).toEqual({ systems: undefined, measure: natural });
-    expect(await extraSystem(fixedCount, tuba, natural, overflowing, parse)).toEqual({ systems: 3, measure: natural });
-  });
-
-  it("does not take a count the renderer could not draw (more systems than measures)", async () => {
-    const natural = measured(3);
-    expect(await extraSystem(DEFAULT_FORMATTING_PROFILE, tuba, natural, () => Promise.resolve(measured(3)), parse))
-      .toEqual({ systems: undefined, measure: natural });
-  });
-
-  it("tries nothing for a part that does not fit one page", async () => {
-    const withSystems = vi.fn(() => Promise.resolve(measured(4)));
-    const natural = measured(5, 2);
-    expect(await extraSystem(fixedCount, tuba, natural, withSystems, parse)).toEqual({ systems: undefined, measure: natural });
-    expect(withSystems).not.toHaveBeenCalled();
   });
 });
 

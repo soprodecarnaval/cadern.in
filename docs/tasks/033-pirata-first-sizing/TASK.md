@@ -133,13 +133,36 @@ Por que ficou assim (leitura do código, ainda sem medição):
   enchem as primeiras linhas e deixam a última curta: é o caso provável da
   tuba de Descobridos dos Sete Mares.
 
-Próximo passo: combinar uma métrica que privilegie notas menos apertadas
-(densidade por linha) e como ela pesa contra o tamanho dos números e da
-pauta, antes de mexer na busca.
+Confirmado com o experimento (`profileConversion.ts --experiment`): as 3
+linhas iguais da tuba de Descobridos dos Sete Mares não cabem com escala 1,50,
+e o renderizador volta às quebras automáticas (9/9/3).
 
-## Validação
+## Linhas (combinado)
 
-- `VITE_USE_EMULATORS=true npx vitest --run src/lib/smartFormatting`.
-- Antes e depois com
-  `npx tsx scripts/smartFormatting/profileConversion.ts --songbook carnaval-bh~2026 --out <dir> --pages`.
-- Gerar localmente (conversão ou «ajuste automático») e conferir os PDFs.
+**Medida de aperto:** em cada linha, a largura da pauta dividida pelo número
+de posições de nota (um acorde conta uma vez); vale a linha mais apertada,
+comparada à altura do dígito. Na amostra, os layouts avaliados como
+apertados tinham 1,00–1,16×; os bons, 1,29× ou mais. Corte: **1,25×**.
+
+Depois de escolhidos os tamanhos (`lines.ts`):
+
+1. **Linhas iguais.** Se as linhas distribuídas por igual não cabem, a escala
+   e depois a pauta diminuem (até 4 passos) até caberem, em vez das quebras
+   automáticas.
+2. **Uma linha a mais nos mesmos tamanhos**, sempre que couber.
+3. **Linhas apertadas** (menos de 1,25×): uma linha a mais com a pauta até
+   4 passos menor, abaixo de 1,5 mm se preciso (Andança, tuba: 1,65 → 1,45 mm,
+   aprovado). Entre os layouts que cabem e deixam de ficar apertados, vencem
+   os maiores dígitos, nunca menores que os da mesma escala 4 passos de pauta
+   abaixo (sem isso, a pete de Caçamba ia a 5 linhas com escala 1,2).
+4. Um layout em que os números do primeiro sistema ficam presos sobre as
+   cabeças de nota (sem espaço no alto da página) não conta como cabendo
+   (Maria Maria, tuba).
+
+Resultado na amostra: 14 partes mudam (9 ganham uma linha, 5 passam a ter
+linhas iguais); mediana dos dígitos 4,22 → 4,07 mm; nenhuma colisão não
+resolvida; cerca de 45% mais medições (449 → 657).
+
+## Próximos passos
+
+- Conferir as páginas da amostra e gerar localmente.
