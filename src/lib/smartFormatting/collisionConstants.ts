@@ -7,6 +7,16 @@ export type CollisionConstants = {
   readonly stepSp: number;
   /** Largest vertical move tried, in staff spaces, each way. */
   readonly maxDySp: number;
+  /**
+   * Largest upward move tried, in staff spaces, for the markings that rise over the fingerings
+   * (RAISED_OVER_FINGERINGS); they may go up to a staff space below the system above.
+   */
+  readonly maxRiseSp: number;
+  /**
+   * Room, in staff spaces, those markings keep from the fingering digits: any overlap with a digit
+   * counts there, not only one from minAreaSp2, so a segno does not sit wedged between two digits.
+   */
+  readonly digitClearanceSp: number;
   /** Largest horizontal move tried, in staff spaces, each way (beyond it only to bring a marking inside the page). */
   readonly maxDxSp: number;
   /** Room left between a marking brought back inside the page and the page's edge, in mm. */
@@ -33,6 +43,9 @@ export const COLLISION_CONSTANTS: CollisionConstants = Object.freeze({
   minAreaSp2: 0.1,
   stepSp: 0.5,
   maxDySp: 3,
+  // Enough to clear digits at fingering scale 1.5, about 2.2 staff spaces tall (task 033).
+  maxRiseSp: 6,
+  digitClearanceSp: 0.3,
   maxDxSp: 2,
   edgeMarginMm: 0.25, // placeholder (045)
   wOverlap: COST.W_OVERLAP,
@@ -50,6 +63,15 @@ export const COLLISION_CONSTANTS: CollisionConstants = Object.freeze({
  * Fingerings (`fing`) come last, and move only when nothing else clears them.
  */
 export const RESOLUTION_ORDER: readonly string[] = Object.freeze(["ending", "reh", "tempo", "repeatMark", "dir", "fing"]);
+
+/** Markings that rise over the fingerings, up to maxRiseSp: voltas, rehearsal marks, segno and coda (task 033). */
+export const RAISED_OVER_FINGERINGS: readonly string[] = Object.freeze(["ending", "reh", "repeatMark"]);
+
+/**
+ * What a fingering may touch without the collision counting as left unresolved (task 033): no
+ * warning and no smaller sizes for it. Digits on an accent, an accidental or another digit still read.
+ */
+export const ACCEPTED_WITH_FINGERING: readonly string[] = Object.freeze(["fing", "artic", "accid"]);
 
 /** Classes that may also sit below their staff (house style prefers above; the penalty says how much). */
 export const BELOW_STAFF_PENALTY: Readonly<Record<string, number>> = Object.freeze({

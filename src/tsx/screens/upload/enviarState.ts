@@ -357,11 +357,12 @@ export function applySmartFormatting(state: EnviarState, result: SmartFormatting
     const row = state.rows.find((candidate) => candidate.ordinal === part.ordinal);
     if (!row) {continue;}
     processed.push(part.ordinal);
-    const { staffSize, fingering, spacing } = part.formatting;
+    const { staffSize, fingering, spacing, systemsPerPage } = part.formatting;
     const change: PartFormatting = {
       ...(staffSize !== undefined ? { staffSize } : {}),
       ...(fingering?.size !== undefined ? { fingering: { size: fingering.size } } : {}),
       ...(spacing ? { spacing: { ...spacing } } : {}),
+      ...(systemsPerPage !== undefined ? { systemsPerPage } : {}),
     };
     if (Object.keys(change).length) {
       const changed = withFormatting(profile, row, change);

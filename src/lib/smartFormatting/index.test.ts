@@ -54,7 +54,7 @@ describe("runSmartFormatting", () => {
     const result = await runSmartFormatting(session, [part(1, "Pete"), part(2, "Tuba")], DEFAULT_FORMATTING_PROFILE,
       options(new AbortController().signal, (step) => progress.push(step)));
     expect(progress).toEqual([{ done: 0, total: 2, part: "Pete" }, { done: 1, total: 2, part: "Tuba" }]);
-    expect(SMART_FORMATTING_VERSION).toBe(4);
+    expect(SMART_FORMATTING_VERSION).toBe(5);
     // Nothing collides: each part's first page, with no moves (its hand-made positions are cleared).
     const page = { page: 1, svg: EMPTY_PAGE, moves: [] };
     expect(result).toEqual({
@@ -146,8 +146,8 @@ describe("partResult", () => {
   const sizes = { staffSpaceMm: 1.75, fingeringScale: 1.4, spacing: given, stage: "C" as const, fits: true, pages: 1,
     trim: { top: 0, bottom: 0, left: 0, right: 0 }, layouts: 20, warnings: [] };
 
-  it("reports a staff reduced for the fingerings", () => {
-    expect(partResult(3, { ...sizes, reducedFromMm: 1.8 }, given).warnings).toEqual([{ kind: "staff-reduced-for-fingerings", fromMm: 1.8, toMm: 1.75 }]);
+  it("does not ask for a look at a staff made smaller for taller digits", () => {
+    expect(partResult(3, { ...sizes, reducedFromMm: 1.8 }, given).warnings).toEqual([]);
   });
 
   it("reports what is cut off, on more pages or at the sides", () => {
@@ -158,12 +158,17 @@ describe("partResult", () => {
 
   it("reports the sides as the collision search left them", () => {
     const crossing = { ...sizes, trim: { top: 0, bottom: 0, left: 0, right: 1 } };
-    expect(partResult(3, crossing, given, { top: 0, bottom: 0, left: 0, right: 0 }).warnings).toEqual([]);
+    expect(partResult(3, crossing, given, { trim: { top: 0, bottom: 0, left: 0, right: 0 } }).warnings).toEqual([]);
   });
 
   it("writes a tightened spacing", () => {
     const tight = { spacingLinear: 0.15, spacingNonLinear: 0.55 };
     expect(partResult(3, { ...sizes, spacing: tight }, given).formatting).toEqual({ staffSize: 1.75, fingering: { size: 1.4 }, spacing: { linear: 0.15, nonLinear: 0.55 } });
+  });
+
+  it("writes the number of systems the part is drawn with", () => {
+    expect(partResult(3, sizes, given, { systems: 4 }).formatting).toEqual({ staffSize: 1.75, fingering: { size: 1.4 }, systemsPerPage: 4 });
+    expect(partResult(3, sizes, given).formatting).not.toHaveProperty("systemsPerPage");
   });
 });
 
@@ -211,6 +216,12 @@ describe("profileWithSmartFormatting", () => {
     parts: [{ ordinal: 1, formatting: { staffSize: 1.8 }, pages: [{ page: 1, svg: page, moves: [{ id: "a", x: 0, y: -3 }] }], unresolved: [], warnings }],
   });
   const laterPage = { target: { id: "b" }, identity: "page 2", x: 0, y: -1 };
+
+  it("writes the number of systems", () => {
+    const run = result();
+    const withSystems = { ...run, parts: [{ ...run.parts[0], formatting: { staffSize: 1.8, systemsPerPage: 4 } }] };
+    expect(profileWithSmartFormatting(DEFAULT_FORMATTING_PROFILE, withSystems, [part]).parts?.["#1"]).toMatchObject({ staffSize: 1.8, systemsPerPage: 4 });
+  });
 
   it("writes the sizes and page-1 moves and records the run", () => {
     const profile = profileWithSmartFormatting(DEFAULT_FORMATTING_PROFILE, result(), [part]);

@@ -14,9 +14,12 @@
 //   + wStyle × house-style penalty (below the staff, fingering off its note)
 //   + wPref × learned preference (046, when given)
 //
-// Fingerings never move: the other markings move off them, and a fingering collision nothing else
-// can clear is left as it is (unresolved, for the person to see).
-import { BELOW_STAFF_PENALTY, COLLISION_CONSTANTS, MARKING_DEFAULTS, RESOLUTION_ORDER, type CollisionConstants, type MarkingDefaults } from "./collisionConstants";
+// Fingerings never move: the other markings move off them (voltas, rehearsal marks, segno and coda
+// may rise further for that, and keep digitClearanceSp away from the digits), and a fingering collision nothing else can clear is left as it is
+// (unresolved, for the person to see), unless it is with something a digit may touch
+// (ACCEPTED_WITH_FINGERING).
+import {
+  ACCEPTED_WITH_FINGERING, BELOW_STAFF_PENALTY, COLLISION_CONSTANTS, MARKING_DEFAULTS, RAISED_OVER_FINGERINGS, RESOLUTION_ORDER, type CollisionConstants, type MarkingDefaults } from "./collisionConstants";
 import { BENIGN_PAIRS, overlapsOf, trimOf, TRIM_TOLERANCE_MM, type Box, type PageGeometry, type StaffLines } from "./geometry";
 
 export type Shift = { dx: number; dy: number };
@@ -99,9 +102,17 @@ export function collisionsOf(geometry: PageGeometry, constants: CollisionConstan
   return overlapsOf(geometry).filter((overlap) => overlap.area >= constants.minAreaSp2);
 }
 
-/** What remains after the moves: every collision, and every marking still outside the page. */
+/** Whether a collision is one a fingering may have (ACCEPTED_WITH_FINGERING). */
+const accepted = (a: Box, b: Box) =>
+  (a.class === "fing" && ACCEPTED_WITH_FINGERING.includes(b.class)) || (b.class === "fing" && ACCEPTED_WITH_FINGERING.includes(a.class));
+
+/**
+ * What remains after the moves: every collision but those a fingering may have, and every marking
+ * still outside the page.
+ */
 export function unresolvedOf(geometry: PageGeometry, constants: CollisionConstants = COLLISION_CONSTANTS): UnresolvedBox[] {
   const unresolved: UnresolvedBox[] = collisionsOf(geometry, constants)
+    .filter(({ a, b }) => !accepted(a, b))
     .map(({ a, b }) => ({ box: a, with: b, reason: b.movable ? "marking" : "fixed" }));
   const trim = trimOf(geometry);
   const outside = new Set<Box>();
@@ -163,6 +174,11 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
   const outside = (rect: Rect) =>
     rect.x < -tolerance || rect.y < -tolerance || rect.x + rect.w > widthMm + tolerance || rect.y + rect.h > heightMm + tolerance;
 
+  const clearance = constants.digitClearanceSp * sp;
+  /** A marking that rises over the fingerings (at `rect`) closer to a fingering than digitClearanceSp. */
+  const crowdsDigit = (box: Box, rect: Rect, other: Box) => RAISED_OVER_FINGERINGS.includes(box.class) && other.class === "fing"
+    && intersection({ x: rect.x - clearance, y: rect.y - clearance, w: rect.w + 2 * clearance, h: rect.h + 2 * clearance }, current(other)) > 0;
+
   /** What the marking collides with where it stands now. */
   function conflicts(box: Box) {
     const rect = current(box);
@@ -170,7 +186,7 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
       outside: outside(rect),
       fixed: fixed.filter((other) => !isBenign(box, other) && touches(rect, other) && colliding(intersection(rect, other))),
       markings: movable.filter((other) => other !== box && !isBenign(box, other) && touches(rect, current(other))
-        && colliding(intersection(rect, current(other)))).sort(byPriority),
+        && (colliding(intersection(rect, current(other))) || crowdsDigit(box, rect, other))).sort(byPriority),
     };
   }
 
@@ -179,6 +195,9 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     const ys = Math.round(constants.maxDySp / constants.stepSp);
     const xs = Math.round(constants.maxDxSp / constants.stepSp);
     const dys = Array.from({ length: 2 * ys + 1 }, (_, i) => (i - ys) * step);
+    if (RAISED_OVER_FINGERINGS.includes(box.class)) {
+      for (let k = ys + 1; k <= Math.round(constants.maxRiseSp / constants.stepSp); k++) {dys.push(-k * step);}
+    }
     // A volta marks its measures: it only moves up or down (or back inside the page).
     const dxs = box.class === "ending" ? [0] : Array.from({ length: 2 * xs + 1 }, (_, i) => (i - xs) * step);
     // The moves that bring a marking across a side back inside, with a margin.
@@ -204,7 +223,8 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     return shifts.sort((a, b) => Math.abs(a.dx) + Math.abs(a.dy) - Math.abs(b.dx) - Math.abs(b.dy) || a.dy - b.dy || a.dx - b.dx);
   }
 
-  type Scored = { shift: Shift; cost: number; clean: boolean };
+  /** `clean`: no collision with another marking; `clear`: clean, and digitClearanceSp from the digits. */
+  type Scored = { shift: Shift; cost: number; clean: boolean; clear: boolean };
 
   /**
    * Scores the shifts of a marking: null for infeasible ones (a fixed element, outside the page, into
@@ -219,6 +239,10 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     const nearFixed = fixed.filter((other) => !isBenign(box, other) && touches(envelope, other));
     const nearMarkings = movable.filter((other) => other !== box && !moving.includes(other) && !isBenign(box, other) && touches(envelope, current(other)))
       .map((other) => current(other));
+    const nearDigits = RAISED_OVER_FINGERINGS.includes(box.class)
+      ? movable.filter((other) => other.class === "fing" && !moving.includes(other)
+        && touches({ x: envelope.x - clearance, y: envelope.y - clearance, w: envelope.w + 2 * clearance, h: envelope.h + 2 * clearance }, current(other)))
+      : [];
     const ownIntrusion = intrusion(box);
     const measure = box.measure >= 0 ? measures.get(`${box.system}:${box.measure}`) : undefined;
     const inMeasure = (rect: Rect) => !measure || (centerX(rect) >= measure.left - step && centerX(rect) <= measure.right + step);
@@ -230,6 +254,9 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     const next = systems[box.system + 1];
     const originalY = centerY(box);
     const aboveSystem = previous && system ? Math.min(originalY, (previous.bottom + system.top) / 2) : -Infinity;
+    // A marking that rises over the fingerings may pass the middle, up to a staff space below the system above.
+    const raised = RAISED_OVER_FINGERINGS.includes(box.class);
+    const ceiling = previous && system ? Math.min(box.y, previous.bottom + sp) : -Infinity;
     const belowSystem = next && system ? Math.max(originalY, (system.bottom + next.top) / 2) : Infinity;
     const staff = ownStaff(box);
     const fallbackBelow = BELOW_STAFF_PENALTY[box.class] ?? 0;
@@ -237,7 +264,7 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
 
     return (shift: Shift): Scored | null => {
       const rect = at(box, shift);
-      if (outside(rect) || centerY(rect) < aboveSystem || centerY(rect) > belowSystem) {return null;}
+      if (outside(rect) || (raised ? rect.y < ceiling : centerY(rect) < aboveSystem) || centerY(rect) > belowSystem) {return null;}
       let touch = 0;
       for (const other of nearFixed) {
         if (!touches(rect, other)) {continue;}
@@ -259,6 +286,7 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
         overlap += area / sp2;
         if (colliding(area)) {clean = false;}
       }
+      const clear = clean && !nearDigits.some((digit) => crowdsDigit(box, rect, digit));
       let style = 0;
       if (staff) {
         const isBelow = centerY(rect) > (staff.top + staff.bottom) / 2;
@@ -274,20 +302,21 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
       const cost = constants.wOverlap * overlap + constants.wTouch * touch
         + constants.wDist * (constants.xDistance * Math.abs(shift.dx) + Math.abs(shift.dy)) / sp
         + constants.wStyle * style + (preference ? constants.wPref * preference(box, shift) : 0);
-      return { shift, cost, clean };
+      return { shift, cost, clean, clear };
     };
   }
 
-  /** The cheapest feasible shift (clean ones only, when `clean`), or null. */
+  /** The cheapest feasible shift (when `clean`, a clear one, else a clean one), or null. */
   function cheapest(box: Box, shifts: readonly Shift[], { clean = false, avoid }: { clean?: boolean; avoid?: Box } = {}): Shift | null {
     const score = scorer(box, shifts, avoid);
-    let best: Scored | null = null;
+    let best: Scored | null = null, bestClear: Scored | null = null;
     for (const shift of shifts) {
       const scored = score(shift);
       if (!scored || (clean && !scored.clean)) {continue;}
       if (!best || scored.cost < best.cost - 1e-9) {best = scored;}
+      if (scored.clear && (!bestClear || scored.cost < bestClear.cost - 1e-9)) {bestClear = scored;}
     }
-    return best?.shift ?? null;
+    return ((clean ? bestClear : null) ?? best)?.shift ?? null;
   }
 
   // Everything but fingerings, in priority order.
@@ -339,15 +368,18 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
       const rows = [...heights].map((height) => group.map((box) => ({
         dx: placed.get(box)!.dx, dy: round(height - box.voltaLine!.y),
       })));
-      // `crowded`: rows whose strokes overlap other markings count too (a level row beats a clear one).
-      const scoreRows = (choices: readonly Shift[][], crowded = false) => {
+      // "clear" rows keep away from the digits, "clean" ones only out of collisions; "any": rows whose
+      // strokes overlap other markings count too (a level row beats a clear one).
+      const scoreRows = (choices: readonly Shift[][], level: "clear" | "clean" | "any") => {
         const scores = group.map((box, index) => scorer(box, choices.map((row) => row[index])));
         let best: { row: Shift[]; cost: number } | undefined;
         for (const row of choices) {
           let cost = 0;
           for (const [index, shift] of row.entries()) {
             const candidate = scores[index](shift);
-            cost += candidate && (crowded || candidate.clean) && Math.abs(shift.dy) <= constants.maxDySp * sp ? candidate.cost : Infinity;
+            const within = shift.dy <= constants.maxDySp * sp && -shift.dy <= Math.max(constants.maxDySp, constants.maxRiseSp) * sp;
+            const allowed = level === "any" || (level === "clean" ? candidate?.clean : candidate?.clear);
+            cost += candidate && allowed && within ? candidate.cost : Infinity;
           }
           if (Number.isFinite(cost) && (!best || cost < best.cost)) {best = { row, cost };}
         }
@@ -367,7 +399,7 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
           if (!score?.clean) {continue;}
           placed.set(rehearsal, mark);
           const clear = scoreRows(rows.filter((row) => row.every(({ dy }) => dy < 0)
-            && last.voltaLine!.y + row.at(-1)!.dy <= rehearsal.y + mark.dy - 0.5 * sp));
+            && last.voltaLine!.y + row.at(-1)!.dy <= rehearsal.y + mark.dy - 0.5 * sp), "clean");
           if (clear && (!preferred || clear.cost + score.cost < preferred.cost)) {
             preferred = { row: clear.row, mark, cost: clear.cost + score.cost };
           }
@@ -377,7 +409,7 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
         if (preferred) {aligned.add(rehearsal);}
       }
       // Voltas side by side always share a height: a clear one, else the cheapest that is allowed at all.
-      if (!best && !alreadyAligned) {best = scoreRows(rows)?.row ?? scoreRows(rows, true)?.row;}
+      if (!best && !alreadyAligned) {best = (scoreRows(rows, "clear") ?? scoreRows(rows, "clean") ?? scoreRows(rows, "any"))?.row;}
       if (!best && alreadyAligned) {
         for (const box of group) {aligned.add(box);}
       }
@@ -416,7 +448,7 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     unresolved,
     fingeringsUnresolved: unresolved.filter(({ box, with: other }) => box.class === "fing" || other?.class === "fing").length,
     before: collisionsOf(geometry, constants).length,
-    after: unresolved.filter(({ reason }) => reason !== "outside").length,
+    after: collisionsOf(after, constants).length,
   };
 }
 

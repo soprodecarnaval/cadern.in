@@ -4,19 +4,20 @@
 // the marking moves from the collision search (044).
 import { SMART_FORMATTING_VERSION } from "./constants";
 import type { FormattingProfile, PartFormatting } from "../../../types/formattingProfile";
-import type { Part, ScoreSession } from "../browserScore/types";
+import type { Part, ScoreSession, SheetMeasure } from "../browserScore/types";
 import { partKey, partOverride, resolvePartFormatting } from "../scoreRender/profile";
 import { applyManualOffsets, manualOffsetsFromMoves } from "../scoreRender/collisionSvg";
 import type {
   PageRect, RunSmartFormatting, SmartFormattingPage, SmartFormattingPartResult, SmartFormattingReason, SmartFormattingResult,
   TrimSide, UnresolvedCollision,
 } from "./types";
-import { searchSheetSizes, spacingsFor, type ParseSvg, type SheetSpacing } from "./sheetSizes";
+import { AUTO_SYSTEMS, outcomeOf, searchSheetSizes, spacingsFor, type ParseSvg, type SheetSpacing } from "./sheetSizes";
 import { fits, staffMm, type SizingResult } from "./sizing";
 import { SHEET_UNITS, SIZING_CONSTANTS, type SizingConstants } from "./sizingConstants";
 import { COLLISION_CONSTANTS, type CollisionConstants } from "./collisionConstants";
-import { resolveWithEscalation, shiftedGeometry, unresolvedOf } from "./collisions";
-import { pageGeometry, trimOf, type Box } from "./geometry";
+import { collisionsOf, resolveWithEscalation, shiftedGeometry, unresolvedOf } from "./collisions";
+import { pageGeometry, tightestLineMm, trimOf, type Box } from "./geometry";
+import { chooseLines } from "./lines";
 import { markingMoves, pageMarkings } from "./pageMoves";
 
 export type * from "./types";
@@ -42,16 +43,19 @@ const parseSvg: ParseSvg = (svg) => new DOMParser().parseFromString(svg, "image/
 /** A part's result from its sizes: explicit settings, and why it needs a look. */
 export function partResult(
   ordinal: number, sizes: SizingResult<SheetSpacing>, given: SheetSpacing,
-  /** What crosses each side once the collision search moved the markings (default: the sizing's). */
-  trim: Readonly<Record<TrimSide, number>> = sizes.trim,
+  { trim = sizes.trim, systems }: {
+    /** What crosses each side once the collision search moved the markings (default: the sizing's). */
+    trim?: Readonly<Record<TrimSide, number>>;
+    /** Systems on the page, when the part is drawn with a set count. */
+    systems?: number;
+  } = {},
 ): SmartFormattingPartResult {
   const warnings: SmartFormattingReason[] = [];
   if (sizes.pages > 1) {warnings.push({ kind: "overflow", pages: sizes.pages });}
   const sides = SIDES.filter((side) => trim[side] > 0);
   if (sides.length) {warnings.push({ kind: "trimmed", sides });}
-  if (sizes.reducedFromMm !== undefined) {
-    warnings.push({ kind: "staff-reduced-for-fingerings", fromMm: sizes.reducedFromMm, toMm: sizes.staffSpaceMm });
-  }
+  // A staff made smaller for taller digits is the rule for parts with fingerings (task 033), not a
+  // reason to look again; results stored before it may still carry "staff-reduced-for-fingerings".
   const tightened = sizes.spacing.spacingLinear !== given.spacingLinear || sizes.spacing.spacingNonLinear !== given.spacingNonLinear;
   return {
     ordinal,
@@ -60,6 +64,7 @@ export function partResult(
       ...(sizes.fingeringScale !== null ? { fingering: { size: sizes.fingeringScale } } : {}),
       // The spacing the sizes were found with, so the part is drawn as it was measured.
       ...(tightened ? { spacing: { linear: sizes.spacing.spacingLinear, nonLinear: sizes.spacing.spacingNonLinear } } : {}),
+      ...(systems !== undefined ? { systemsPerPage: systems } : {}),
     },
     pages: [],
     unresolved: [],
@@ -128,11 +133,12 @@ export function profileWithSmartFormatting(
   for (const part of result.parts) {
     const target = parts.find((candidate) => candidate.ordinal === part.ordinal);
     if (!target) {continue;}
-    const { staffSize, fingering, spacing } = part.formatting;
+    const { staffSize, fingering, spacing, systemsPerPage } = part.formatting;
     const change: PartFormatting = {
       ...(staffSize !== undefined ? { staffSize } : {}),
       ...(fingering?.size !== undefined ? { fingering: { size: fingering.size } } : {}),
       ...(spacing ? { spacing: { ...spacing } } : {}),
+      ...(systemsPerPage !== undefined ? { systemsPerPage } : {}),
     };
     if (Object.keys(change).length) {
       const changed = withPartFormatting(next, target, change);
@@ -168,16 +174,31 @@ async function resolvePart(
   session: ScoreSession, part: Part, profile: FormattingProfile, sizes: SizingResult<SheetSpacing>, given: SheetSpacing,
   { signal, useProfile: applyProfile, parse = parseSvg }: { signal: AbortSignal; useProfile: (profile: FormattingProfile) => void; parse?: ParseSvg },
 ): Promise<{ result: SmartFormattingPartResult; profile: FormattingProfile } | null> {
-  const first = { staffSpaceMm: sizes.staffSpaceMm, fingeringScale: sizes.fingeringScale };
+  const measureAt = ({ staffSpaceMm, fingeringScale }: LayoutSizes, systems: number, includeFirstPageOnOverflow = false) =>
+    session.measureSheet(part.id, {
+      staffSpaceMm, fingeringScale: fingeringScale ?? SIZING_CONSTANTS.fingeringMin, systems, ...sizes.spacing,
+    }, { signal, includeFirstPageOnOverflow });
+  const lines = await chooseLines<SheetMeasure>({
+    sizes: { staffSpaceMm: sizes.staffSpaceMm, fingeringScale: sizes.fingeringScale },
+    own: resolvePartFormatting(profile, part).systemsPerPage,
+    lay: async (at, count) => {
+      const measure = await measureAt(at, count ?? AUTO_SYSTEMS, count === undefined);
+      if (measure.pageCount !== 1 || !measure.page) {return { fits: false, systems: 0, tightestMm: Infinity, page: measure };}
+      const geometry = pageGeometry(parse(measure.page.svg), measure.page.fingerings);
+      // Digits held down onto the noteheads (no room left above the first line) do not fit either.
+      const digitsOnNotes = collisionsOf(geometry).some(({ a, b }) => a.class === "fing" && b.class === "note");
+      return { fits: fits(outcomeOf(measure, parse)) && !digitsOnNotes, systems: geometry.systems.length, tightestMm: tightestLineMm(geometry), page: measure };
+    },
+  });
+  const { systems } = lines;
+  const first: LayoutSizes = lines.sizes;
+  const firstMeasure = lines.layout.page;
   const layouts = new Map<LayoutSizes, { geometry: ReturnType<typeof pageGeometry>; pageCount: number }>();
   const { attempt } = await resolveWithEscalation<LayoutSizes>({
     sizes: escalationSizes(first),
     signal,
     layout: async (candidate) => {
-      const { staffSpaceMm, fingeringScale } = candidate;
-      const measure = await session.measureSheet(part.id, {
-        staffSpaceMm, fingeringScale: fingeringScale ?? SIZING_CONSTANTS.fingeringMin, ...sizes.spacing,
-      }, { signal, includeFirstPageOnOverflow: candidate === first });
+      const measure = candidate === first ? firstMeasure : await measureAt(candidate, systems ?? AUTO_SYSTEMS);
       if (!measure.page) {return null;}
       const geometry = pageGeometry(parse(measure.page.svg), measure.page.fingerings);
       if (candidate !== first) {
@@ -193,7 +214,7 @@ async function resolvePart(
   const measured = layouts.get(attempt.sizes)!;
   const kept: SizingResult<SheetSpacing> = { ...sizes, ...attempt.sizes, pages: measured.pageCount };
   const { resolution } = attempt;
-  const base = partResult(part.ordinal, kept, given);
+  const base = partResult(part.ordinal, kept, given, { systems });
   // The upload-ready page at the sizes kept: the page the moves apply to (as renderForUpload draws it).
   const drawnWith = withPartFormatting(profile, part, base.formatting);
   signal.throwIfAborted();
@@ -202,7 +223,7 @@ async function resolvePart(
   // Abort between calls so an in-flight render does not tear down the upload's score session.
   const { revision, pageCount } = await session.getPages(view);
   signal.throwIfAborted();
-  if (pageCount !== measured.pageCount) {return { result: partResult(part.ordinal, { ...kept, pages: pageCount }, given), profile: drawnWith };}
+  if (pageCount !== measured.pageCount) {return { result: partResult(part.ordinal, { ...kept, pages: pageCount }, given, { systems }), profile: drawnWith };}
   const page = await session.renderPage(view, 1, { expectedRevision: revision });
   signal.throwIfAborted();
   const markings = pageMarkings(parse(page.svg));
@@ -225,7 +246,7 @@ async function resolvePart(
     })),
   ];
   const pages: SmartFormattingPage[] = [{ page: 1, svg: page.svg, moves }];
-  const final = partResult(part.ordinal, kept, given, trimOf(finalGeometry));
+  const final = partResult(part.ordinal, kept, given, { trim: trimOf(finalGeometry), systems });
   const warnings = unresolved.length
     ? [...final.warnings, { kind: "unresolved-collision" as const, count: unresolved.length }]
     : final.warnings;

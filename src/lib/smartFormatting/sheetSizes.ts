@@ -9,6 +9,12 @@ import { TIGHTER_SPACING, type SizingConstants } from "./sizingConstants";
 
 export type SheetSpacing = { spacingLinear: number; spacingNonLinear: number };
 
+/**
+ * `systems` for a layout with as many systems as the spacing gives (the renderer's default), in
+ * place of a count the profile set: sizes are chosen afresh by every run, and so is the count.
+ */
+export const AUTO_SYSTEMS = 0;
+
 /** Parses an SVG page; the browser's DOMParser by default. */
 export type ParseSvg = (svg: string) => Document;
 const parseSvg: ParseSvg = (svg) => new DOMParser().parseFromString(svg, "image/svg+xml");
@@ -47,8 +53,9 @@ export type SearchSheetSizesOptions = {
 /**
  * Chooses the staff and fingering sizes of one part of an open session (043). The part is laid out
  * with the host's partTransform and partLayout (the draft profile `profile` describes), with only the
- * staff size, fingering scale and, when nothing fits, the horizontal spacing replaced. Measuring
- * draws no preview and invalidates nothing, so previews may render meanwhile.
+ * staff size, fingering scale, number of systems (as the spacing gives) and, when nothing fits, the
+ * horizontal spacing replaced. Measuring draws no preview and invalidates nothing, so previews may
+ * render meanwhile.
  */
 export function searchSheetSizes(
   session: ScoreSession,
@@ -63,6 +70,6 @@ export function searchSheetSizes(
     constants: options.constants,
     signal,
     fit: async (unit, fingeringScale, spacing) =>
-      outcomeOf(await session.measureSheet(part.id, { staffSpaceMm: staffMm(unit), fingeringScale, ...spacing }, { signal }), parse),
+      outcomeOf(await session.measureSheet(part.id, { staffSpaceMm: staffMm(unit), fingeringScale, systems: AUTO_SYSTEMS, ...spacing }, { signal }), parse),
   });
 }

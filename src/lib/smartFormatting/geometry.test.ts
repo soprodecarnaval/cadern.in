@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { DOMParser } from "@xmldom/xmldom";
 import { describe, expect, it } from "vitest";
-import { overlapsOf, pageGeometry, trimOf, type Box, type FingeringPlacement } from "./geometry";
+import { overlapsOf, pageGeometry, tightestLineMm, trimOf, type Box, type FingeringPlacement } from "./geometry";
 
 const parse = (svg: string) => new DOMParser().parseFromString(svg, "image/svg+xml") as unknown as Document;
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
@@ -147,6 +147,17 @@ describe("trimOf", () => {
     expect(trim.top).toBe(1.5);
     expect(ids(trim.elements.top)).toEqual(["f1"]);
     expect(trim.bottom + trim.left + trim.right).toBe(0);
+  });
+});
+
+describe("tightestLineMm", () => {
+  it("divides the staff width by the note positions on the line", () => {
+    // One note on a 98 mm staff; a second note at the same x (a chord) is the same position.
+    const chord = `<g id="n2" class="note">${box("n2", "note", 1000, 1500, 260, 220)}</g>`;
+    expect(tightestLineMm(geometryOf())).toBe(98);
+    expect(tightestLineMm(geometryOf(chord))).toBe(98);
+    const next = `<g id="n3" class="note">${box("n3", "note", 3000, 1500, 260, 220)}</g>`;
+    expect(tightestLineMm(geometryOf(next))).toBe(49);
   });
 });
 

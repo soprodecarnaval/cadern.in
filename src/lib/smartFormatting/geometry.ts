@@ -348,6 +348,20 @@ export function trimOf(geometry: PageGeometry, tolerance = TRIM_TOLERANCE_MM): T
   return trim;
 }
 
+/**
+ * Room per note position on the page's most crowded line, in mm: each line's staff width divided by
+ * the distinct horizontal positions of its noteheads (a chord is one). Infinity without notes.
+ */
+export function tightestLineMm(geometry: PageGeometry): number {
+  let tightest = Infinity;
+  for (const system of geometry.systems) {
+    const staff = system.staves[0];
+    const positions = new Set(system.elements.filter((box) => box.class === "note").map((box) => Math.round((box.x + box.w / 2) * 2)));
+    if (staff && positions.size) {tightest = Math.min(tightest, (staff.right - staff.left) / positions.size);}
+  }
+  return tightest;
+}
+
 /** Shortest of the four moves that take `a` out of `b`. */
 function escapeOf(a: Box, b: Box): { dx: number; dy: number } {
   const moves = [
