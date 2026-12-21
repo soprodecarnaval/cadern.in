@@ -137,20 +137,39 @@ describe("convertSongbook", () => {
     expect(createSongbookRevision).not.toHaveBeenCalled();
   });
 
-  it("fetches the next score ahead while checking the current one", async () => {
-    const { services, check, prefetch } = fixture({ addedSong: false });
-    await convertSongbook(snapshot, user, services);
-    expect(check.mock.calls.map(([candidate]) => candidate.currentId)).toEqual(["local-fork", "same-score"]);
-    expect(prefetch.mock.calls.map(([candidate, pass]) => [candidate.currentId, pass])).toEqual([["same-score", "check"], ["same-score", "convert"]]);
-    expect(prefetch.mock.invocationCallOrder[0]).toBeLessThan(check.mock.invocationCallOrder[0]);
+  it("checks two scores at a time and fetches the next one ahead", async () => {
+    const { services, check, prefetch } = fixture();
+    const finish: ((ready: boolean) => void)[] = [];
+    const held = () => new Promise<boolean>((resolve) => {finish.push(resolve);});
+    check.mockImplementationOnce(held).mockImplementationOnce(held);
+    const run = convertSongbook(snapshot, user, services);
+    await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+    expect(prefetch.mock.calls.map(([candidate, pass]) => [candidate.currentId, pass])).toEqual([["same-score", "check"]]);
+    finish.forEach((resolve) => resolve(true));
+    await run;
+    expect(check.mock.calls.map(([candidate]) => candidate.currentId)).toEqual(["new-song", "local-fork", "same-score"]);
+    expect(prefetch.mock.invocationCallOrder[0]).toBeLessThan(check.mock.invocationCallOrder[2]);
   });
 
-  it("fetches the next score ahead while preparing the current one", async () => {
-    const { services, prepare, prefetch } = fixture({ addedSong: false });
-    await convertSongbook(snapshot, user, services);
-    const convertPrefetch = prefetch.mock.invocationCallOrder[prefetch.mock.calls.findIndex(([, pass]) => pass === "convert")];
-    expect(convertPrefetch).toBeLessThan(prepare.mock.invocationCallOrder[0]);
-    expect(prepare.mock.calls.map(([candidate]) => candidate.currentId)).toEqual(["local-fork", "same-score"]);
+  it("keeps book order in the messages when checks finish out of order", async () => {
+    const { services, check } = fixture();
+    check.mockImplementationOnce(() => new Promise((_, reject) => setTimeout(() => reject(new Error("lenta")), 10)))
+      .mockRejectedValueOnce(new Error("rápida"));
+    await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("new-song: lenta\nlocal-fork: rápida");
+  });
+
+  it("prepares two scores at a time and fetches the next one ahead", async () => {
+    const { services, prepare, prefetch } = fixture();
+    const finish: (() => void)[] = [];
+    const held = (candidate: Candidate) => new Promise<Candidate>((resolve) => {finish.push(() => resolve(candidate));});
+    prepare.mockImplementationOnce(held).mockImplementationOnce(held);
+    const run = convertSongbook(snapshot, user, services);
+    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(2));
+    const convertPrefetch = prefetch.mock.calls.findIndex(([, pass]) => pass === "convert");
+    expect(prefetch.mock.calls[convertPrefetch][0].currentId).toBe("same-score");
+    finish.forEach((resolve) => resolve());
+    await expect(run).resolves.toMatchObject({ converted: ["new-song", "foreign-score", "same-score"] });
+    expect(prepare.mock.calls.map(([candidate]) => candidate.currentId)).toEqual(["new-song", "local-fork", "same-score"]);
   });
 
   it("prepares the next score while the previous one is still uploading", async () => {

@@ -23,8 +23,18 @@ export type * from "./types";
 
 export { SMART_FORMATTING_VERSION } from "./constants";
 
-/** Lets the page paint (and a cancel arrive) between parts. */
-const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+/**
+ * Lets the page paint (and a cancel arrive) between parts. A message, not a timer: a background
+ * tab runs timers about once a second, which slowed a whole songbook conversion by half (029).
+ */
+const nextTask = () => new Promise<void>((resolve) => {
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => {
+    port1.close();
+    resolve();
+  };
+  port2.postMessage(null);
+});
 
 const SIDES: readonly TrimSide[] = ["top", "bottom", "left", "right"];
 const parseSvg: ParseSvg = (svg) => new DOMParser().parseFromString(svg, "image/svg+xml");

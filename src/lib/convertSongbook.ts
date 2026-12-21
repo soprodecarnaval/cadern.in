@@ -25,7 +25,7 @@ export type ConversionServices<Prepared = unknown> = Pick<typeof import("./db"),
 > & {
   check: (candidate: Candidate, signal?: AbortSignal) => Promise<boolean>;
   /** Starts fetching what the next `check` or `prepare` of a candidate will read. */
-  prefetch?: (candidate: Candidate, pass: "check" | "convert") => void;
+  prefetch?: (candidate: Candidate, pass: "check" | "convert", projectId: string) => void;
   prepare: (candidate: Candidate, projectId: string, user: User, signal?: AbortSignal) => Promise<Prepared>;
   store: (prepared: Prepared, projectId: string, user: User, signal?: AbortSignal) => Promise<ScoreIdentity>;
 };
@@ -44,6 +44,11 @@ const LOOKUP_CONCURRENCY = 6;
  * bound by round trips and two keep the engine from waiting (task 029).
  */
 const UPLOADS_IN_FLIGHT = 2;
+/**
+ * Scores checked or prepared at once, each with its own engine worker: the engine, not our
+ * JavaScript, takes most of a score's time (main thread idle 85% of it, 029).
+ */
+export const ENGINES = 2;
 
 type Lookup = { title: string } & (
   | { kind: "deleted" | "outsideBase" }
@@ -181,22 +186,29 @@ export async function convertSongbook<Prepared>(
   await time("lookups", () => eachWithLimit([...ids.entries()], LOOKUP_CONCURRENCY, async ([index, id]) => {
     lookups[index] = await lookUp(id);
   }));
-  const candidates = lookups.flatMap((lookup) => lookup.kind === "candidate" ? [lookup.candidate] : []);
+  const checking = lookups.flatMap((lookup) => lookup.kind === "candidate" ? [lookup] : []);
+  // Checked ENGINES at a time; the messages and the scores to convert keep book order.
+  const checks = new Map<Lookup, { ready: boolean; message?: string }>();
   let checked = 0;
+  await eachWithLimit([...checking.entries()], ENGINES, async ([index, lookup]) => {
+    signal?.throwIfAborted();
+    onProgress?.({ stage: "checking", done: checked, total: checking.length, title: lookup.title });
+    const next = checking[index + ENGINES];
+    if (next) {services.prefetch?.(next.candidate, "check", book.projectId);}
+    try {
+      checks.set(lookup, { ready: await services.check(lookup.candidate, signal) });
+    } catch (error) {
+      signal?.throwIfAborted();
+      checks.set(lookup, { ready: false, message: `${lookup.title}: ${failureMessage(error)}` });
+    }
+    checked++;
+  });
   for (const lookup of lookups) {
     if (lookup.kind === "outsideBase") {outsideBase.push(lookup.title);}
     if (lookup.kind === "unavailable") {missing.push(`${lookup.title}: ${lookup.message}`);}
-    if (lookup.kind !== "candidate") {continue;}
-    signal?.throwIfAborted();
-    onProgress?.({ stage: "checking", done: checked, total: candidates.length, title: lookup.title });
-    const next = candidates[++checked];
-    if (next) {services.prefetch?.(next, "check");}
-    try {
-      if (await services.check(lookup.candidate, signal)) {ready.push(lookup.candidate);}
-    } catch (error) {
-      signal?.throwIfAborted();
-      missing.push(`${lookup.title}: ${failureMessage(error)}`);
-    }
+    const check = checks.get(lookup);
+    if (lookup.kind === "candidate" && check?.ready) {ready.push(lookup.candidate);}
+    if (check?.message) {missing.push(check.message);}
   }
   if (missing.length) {throw new Error(missing.join("\n"));}
   if (new Set(ready.map(({ score }) => score.id)).size !== ready.length) {
@@ -213,13 +225,14 @@ export async function convertSongbook<Prepared>(
   const occupied = new Set(ids);
   try {
     await pipeline(ready, {
+      preparing: ENGINES,
       inFlight: UPLOADS_IN_FLIGHT,
       signal,
       wait: (run) => time("waiting for upload", run),
       prepare: (candidate, done) => {
         onProgress?.({ stage: "converting", done, total: ready.length, title: resolveScoreMetadata(candidate.score).title });
-        const next = ready[done + 1];
-        if (next) {services.prefetch?.(next, "convert");}
+        const next = ready[done + ENGINES];
+        if (next) {services.prefetch?.(next, "convert", book.projectId);}
         return services.prepare(candidate, book.projectId, user, signal);
       },
       store: async (prepared, candidate, index) => {
