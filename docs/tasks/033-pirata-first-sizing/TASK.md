@@ -1,6 +1,6 @@
 ---
 title: Piratas maiores nas partes com dedilhado
-status: in-progress
+status: completed
 type: feature
 ---
 
@@ -166,6 +166,6 @@ Resultado na amostra: 14 partes mudam (9 ganham uma linha, 5 passam a ter
 linhas iguais); mediana dos dígitos 4,22 → 4,07 mm; nenhuma colisão não
 resolvida; cerca de 45% mais medições (449 → 657).
 
-## Próximos passos
+## Aceite
 
-- Conferir as páginas da amostra e gerar localmente.
+Gerado localmente e aceito em 2026-12-21. PR #544 (empilhado sobre #543).
