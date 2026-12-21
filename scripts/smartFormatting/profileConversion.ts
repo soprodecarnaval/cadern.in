@@ -12,6 +12,9 @@
 //   --pages       also write page 1 of each part to <out>/pages/<score> - <part>.svg
 //   --profile     also write <out>/main.cpuprofile, the main thread's CPU profile
 //   --refetch     read the sample again instead of reusing <out>/sample.json
+//   --only <titles>       only the sampled scores with these titles (comma-separated)
+//   --experiment <parts>  lay these parts ("Score/PART", comma-separated) out in candidate layouts,
+//                 written to <out>/experiment/ with experiment.json (task 033)
 // Env: CHROME=/path/to/chrome (default: Google Chrome on macOS). The files are cached in <out>/cache.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -34,6 +37,8 @@ const { values: args } = parseArgs({
     profile: { type: "boolean", default: false },
     pages: { type: "boolean", default: false },
     refetch: { type: "boolean", default: false },
+    only: { type: "string" },
+    experiment: { type: "string" },
   },
 });
 if (!args.songbook || !args.out) {throw new Error("Pass --songbook <id> and --out <dir>.");}
@@ -77,10 +82,12 @@ async function readSample(songbookId: string): Promise<Sample[]> {
 }
 
 const samplePath = join(out, "sample.json");
-const sample: Sample[] = !args.refetch && existsSync(samplePath)
+const sampled: Sample[] = !args.refetch && existsSync(samplePath)
   ? JSON.parse(await readFile(samplePath, "utf8")) as Sample[]
   : await readSample(args.songbook);
-await writeFile(samplePath, JSON.stringify(sample));
+await writeFile(samplePath, JSON.stringify(sampled));
+const only = args.only?.split(",").map((title) => title.trim());
+const sample = only ? sampled.filter(({ title }) => only.includes(title)) : sampled;
 
 const bundle = (await build({
   entryPoints: [resolve("scripts/smartFormatting/profileConversionEntry.ts")], bundle: true, format: "esm",
@@ -135,6 +142,10 @@ try {
     await cdp.send("Profiler.start");
   }
   await page.evaluate((engines) => (globalThis as unknown as { entry: Entry }).entry.useEngines(engines), engines);
+  if (args.experiment) {
+    const parts = args.experiment.split(",").map((part) => part.trim());
+    await page.evaluate((parts) => (globalThis as unknown as { entry: Entry }).entry.useExperiment(parts), parts);
+  }
   // Peak resident memory of all Chrome processes (page, engine workers), sampled every second.
   let peakMb = 0;
   const sampler = setInterval(() => {
@@ -165,7 +176,19 @@ try {
     await writeFile(join(out, "main.cpuprofile"), JSON.stringify(profile));
   }
   const summary = await page.evaluate(() => (globalThis as unknown as { entry: Entry }).entry.summary());
-  await writeFile(join(out, "summary.json"), JSON.stringify(summary, null, 1));
+  const { candidates, ...rest } = summary;
+  await writeFile(join(out, "summary.json"), JSON.stringify(rest, null, 1));
+  if (candidates.length) {
+    await mkdir(join(out, "experiment"), { recursive: true });
+    for (const [index, { svg, fingerings, ...candidate }] of candidates.entries()) {
+      if (svg) {
+        await writeFile(join(out, "experiment", `${index}.svg`), svg);
+        await writeFile(join(out, "experiment", `${index}.fingerings.json`), JSON.stringify(fingerings ?? []));
+      }
+      console.log(`${`${candidate.score} / ${candidate.part}`.padEnd(40)} ${candidate.label.padEnd(24)} staff ${candidate.staffMm.toFixed(2)} scale ${candidate.fingeringScale.toFixed(2)} digits ${candidate.digitMm.toFixed(2)} ${candidate.fits ? "fits" : `no (${candidate.pages} p)`} measures ${candidate.measures.join("/")} room ${candidate.roomMm.join("/")}`);
+    }
+    await writeFile(join(out, "experiment.json"), JSON.stringify(candidates.map(({ svg, fingerings: _fingerings, ...candidate }, index) => ({ ...candidate, index, svg: !!svg })), null, 1));
+  }
   const row = ({ stage, seconds, count }: { stage: string; seconds: number; count: number }) =>
     `${stage.padEnd(44)} ${seconds.toFixed(2).padStart(8)} s ${String(count).padStart(6)}`;
   console.log("\nstages\n" + summary.stages.map(row).join("\n"));
