@@ -32,7 +32,8 @@ import {
 import { Link as ButtonLink } from "../../../atoms/Link";
 import { uploadPath } from "../../../../lib/uploadPath";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
-import { ConvertSongbookButton } from "../../../components/songbooks/ConvertSongbookButton";
+import { ConvertSongbookBanner } from "../../../components/songbooks/ConvertSongbookBanner";
+import { pirataStatus } from "../../../../lib/pirataStatus";
 import {
   canDeleteSongbook,
   canDuplicateSongbook,
@@ -40,6 +41,7 @@ import {
   canPublishSongbook,
   canRenameSongbook,
   canRepinSongbook,
+  isEditor,
   isReviewer,
 } from "../../../../lib/roles";
 import { groupScoreVersions, scoreSongbookSources } from "../../../../lib/scorePicker";
@@ -362,10 +364,25 @@ export function SongbookManagePageView({
   const readerPath = publicSongbookPath(projectId, songbook.slug) +
     (isCurrent ? "" : `?versao=${encodeURIComponent(revision.id)}`);
 
+  // The move to position piratas (029): a banner while songs are on the old one, then a badge.
+  const pirata = pirataStatus(revision, items);
+  const canConvert = canEditSongbook(role) && browserUpload && !!currentUser && !!services.convertSongbook;
+  const showPirataBanner = isCurrent && pirata.kind === "pending" && isEditor(role) && browserUpload;
+  const showConvertedVersion = () => {
+    if (revisionParam) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("versao");
+      setSearchParams(next, { replace: true });
+    } else {
+      setReloads((n) => n + 1);
+    }
+  };
+
   const badges = (
     <>
       {!songbook.isPublished && <Badge variant="muted">não publicado</Badge>}
       {!isCurrent && <Badge variant="accent">versão antiga</Badge>}
+      {pirata.kind === "converted" && <Badge variant="accent">🏴‍☠️ pirata novo</Badge>}
     </>
   );
 
@@ -408,29 +425,24 @@ export function SongbookManagePageView({
         />
       ) : (
         <>
+          {showPirataBanner && pirata.kind === "pending" && (
+            <ConvertSongbookBanner
+              status={pirata}
+              revisionNumber={revision.revisionNumber}
+              isPublished={songbook.isPublished}
+              {...(canConvert && currentUser ? {
+                onConvert: (onProgress, signal) => services.convertSongbook!({
+                  songbookId: songbook.id, revisionId: revision.id, isPublished: songbook.isPublished,
+                }, currentUser, { onProgress, signal }),
+              } : {})}
+              onDone={showConvertedVersion}
+            />
+          )}
           {isCurrent && (
             // Duplicar, Editar, Publicar: each only for those allowed to.
             <div className="d-flex flex-wrap gap-2 mb-3">
               {canDuplicateSongbook(role) && (
                 <DuplicateSongbookButton songbook={songbook} user={currentUser} services={services} />
-              )}
-              {canEditSongbook(role) && browserUpload && currentUser && services.convertSongbook && (
-                <ConvertSongbookButton
-                  isPublished={songbook.isPublished}
-                  rerun={!!revision.fingeringBaseRevisionId}
-                  onConvert={(onProgress, signal) => services.convertSongbook!({
-                    songbookId: songbook.id, revisionId: revision.id, isPublished: songbook.isPublished,
-                  }, currentUser, { onProgress, signal })}
-                  onDone={() => {
-                    if (revisionParam) {
-                      const next = new URLSearchParams(searchParams);
-                      next.delete("versao");
-                      setSearchParams(next, { replace: true });
-                    } else {
-                      setReloads((n) => n + 1);
-                    }
-                  }}
-                />
               )}
               {canEditSongbook(role) && (
                 <Button

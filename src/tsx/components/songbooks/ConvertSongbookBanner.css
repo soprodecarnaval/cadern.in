@@ -1,0 +1,71 @@
+/* The move to the new pirata on a songbook's manage page (029). */
+.convert-banner {
+  display: flex;
+  gap: var(--ds-space-3);
+  align-items: flex-start;
+  margin-bottom: var(--ds-space-4);
+  padding: var(--ds-space-3) var(--ds-space-4);
+  border: var(--ds-border) solid var(--ds-ink);
+  border-radius: var(--ds-radius-surface);
+  background: var(--ds-yellow);
+  color: var(--ds-ink);
+}
+.convert-banner.is-calm {
+  background: var(--ds-paper);
+}
+.convert-banner-icon {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.convert-banner-body {
+  flex: 1;
+  min-width: 0;
+}
+.convert-banner-body p {
+  margin: 0;
+}
+.convert-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  margin-top: var(--ds-space-3);
+}
+.convert-banner-details {
+  margin-top: var(--ds-space-3);
+  padding-top: var(--ds-space-3);
+  border-top: 2px solid var(--ds-ink);
+}
+.convert-banner-details ul {
+  margin: var(--ds-space-2) 0;
+  padding-left: var(--ds-space-6);
+}
+.convert-banner-table {
+  border-collapse: collapse;
+  margin: var(--ds-space-2) 0;
+  background: var(--ds-paper);
+}
+.convert-banner-table th,
+.convert-banner-table td {
+  border: 2px solid var(--ds-ink);
+  padding: var(--ds-space-1) var(--ds-space-2);
+  text-align: center;
+}
+.convert-banner-table th {
+  text-align: left;
+}
+.convert-banner-progress {
+  width: 100%;
+  height: 12px;
+  margin-top: var(--ds-space-2);
+  accent-color: var(--ds-ink);
+}
+.convert-banner-note {
+  color: var(--ds-text-secondary);
+  font-size: var(--ds-caption);
+}
+.convert-banner-error {
+  margin-top: var(--ds-space-2);
+  color: var(--ds-invalid);
+  font-weight: var(--ds-weight-action);
+}
