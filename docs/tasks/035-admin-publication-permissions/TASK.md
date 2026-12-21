@@ -88,8 +88,13 @@ Sem mudanças em Functions nem migração: `syncPublishedScores*` e
   desenvolvimento desta worktree não serve `node_modules` de fora dela).
   Histórias de admin conferidas no Chromium em 390 e 1200 px, sem rolagem
   horizontal.
-- Ainda não feito: o fluxo completo com dados de demonstração (admin publica
-  com PDFs, despublica, renomeia e publica uma partitura avulsa).
+- Fluxo com dados de demonstração (emuladores com Functions, Chromium,
+  `admin@dev.cadern.in`): o admin publicou a v1 de "Carnaval Dev" com três
+  PDFs e não viu **Excluir caderninho**; um visitante abriu o caderninho;
+  o admin despublicou, mantendo `publication` e os PDFs acessíveis; renomeou
+  sem mudar o slug; publicou e retirou a publicação direta de "Olha pro Céu",
+  com o marcador `published.direct` atualizado pela função e sem
+  **Excluir partitura**.
 
 ## Implantação
 
