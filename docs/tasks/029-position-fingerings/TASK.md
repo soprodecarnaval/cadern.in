@@ -370,21 +370,49 @@ só a primeira linha: a caixa da segunda era pendurada na linha de base do
 `<text>` em vez da sua própria (`<tspan y>`), e a colisão com os piratas
 não era vista (ex.: «Alalaô»). Corrigido em `geometry.ts`.
 
-Melhorias de tempo, para depois:
+### Velocidade da conversão (#543)
 
-- Buscar o destino (`target`) da próxima partitura junto com as páginas
-  antigas, fora do caminho do motor: cerca de 260 s a menos.
-- Dois motores em paralelo, depois de medir quanto do ajuste roda no
-  worker do motor e quanto na thread principal.
+Medido com `scripts/smartFormatting/profileConversion.ts` (amostra de 10
+partituras, sem envio): o motor ficava ocioso esperando uma partitura de
+cada vez, e a thread principal ficava 85% parada. Mudanças:
+
+- duas partituras verificadas e convertidas ao mesmo tempo, cada uma com
+  seu motor (`ENGINES = 2`; com três a amostra cai de 22,9 s para 18,0 s,
+  e o pico de memória fica em cerca de 300 MB nos três casos);
+- o destino (`target`) é buscado antes, junto com o download;
+- o ajuste cede a vez entre partes com uma mensagem, não com um timer
+  (timers rodam cerca de uma vez por segundo numa aba em segundo plano).
+
+Abrir cada partitura uma só vez (verificação e conversão juntas) ficou de
+fora: menos de 20% de ganho, com os envios levados para o fim ou arquivos
+órfãos até a limpeza da tarefa 031.
+
+Conversão real de `carnaval-bh/2026` em `localhost` contra staging
+(119 partituras):
+
+| etapa | antes (1 motor) | depois (2 motores) |
+|---|---|---|
+| total | 1361,7 s | 903,4 s (−34%) |
+| `open` | 270,3 s | 273,9 s |
+| `check` | 141,1 s | 137,3 s |
+| `target` | 262,8 s (238 chamadas) | 185,6 s (119), fora do caminho: `waiting for target` 0,5 s |
+| `smart formatting` | 732,6 s (6,2 s/partitura) | 1362,9 s (11,5 s/partitura) |
+| `render` | 78,0 s | 78,2 s |
+| `upload files` | 784,9 s | 619,4 s |
+| `save version` | 107,3 s | 68,0 s |
+| `waiting for upload` | — | 41,0 s (16 vezes) |
+
+As etapas somam o tempo das duas partituras em andamento, por isso passam
+do total. O ajuste por partitura quase dobrou: as duas conversões dividem
+a máquina, e (a confirmar) a execução pode ter incluído o dimensionamento
+da tarefa 033, que mede mais layouts.
 
 Limites conhecidos, para depois:
 
 - Só a primeira página é ajustada; partes com mais de uma página mantêm
   colisões nas seguintes.
-- O ajuste ainda prioriza o maior tamanho de pauta. Para partes com
-  pirata, a proposta é priorizar o maior tamanho do pirata (faixa maior de
-  escala do pirata, pauta mínima, talvez testar outro número de linhas),
-  numa branch seguinte.
+- O ajuste priorizava o maior tamanho de pauta: resolvido na tarefa
+  [033](../033-pirata-first-sizing/TASK.md) (#544).
 
 ### Próximos passos (adiados)
 
