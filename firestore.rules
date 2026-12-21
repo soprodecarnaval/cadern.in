@@ -239,9 +239,9 @@ service cloud.firestore {
         (isAdmin(resource.data.projectId) &&
           onlyUpdatingFields(['metadataOverride'])) ||
         (isOwner(resource.data.projectId) && onlyUpdatingFields(['deletedAt'])) ||
-        // The owner publishes a version without a songbook, or withdraws it
-        // (task 027). The function folds it into `published`.
-        (isOwner(resource.data.projectId) &&
+        // An admin publishes a version without a songbook, or withdraws it
+        // (tasks 027, 035). The function folds it into `published`.
+        (isAdmin(resource.data.projectId) &&
           resource.data.get('deletedAt', null) == null &&
           onlyUpdatingFields(['directPublish']) &&
           isValidDirectPublish(scoreId, request.resource.data.directPublish))
@@ -371,12 +371,15 @@ service cloud.firestore {
         !('publication' in request.resource.data) &&
         request.resource.data.deletedAt == null &&
         existsAfter(songbookRevisionPath(songbookId, request.resource.data.currentRevisionId));
+      // Admins rename, publish and unpublish (task 035); only the owner deletes.
       allow update: if request.auth != null && (
         (isEditor(resource.data.projectId) && newDraft()) ||
-        (isOwner(resource.data.projectId) &&
-          (onlyUpdatingFields(['deletedAt', 'title', 'updatedAt']) ||
+        (isAdmin(resource.data.projectId) &&
+          (onlyUpdatingFields(['title', 'updatedAt']) ||
             (onlyUpdatingFields(['isPublished', 'updatedAt']) && request.resource.data.isPublished == false) ||
-            publishCurrent()))
+            publishCurrent())) ||
+        (isOwner(resource.data.projectId) &&
+          onlyUpdatingFields(['deletedAt', 'title', 'updatedAt']))
       );
       allow delete: if false;
 

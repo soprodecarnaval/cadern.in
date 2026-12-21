@@ -48,7 +48,7 @@ flowchart TD
     Project -->|"Editar or create a songbook"| Edit["Edit songbook · /:slug/:songbookSlug/editar"]
     Manage -->|"Versão publicada"| Reader
     Manage -->|"Prévia da versão · membros"| Preview["Leitor · /:slug/:songbookSlug?versao=:revisionId"]
-    Manage -->|"Publicar · dono"| Publish["Confirmar, gerar e enviar PDFs"]
+    Manage -->|"Publicar · admins"| Publish["Confirmar, gerar e enviar PDFs"]
     Publish -->|"Após concluir todos os envios"| Reader
     Publish --> PDFs["PDFs por instrumento"]
     Reader -->|"PDF da versão publicada"| PDFs
@@ -56,7 +56,7 @@ flowchart TD
     Manage -->|"Pirata banner: convert to the new pirata · admin and browser upload only"| Manage
     Manage -->|"Review a pinned score"| Review["Songbook score review · /:slug/:songbookSlug/gerenciar/partituras/:scoreId"]
     Project --> Score["Score detail · /partituras/:scoreId"]
-    Score -->|"Publicar esta versão, owner only"| Score
+    Score -->|"Publicar esta versão, admins only"| Score
     Upload["Browser upload · /:slug/enviar"] -->|"View uploaded score"| Revision["Score detail, specific revision · /partituras/:scoreId/versoes/:revisionId"]
     Upload -->|"Back to project"| Project
     Upload -->|"Send with the desktop Exportador"| Exporter["Exportador download and link · /:slug/exportador"]
@@ -67,7 +67,7 @@ flowchart TD
 
 **Publicação:** salvar v2 mantém v1 no link público, na biblioteca e na
 impressão. Membros podem abrir a prévia da v2 em **Gerenciar**. Só depois
-que o dono confirma **Publicar v2** e todos os PDFs estão prontos é que o
+que um admin confirma **Publicar v2** e todos os PDFs estão prontos é que o
 link passa a mostrar v2. **Despublicar** restringe a leitura aos membros.
 Os links diretos dos PDFs já distribuídos continuam funcionando nos dois
 casos. Prévias e publicações antigas sem PDFs salvos usam a geração local.

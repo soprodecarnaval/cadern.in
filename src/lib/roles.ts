@@ -32,11 +32,11 @@ export const canEditSongbook = isAdmin;
 // The copy goes to a project of theirs; only the songbook project's admins see it.
 export const canDuplicateSongbook = isAdmin;
 export const canRepinSongbook = isEditor;
-export const canPublishSongbook = isOwner;
+export const canPublishSongbook = isAdmin;
 // Without a songbook (task 027); mirrors songbook publishing.
-export const canPublishScore = isOwner;
+export const canPublishScore = isAdmin;
 // The title only: the slug, and so the songbook's URLs, never change.
-export const canRenameSongbook = isOwner;
+export const canRenameSongbook = isAdmin;
 export const canDeleteSongbook = isOwner;
 
 const ADMIN_GRANTABLE_ROLES: InvitableRole[] = ["reviewer", "editor"];

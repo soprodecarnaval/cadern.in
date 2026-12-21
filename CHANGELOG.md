@@ -19,6 +19,9 @@ Mudanças do cadern.in publicadas em produção, da mais recente para a mais ant
 - Despublicar esconde o caderninho de quem não é membro, mas os links dos
   PDFs já compartilhados continuam funcionando.
   ([#546](https://github.com/soprodecarnaval/cadern.in/pull/546))
+- Administradores do projeto, além do dono, podem publicar, despublicar e
+  renomear caderninhos. Excluir continua só com o dono.
+  ([#549](https://github.com/soprodecarnaval/cadern.in/pull/549))
 
 ### Novo pirata por posição
 
@@ -46,6 +49,9 @@ Mudanças do cadern.in publicadas em produção, da mais recente para a mais ant
 - No ajuste automático, os números do pirata ficam maiores (mediana de cerca
   de 2,9 mm para 4,1 mm) e as linhas são distribuídas por igual, com uma
   linha a mais quando estão apertadas. ([#544](https://github.com/soprodecarnaval/cadern.in/pull/544))
+- Administradores do projeto também podem publicar uma versão de uma
+  partitura sem caderninho, em **Publicar esta versão**.
+  ([#549](https://github.com/soprodecarnaval/cadern.in/pull/549))
 
 ### Plugin do MuseScore
 
