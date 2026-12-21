@@ -2,6 +2,57 @@
 
 Mudanças do cadern.in publicadas em produção, da mais recente para a mais antiga.
 
+## 2026-12-21
+
+### Caderninhos
+
+- Publicar um caderninho gera e envia um PDF por instrumento. Uma janela pede
+  confirmação, mostra o progresso de cada PDF e, no fim, os links do
+  caderninho e dos PDFs. O botão **PDF** do leitor e a impressão baixam esses
+  arquivos, sem gerá-los de novo.
+  ([#546](https://github.com/soprodecarnaval/cadern.in/pull/546))
+- Salvar uma nova versão não muda o que está publicado. Em **Gerenciar**, o
+  cabeçalho mostra, por exemplo, `v2 · Versão publicada: v1`, com
+  **Prévia da v2**, **Publicar v2** e **Despublicar v1**. O histórico marca a
+  versão mais recente e a publicada.
+  ([#546](https://github.com/soprodecarnaval/cadern.in/pull/546))
+- Despublicar esconde o caderninho de quem não é membro, mas os links dos
+  PDFs já compartilhados continuam funcionando.
+  ([#546](https://github.com/soprodecarnaval/cadern.in/pull/546))
+
+### Novo pirata por posição
+
+- Administradores do projeto podem converter um caderninho inteiro para os
+  piratas por posição (1 a 7) numa nova versão. Trompete, tuba e bombardino
+  são reformatados; trombone de vara e os outros instrumentos ficam como
+  estão. ([#540](https://github.com/soprodecarnaval/cadern.in/pull/540))
+- Um banner em **Gerenciar** avisa quando há músicas no pirata antigo, explica
+  o que muda e converte com progresso e opção de cancelar. Depois, o selo
+  **🏴‍☠️ pirata novo** aparece no cabeçalho, e administradores podem
+  reconverter todas as músicas. ([#545](https://github.com/soprodecarnaval/cadern.in/pull/545))
+- Músicas adicionadas depois da primeira conversão também são convertidas.
+  ([#542](https://github.com/soprodecarnaval/cadern.in/pull/542))
+- O trompete com o pirata antigo continua no leitor, como «Trompete (pirata
+  antigo)». Em **Configurações de PDF e impressão**, o verso das páginas do
+  PDF de trompete pode trazer o pirata antigo. ([#540](https://github.com/soprodecarnaval/cadern.in/pull/540)) ([#545](https://github.com/soprodecarnaval/cadern.in/pull/545))
+- A conversão ficou mais rápida: converte duas partituras ao mesmo tempo e
+  reaproveita os arquivos que não mudam. ([#540](https://github.com/soprodecarnaval/cadern.in/pull/540)) ([#543](https://github.com/soprodecarnaval/cadern.in/pull/543))
+
+### Partituras
+
+- As partes convertidas passam pelo ajuste automático, para que letras de
+  ensaio, segno, D.S., D.C. e casas de repetição não fiquem sobre os
+  piratas. ([#541](https://github.com/soprodecarnaval/cadern.in/pull/541))
+- No ajuste automático, os números do pirata ficam maiores (mediana de cerca
+  de 2,9 mm para 4,1 mm) e as linhas são distribuídas por igual, com uma
+  linha a mais quando estão apertadas. ([#544](https://github.com/soprodecarnaval/cadern.in/pull/544))
+
+### Plugin do MuseScore
+
+- O ZIP do plugin passa a ser baixado das releases do GitHub; o link em
+  [cadern.in/plugin](https://cadern.in/plugin) continua o mesmo.
+  ([#539](https://github.com/soprodecarnaval/cadern.in/pull/539))
+
 ## 2026-12-19
 
 ### Caderninhos
