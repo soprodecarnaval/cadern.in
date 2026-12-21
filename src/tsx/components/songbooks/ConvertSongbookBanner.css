@@ -40,9 +40,14 @@
   margin: var(--ds-space-2) 0;
   padding-left: var(--ds-space-6);
 }
+/* Lets the table scroll sideways instead of overflowing on narrow screens. */
+.convert-banner-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: var(--ds-space-2) 0;
+}
 .convert-banner-table {
   border-collapse: collapse;
-  margin: var(--ds-space-2) 0;
   background: var(--ds-paper);
 }
 .convert-banner-table th,
@@ -53,6 +58,19 @@
 }
 .convert-banner-table th {
   text-align: left;
+}
+@media (max-width: 480px) {
+  .convert-banner {
+    gap: var(--ds-space-2);
+    padding: var(--ds-space-3);
+  }
+  .convert-banner-table {
+    font-size: 0.875rem;
+  }
+  .convert-banner-table th,
+  .convert-banner-table td {
+    padding: var(--ds-space-1);
+  }
 }
 .convert-banner-progress {
   width: 100%;

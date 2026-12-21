@@ -139,12 +139,14 @@ export function ConvertSongbookBanner({ status, revisionNumber, isPublished, onC
         {!added && (
           <div id={detailsId} className="convert-banner-details" hidden={!open}>
             <p><strong>Cada combinação de pistos vira um número de posição, de 1 a 7.</strong> É o mesmo número para trompete, tuba, bombardino e trombone.</p>
-            <table className="convert-banner-table">
-              <tbody>
-                <tr><th scope="row">Pirata antigo</th>{Object.keys(VALVE_POSITIONS).map((valves) => <td key={valves}>{valves}</td>)}</tr>
-                <tr><th scope="row">Pirata novo</th>{Object.values(VALVE_POSITIONS).map((position) => <td key={position}><strong>{position}</strong></td>)}</tr>
-              </tbody>
-            </table>
+            <div className="convert-banner-table-scroll" role="region" aria-label="Pistos e posições" tabIndex={0}>
+              <table className="convert-banner-table">
+                <tbody>
+                  <tr><th scope="row">Pirata antigo</th>{Object.keys(VALVE_POSITIONS).map((valves) => <td key={valves}>{valves}</td>)}</tr>
+                  <tr><th scope="row">Pirata novo</th>{Object.values(VALVE_POSITIONS).map((position) => <td key={position}><strong>{position}</strong></td>)}</tr>
+                </tbody>
+              </table>
+            </div>
             <ul>
               <li><strong>Muda:</strong> as partes de trompete, tuba e bombardino. Os números ficam maiores e a partitura é reformatada.</li>
               <li><strong>Não muda:</strong> trombone de vara, os outros instrumentos, a ordem, as seções e as capas.</li>
