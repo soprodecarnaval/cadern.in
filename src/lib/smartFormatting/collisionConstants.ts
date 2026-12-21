@@ -12,6 +12,11 @@ export type CollisionConstants = {
    * (RAISED_OVER_FINGERINGS); they may go up to a staff space below the system above.
    */
   readonly maxRiseSp: number;
+  /**
+   * Room, in staff spaces, those markings keep from the fingering digits: any overlap with a digit
+   * counts there, not only one from minAreaSp2, so a segno does not sit wedged between two digits.
+   */
+  readonly digitClearanceSp: number;
   /** Largest horizontal move tried, in staff spaces, each way (beyond it only to bring a marking inside the page). */
   readonly maxDxSp: number;
   /** Room left between a marking brought back inside the page and the page's edge, in mm. */
@@ -40,6 +45,7 @@ export const COLLISION_CONSTANTS: CollisionConstants = Object.freeze({
   maxDySp: 3,
   // Enough to clear digits at fingering scale 1.5, about 2.2 staff spaces tall (task 033).
   maxRiseSp: 6,
+  digitClearanceSp: 0.3,
   maxDxSp: 2,
   edgeMarginMm: 0.25, // placeholder (045)
   wOverlap: COST.W_OVERLAP,

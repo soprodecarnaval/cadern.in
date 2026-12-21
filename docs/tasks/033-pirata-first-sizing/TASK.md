@@ -90,7 +90,10 @@ foi descartada.
 - **Marcações sobem.** Casas de repetição, letras de ensaio, segno e coda
   podem subir até 6 espaços de pauta (as outras marcações, 3), passando do
   meio entre os sistemas, até um espaço abaixo da pauta do sistema de cima.
-  Os números nunca se movem.
+  Os números nunca se movem. Essas marcações preferem ficar a pelo menos
+  0,3 espaço de pauta dos números (o segno não fica espremido entre dois
+  números, como em Palco, bombardino); sem lugar assim, aceitam um lugar
+  apenas fora de colisão, sem diminuir os números.
 - **Uma linha a mais quando cabe.** Escolhidos os tamanhos, a parte é medida
   com um sistema a mais (compassos distribuídos por igual). Fica com ele se
   ainda couber em uma página, sem cortes, **nos mesmos tamanhos**; uma linha

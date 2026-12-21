@@ -54,14 +54,16 @@ describe("resolveCollisions", () => {
 
   it("moves a volta before the fingering under it", () => {
     const geometry = page(...BARS, NOTE, ["fing", "f1", 40.2, 15, 1.6, 2.6, { startId: "n1" }], ["ending", "e1", 30, 13, 30, 3]);
-    expect(shifts(resolveCollisions(geometry))).toEqual([["e1", 0, -1]]);
+    // 1 mm clears the digit; one more step keeps digitClearanceSp (0.6 mm) from it.
+    expect(shifts(resolveCollisions(geometry))).toEqual([["e1", 0, -2]]);
   });
 
   it("raises a volta over tall digits, past the 3 staff spaces other moves get", () => {
-    // Digits from y 9 to 17.5 under a volta at 13–16: it has to rise 7 mm (3.5 staff spaces).
+    // Digits from y 9 to 17.5 under a volta at 13–16: it has to rise 7 mm (3.5 staff spaces), and
+    // a step more to keep clear of them.
     const geometry = page(...BARS, NOTE, ["fing", "f1", 40, 9, 3, 8.5, { startId: "n1" }], ["ending", "e1", 30, 13, 30, 3]);
     const resolution = resolveCollisions(geometry);
-    expect(shifts(resolution)).toEqual([["e1", 0, -7]]);
+    expect(shifts(resolution)).toEqual([["e1", 0, -8]]);
     expect(resolution.unresolved).toEqual([]);
     const lower = resolveCollisions(geometry, { constants: { ...COLLISION_CONSTANTS, maxRiseSp: 3 } });
     expect(lower.unresolved.map(({ box, with: other }) => [box.id, other?.id])).toEqual([["e1", "f1"]]);
@@ -87,6 +89,28 @@ describe("resolveCollisions", () => {
       expect(resolveCollisions(twoSystems(17, marking)).unresolved.map(({ box, with: other }) => [box.id, other?.id].sort()))
         .toEqual([["f1", "m1"]]);
     }
+  });
+
+  it("lifts a segno wedged between two digits above them", () => {
+    // Digits at 15–18 mm; the segno between them overlaps each by 0.1 mm, below a collision.
+    const geometry = page(...BARS, NOTE, ["note", "n2", 46, 22, 2, 2],
+      ["fing", "f1", 40, 15, 2, 3, { startId: "n1" }], ["fing", "f2", 46, 15, 2, 3, { startId: "n2" }],
+      ["repeatMark", "s1", 41.9, 15, 4.2, 3]);
+    expect(collisionsOf(geometry)).toEqual([]);
+    const [shift] = resolveCollisions(geometry).shifts;
+    expect(shift).toMatchObject({ dx: 0 });
+    // Its bottom at least digitClearanceSp (0.6 mm) above the digits' top.
+    expect(15 + shift.dy + 3).toBeLessThanOrEqual(15 - 0.6);
+  });
+
+  it("takes a place out of the collision without the margin when none keeps it", () => {
+    // A volta at the top of the page on a digit; below them, notes fill the measure. Up 1 mm clears
+    // the digit but leaves 0.5 mm to it; 2 mm would leave the page.
+    const geometry = page(...BARS, NOTE, ["note", "n9", 30, 7, 30, 13],
+      ["fing", "f1", 40, 4, 2, 2.6, { startId: "n1" }], ["ending", "e1", 30, 1.5, 30, 3]);
+    const resolution = resolveCollisions(geometry);
+    expect(shifts(resolution)).toEqual([["e1", 0, -1]]);
+    expect(resolution.unresolved).toEqual([]);
   });
 
   it("accepts digits on accents, accidentals and other digits", () => {
