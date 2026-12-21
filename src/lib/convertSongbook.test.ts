@@ -7,6 +7,8 @@ const snapshot = { songbookId: "bloco~caderno", revisionId: "book-v2", isPublish
 const cover = { trompete: { path: "new-cover", url: "/new-cover" } };
 const print = { fallbacks: [], backSheetPageNumber: true, antiAssedioPages: false };
 const section = { type: "section" as const, title: "Ordem nova", order: 0 };
+/** Most cases exercise converting a converted book again from its sources. */
+const redo = { redo: true };
 const entry = (scoreId: string, index: number) => ({ type: "score" as const, scoreId, order: index, index });
 
 /** Without the added song, the book holds only the first run's two conversions. */
@@ -59,7 +61,7 @@ function fixture({ addedSong = true } = {}) {
 describe("convertSongbook", () => {
   it("converts each conversion's source and songs added after the first run, keeping the structure", async () => {
     const { services, current, prepare, createSongbookRevision } = fixture();
-    const result = await convertSongbook(snapshot, user, services);
+    const result = await convertSongbook(snapshot, user, services, redo);
     expect(result).toEqual({
       revisionId: "book-v3", converted: ["new-song", "foreign-score", "same-score"], outsideBase: [],
     });
@@ -79,11 +81,21 @@ describe("convertSongbook", () => {
     expect(current.pins["same-score"]).toBe("same-v2");
   });
 
+  it("by default converts only the songs still on the old pirata", async () => {
+    const { services, prepare, createSongbookRevision } = fixture();
+    const result = await convertSongbook(snapshot, user, services);
+    expect(result).toMatchObject({ revisionId: "book-v3", converted: ["new-song"] });
+    expect(prepare.mock.calls.map(([candidate]) => candidate.currentId)).toEqual(["new-song"]);
+    expect(createSongbookRevision).toHaveBeenCalledWith(snapshot.songbookId, expect.objectContaining({
+      pins: { "new-song": "new-song-v3", "local-fork": "local-v2", "same-score": "same-v2" },
+    }), expect.anything());
+  });
+
   it("converts a version pinned after a conversion rather than the conversion's source", async () => {
     const { services, current, revisions, prepare } = fixture();
     current.pins["same-score"] = "same-v4";
     revisions["same-score/same-v4"] = { parts: [] };
-    await convertSongbook(snapshot, user, services);
+    await convertSongbook(snapshot, user, services, redo);
     expect(prepare.mock.calls.find(([candidate]) => candidate.currentId === "same-score")?.[0].source.id).toBe("same-v4");
   });
 
@@ -92,7 +104,7 @@ describe("convertSongbook", () => {
     const converted = { parts: [{ legacyTrumpet: {} }] };
     revisions["same-score/same-v2"] = converted;
     revisions["new-song/new-v1"] = converted;
-    const result = await convertSongbook(snapshot, user, services);
+    const result = await convertSongbook(snapshot, user, services, redo);
     expect(result.outsideBase).toEqual(["new-song"]);
     expect(prepare.mock.calls.find(([candidate]) => candidate.currentId === "same-score")?.[0].source.id).toBe("same-v1");
   });
@@ -100,7 +112,7 @@ describe("convertSongbook", () => {
   it("stops before any write when a conversion's source is gone", async () => {
     const { services, revisions, store } = fixture();
     delete revisions["same-score/same-v1"];
-    await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("same-score: Versão original indisponível.");
+    await expect(convertSongbook(snapshot, user, services, redo)).rejects.toThrow("same-score: Versão original indisponível.");
     expect(store).not.toHaveBeenCalled();
   });
 
@@ -108,7 +120,7 @@ describe("convertSongbook", () => {
     const { services, current, createSongbookRevision } = fixture();
     const first = { ...current, fingeringBaseRevisionId: undefined };
     vi.mocked(services.getSongbookRevision).mockResolvedValue(first as unknown as NonNullable<Awaited<ReturnType<ConversionServices["getSongbookRevision"]>>>);
-    await convertSongbook(snapshot, user, services);
+    await convertSongbook(snapshot, user, services, redo);
     expect(createSongbookRevision).toHaveBeenCalledWith(snapshot.songbookId,
       expect.objectContaining({ fingeringBaseRevisionId: current.id }), expect.anything());
   });
@@ -116,9 +128,9 @@ describe("convertSongbook", () => {
   it("does no writes on a preflight error or when there is nothing eligible", async () => {
     const { services, check, store, createSongbookRevision } = fixture();
     check.mockRejectedValueOnce(new Error("parte ambígua"));
-    await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("new-song: parte ambígua");
+    await expect(convertSongbook(snapshot, user, services, redo)).rejects.toThrow("new-song: parte ambígua");
     check.mockResolvedValue(false);
-    await expect(convertSongbook(snapshot, user, services)).resolves.toMatchObject({ converted: [] });
+    await expect(convertSongbook(snapshot, user, services, redo)).resolves.toMatchObject({ converted: [] });
     expect(store).not.toHaveBeenCalled();
     expect(createSongbookRevision).not.toHaveBeenCalled();
   });
@@ -126,14 +138,14 @@ describe("convertSongbook", () => {
   it("requires a project administrator", async () => {
     const { services, getMemberRole, store } = fixture();
     getMemberRole.mockResolvedValue("editor");
-    await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("Apenas administradores");
+    await expect(convertSongbook(snapshot, user, services, redo)).rejects.toThrow("Apenas administradores");
     expect(store).not.toHaveBeenCalled();
   });
 
   it("preserves the book and reports already-written scores when a later upload fails", async () => {
     const { services, store, createSongbookRevision } = fixture({ addedSong: false });
     store.mockResolvedValueOnce({ scoreId: "local-fork", revisionId: "fork-v3" }).mockRejectedValueOnce(new Error("envio falhou"));
-    await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("Versões de partituras já gravadas: foreign-score.");
+    await expect(convertSongbook(snapshot, user, services, redo)).rejects.toThrow("Versões de partituras já gravadas: foreign-score.");
     expect(createSongbookRevision).not.toHaveBeenCalled();
   });
 
@@ -142,7 +154,7 @@ describe("convertSongbook", () => {
     const finish: ((ready: boolean) => void)[] = [];
     const held = () => new Promise<boolean>((resolve) => {finish.push(resolve);});
     check.mockImplementationOnce(held).mockImplementationOnce(held);
-    const run = convertSongbook(snapshot, user, services);
+    const run = convertSongbook(snapshot, user, services, redo);
     await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
     expect(prefetch.mock.calls.map(([candidate, pass]) => [candidate.currentId, pass])).toEqual([["same-score", "check"]]);
     finish.forEach((resolve) => resolve(true));
@@ -155,7 +167,7 @@ describe("convertSongbook", () => {
     const { services, check } = fixture();
     check.mockImplementationOnce(() => new Promise((_, reject) => setTimeout(() => reject(new Error("lenta")), 10)))
       .mockRejectedValueOnce(new Error("rápida"));
-    await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("new-song: lenta\nlocal-fork: rápida");
+    await expect(convertSongbook(snapshot, user, services, redo)).rejects.toThrow("new-song: lenta\nlocal-fork: rápida");
   });
 
   it("prepares two scores at a time and fetches the next one ahead", async () => {
@@ -163,7 +175,7 @@ describe("convertSongbook", () => {
     const finish: (() => void)[] = [];
     const held = (candidate: Candidate) => new Promise<Candidate>((resolve) => {finish.push(() => resolve(candidate));});
     prepare.mockImplementationOnce(held).mockImplementationOnce(held);
-    const run = convertSongbook(snapshot, user, services);
+    const run = convertSongbook(snapshot, user, services, redo);
     await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(2));
     const convertPrefetch = prefetch.mock.calls.findIndex(([, pass]) => pass === "convert");
     expect(prefetch.mock.calls[convertPrefetch][0].currentId).toBe("same-score");
@@ -178,7 +190,7 @@ describe("convertSongbook", () => {
     store.mockImplementationOnce((candidate) => new Promise((resolve) => {
       finishUpload = () => resolve({ scoreId: candidate.currentId, revisionId: "fork-v3" });
     }));
-    const run = convertSongbook(snapshot, user, services);
+    const run = convertSongbook(snapshot, user, services, redo);
     await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(2));
     expect(createSongbookRevision).not.toHaveBeenCalled();
     finishUpload();
@@ -191,7 +203,7 @@ describe("convertSongbook", () => {
       book.isPublished = false;
       return Promise.resolve({ scoreId: "local-fork", revisionId: "fork-v3" });
     });
-    await expect(convertSongbook(snapshot, user, services)).rejects.toThrow("O caderninho mudou");
+    await expect(convertSongbook(snapshot, user, services, redo)).rejects.toThrow("O caderninho mudou");
     expect(createSongbookRevision).not.toHaveBeenCalled();
   });
 });

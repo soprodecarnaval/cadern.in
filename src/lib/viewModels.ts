@@ -31,6 +31,7 @@ export function toScoreRevisionViewModel(
     })),
     ...(revision.arrangement ? { arrangementSvg: revision.arrangement.svg.map(({ url }) => url) } : {}),
     notes: revision.notes,
+    ...(revision.positionConversion ? { positionConversion: true } : {}),
   };
 }
 

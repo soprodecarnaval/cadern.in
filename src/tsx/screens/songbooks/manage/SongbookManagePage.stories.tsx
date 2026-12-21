@@ -2,6 +2,7 @@ import { pinnedVersionItems } from "../../../../../.storybook/fixtures/component
 import { availableScoreDoc, score } from "../../../../../.storybook/fixtures/screens";
 import type { Meta, StoryObj } from "@storybook/react";
 import { expect, fireEvent, fn, screen, userEvent, within, waitFor } from "@storybook/test";
+import { toScoreRevisionViewModel } from "../../../../lib/viewModels";
 import { SongbookManagePageView } from "./SongbookManagePageView";
 import {
   bookRevision,
@@ -514,5 +515,49 @@ export const EditorPinnedVersionLabels: Story = {
     await expect(await canvas.findByText("Ary Barroso", { exact: false })).toBeVisible();
     await expect(canvas.queryByText(/bloco-vizinho\/v2/)).toBeNull();
     await expect(canvas.queryByText("v3")).toBeNull();
+  },
+};
+
+// A converted songbook (029): its pinned trumpet is a position conversion.
+const convertedRevision = {
+  ...revisionDoc,
+  positionConversion: { songbookId: songbook.id, baseRevisionId: "book-revision-1", sourceRevisionId: "revision-1" },
+  parts: [{ ...revisionDoc.parts[0], name: "Trompete", instrument: "trompete pirata" as const }],
+};
+const reconvert = fn(() => Promise.resolve({ revisionId: "book-revision-3", converted: [score.title], outsideBase: [] }));
+const convertedServices = {
+  ...services,
+  generateSongbookPdfs: generate,
+  getScoreRevision: () => Promise.resolve(convertedRevision),
+  loadPinnedScores: () => Promise.resolve(new Map([[score.id, {
+    score: { ...score, latestRevision: toScoreRevisionViewModel(convertedRevision) }, deleted: false, latestRevisionId: convertedRevision.id,
+  }]])),
+  getSongbookRevision: () => Promise.resolve({ ...bookRevision, fingeringBaseRevisionId: "book-revision-1" }),
+  convertSongbook: reconvert,
+};
+
+/** Administrators reopen the banner from the badge to convert every song again. */
+export const PirataReconvert: Story = {
+  args: { services: convertedServices, browserUpload: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const badge = await canvas.findByRole("button", { name: /pirata novo/ });
+    await expect(badge).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(badge);
+    await expect(badge).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(canvas.getByRole("button", { name: "Reconverter a música" }));
+    await expect(reconvert).toHaveBeenCalledWith(expect.anything(), user, expect.objectContaining({ redo: true }));
+    await userEvent.click(await canvas.findByRole("button", { name: "Ver versão #3" }));
+    await expect(canvas.queryByRole("region", { name: "Pirata novo" })).toBeNull();
+  },
+};
+
+/** Editors only see the mark. */
+export const PirataConvertedEditor: Story = {
+  args: { services: convertedServices, browserUpload: true, role: "editor" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/pirata novo/)).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /pirata novo/ })).toBeNull();
   },
 };

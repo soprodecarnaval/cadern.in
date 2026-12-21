@@ -31,6 +31,11 @@ export type ConversionServices<Prepared = unknown> = Pick<typeof import("./db"),
 };
 
 export type ConversionOptions = {
+  /**
+   * Also convert songs whose pin is already a conversion, again from its source (to redraw them
+   * with newer formatting). Without it, only the songs still on the old pirata are converted.
+   */
+  redo?: boolean;
   onProgress?: (progress: ConversionProgress) => void;
   signal?: AbortSignal;
   timings?: { time: <T>(stage: string, run: () => Promise<T>) => Promise<T> };
@@ -51,7 +56,7 @@ const UPLOADS_IN_FLIGHT = 2;
 export const ENGINES = 2;
 
 type Lookup = { title: string } & (
-  | { kind: "deleted" | "outsideBase" }
+  | { kind: "deleted" | "outsideBase" | "converted" }
   | { kind: "unavailable"; message: string }
   | { kind: "candidate"; candidate: Candidate }
 );
@@ -104,7 +109,7 @@ export async function convertSongbook<Prepared>(
   snapshot: ConversionSnapshot,
   user: User,
   services: ConversionServices<Prepared>,
-  { onProgress, signal, timings }: ConversionOptions = {},
+  { onProgress, signal, timings, redo = false }: ConversionOptions = {},
 ): Promise<ConversionResult> {
   const time = <T>(stage: string, run: () => Promise<T>) => timings ? timings.time(stage, run) : run();
   const assertCurrent = async () => {
@@ -167,6 +172,9 @@ export async function convertSongbook<Prepared>(
     try {
       const pinned = score && current.pins[id] ? await services.getScoreRevision(id, current.pins[id]) : null;
       if (!score || !pinned) {throw new Error("Versão fixada indisponível.");}
+      // Marked, or from before the marker: recognized by the old trumpet it carries.
+      const converted = !!pinned.positionConversion || pinned.parts.some(({ legacyTrumpet }) => legacyTrumpet);
+      if (converted && !redo) {return { kind: "converted", title };}
       const original = await originalOf(id, score, pinned);
       if (original === "outsideBase") {return { kind: "outsideBase", title };}
       return {

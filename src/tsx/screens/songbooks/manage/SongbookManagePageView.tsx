@@ -32,7 +32,8 @@ import {
 import { Link as ButtonLink } from "../../../atoms/Link";
 import { uploadPath } from "../../../../lib/uploadPath";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
-import { ConvertSongbookButton } from "../../../components/songbooks/ConvertSongbookButton";
+import { ConvertSongbookBanner, PirataBadge } from "../../../components/songbooks/ConvertSongbookBanner";
+import { pirataStatus } from "../../../../lib/pirataStatus";
 import {
   canDeleteSongbook,
   canDuplicateSongbook,
@@ -40,6 +41,7 @@ import {
   canPublishSongbook,
   canRenameSongbook,
   canRepinSongbook,
+  isEditor,
   isReviewer,
 } from "../../../../lib/roles";
 import { groupScoreVersions, scoreSongbookSources } from "../../../../lib/scorePicker";
@@ -197,6 +199,8 @@ export function SongbookManagePageView({
   const page = typeof loaded === "object" ? loaded : null;
   useDocumentTitle(page?.songbook.title, page?.projectTitle);
   const [reloads, setReloads] = useState(0);
+  // Opened from the badge, for administrators to convert every song again (029).
+  const [reconvertOpen, setReconvertOpen] = useState(false);
   const [forks, setForks] = useState<Map<string, string>>(new Map());
   // Sections open in the list of songs, by key: all start folded. Kept here
   // since a re-pin reloads the list.
@@ -362,10 +366,30 @@ export function SongbookManagePageView({
   const readerPath = publicSongbookPath(projectId, songbook.slug) +
     (isCurrent ? "" : `?versao=${encodeURIComponent(revision.id)}`);
 
+  // The move to position piratas (029): a banner while songs are on the old one, then a badge.
+  const pirata = pirataStatus(revision, items);
+  const canConvert = canEditSongbook(role) && browserUpload && !!currentUser && !!services.convertSongbook;
+  const canReconvert = isCurrent && pirata.kind === "converted" && pirata.songs > 0 && canConvert;
+  const showPirataBanner = isCurrent && browserUpload &&
+    ((pirata.kind === "pending" && isEditor(role)) || (canReconvert && reconvertOpen));
+  const showConvertedVersion = () => {
+    setReconvertOpen(false);
+    if (revisionParam) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("versao");
+      setSearchParams(next, { replace: true });
+    } else {
+      setReloads((n) => n + 1);
+    }
+  };
+
   const badges = (
     <>
       {!songbook.isPublished && <Badge variant="muted">não publicado</Badge>}
       {!isCurrent && <Badge variant="accent">versão antiga</Badge>}
+      {pirata.kind === "converted" && (canReconvert
+        ? <PirataBadge expanded={reconvertOpen} onToggle={() => setReconvertOpen(!reconvertOpen)} />
+        : <PirataBadge />)}
     </>
   );
 
@@ -408,29 +432,26 @@ export function SongbookManagePageView({
         />
       ) : (
         <>
+          {showPirataBanner && (
+            <ConvertSongbookBanner
+              key={pirata.kind}
+              status={pirata}
+              revisionNumber={revision.revisionNumber}
+              isPublished={songbook.isPublished}
+              {...(canConvert && currentUser ? {
+                onConvert: (onProgress, signal) => services.convertSongbook!({
+                  songbookId: songbook.id, revisionId: revision.id, isPublished: songbook.isPublished,
+                }, currentUser, { onProgress, signal, redo: pirata.kind === "converted" }),
+              } : {})}
+              onDone={showConvertedVersion}
+              onClose={() => setReconvertOpen(false)}
+            />
+          )}
           {isCurrent && (
             // Duplicar, Editar, Publicar: each only for those allowed to.
             <div className="d-flex flex-wrap gap-2 mb-3">
               {canDuplicateSongbook(role) && (
                 <DuplicateSongbookButton songbook={songbook} user={currentUser} services={services} />
-              )}
-              {canEditSongbook(role) && browserUpload && currentUser && services.convertSongbook && (
-                <ConvertSongbookButton
-                  isPublished={songbook.isPublished}
-                  rerun={!!revision.fingeringBaseRevisionId}
-                  onConvert={(onProgress, signal) => services.convertSongbook!({
-                    songbookId: songbook.id, revisionId: revision.id, isPublished: songbook.isPublished,
-                  }, currentUser, { onProgress, signal })}
-                  onDone={() => {
-                    if (revisionParam) {
-                      const next = new URLSearchParams(searchParams);
-                      next.delete("versao");
-                      setSearchParams(next, { replace: true });
-                    } else {
-                      setReloads((n) => n + 1);
-                    }
-                  }}
-                />
               )}
               {canEditSongbook(role) && (
                 <Button

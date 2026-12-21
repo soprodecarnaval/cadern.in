@@ -60,7 +60,6 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
   const [book, setBook] = useState<PrintBook | null>(null);
   const [selectedParts, setSelectedParts] = useState<Instrument[]>([]);
   const [includeArrangements, setIncludeArrangements] = useState(false);
-  const [trumpetDuplex, setTrumpetDuplex] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -103,13 +102,15 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
 
   const hasSelection = selectedParts.length > 0 || includeArrangements;
   const allPartsSelected = !!book?.instruments.length && selectedParts.length === book.instruments.length;
+  // The saved choice of the trumpet's back page (029); the modal only prints it.
+  const duplex = book?.print?.trumpetBack === "legacy" && selectedParts.includes("trompete") ? book.fingeringOrigin : undefined;
+  const blankBacks = book && duplex ? unverifiedTrumpetParts(book.sections, duplex) : [];
 
   const print = async () => {
     if (!book || !hasSelection || printing) {return;}
     setPrinting(true);
     setError(null);
     try {
-      const duplex = trumpetDuplex && selectedParts.includes("trompete") ? book.fingeringOrigin : undefined;
       const printParts = async (instruments: Instrument[], origin?: FingeringOrigin) => {
         if (!instruments.length) {return;}
         const { generateSongbookPdfs } = await import("../../../../lib/generateSongbookPdfs");
@@ -121,7 +122,7 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
           carnivalMode: false,
           trumpetDuplex: origin,
           // The version's saved print settings (038).
-          ...printOptions({ print: book.print }),
+          ...printOptions({ print: book.print }, songbook.id),
         });
       };
       await printParts(book.instruments.filter((instrument) =>
@@ -131,15 +132,10 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
         await createArrangementSongbookPdf(book.arrangements, songbook.title);
       }
       if (duplex) {
-        const unverified = unverifiedTrumpetParts(book.sections, duplex);
-        if (unverified.length) {
-          setError(`PDF de trompete frente e verso não gerado. Verso não verificável: ${unverified.join("; ")}.`);
-        } else {
-          try {
-            await printParts(["trompete"], duplex);
-          } catch (failure) {
-            setError(`PDF de trompete frente e verso não gerado. ${failure instanceof Error ? failure.message : ""}`);
-          }
+        try {
+          await printParts(["trompete"], duplex);
+        } catch (failure) {
+          setError(`PDF de trompete frente e verso não gerado. ${failure instanceof Error ? failure.message : ""}`);
         }
       }
     } catch {
@@ -181,13 +177,11 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
               </div>
             </> : <p className="text-muted">Nenhuma parte disponível.</p>}
           </fieldset>
-          {book.fingeringOrigin && book.instruments.includes("trompete") && (
-            <Checkbox className="is-block mb-3" id={`${heading}-trumpet-duplex`}
-              label="Pirata antigo no verso" checked={trumpetDuplex && selectedParts.includes("trompete")}
-              disabled={printing || !selectedParts.includes("trompete")} onChange={(event) => {
-                setTrumpetDuplex(event.target.checked);
-                setError(null);
-              }} />
+          {duplex && (
+            <p className="text-muted mb-3">
+              O trompete sai em frente e verso, com o pirata antigo no verso.
+              {blankBacks.length > 0 && <> Sem pirata antigo para parear, com o verso em branco: {blankBacks.join("; ")}.</>}
+            </p>
           )}
           <Checkbox className="is-block" id={`${heading}-arrangements`} label="Arranjos (A4 horizontal)"
             checked={includeArrangements} disabled={printing || !book.arrangements.length} onChange={(event) => {

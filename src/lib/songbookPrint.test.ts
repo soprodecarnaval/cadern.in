@@ -26,7 +26,7 @@ const print = { fallbacks: ["tuba" as const], backSheetPageNumber: true, antiAss
 
 describe("printOptions", () => {
   it("defaults an older revision without settings", () => {
-    expect(printOptions({})).toEqual({
+    expect(printOptions({}, "caderno")).toEqual({
       fallbackInstruments: new Set(),
       backSheetPageNumber: false,
       antiAssedioPages: false,
@@ -34,11 +34,20 @@ describe("printOptions", () => {
   });
 
   it("uses the saved settings", () => {
-    expect(printOptions({ print })).toEqual({
+    expect(printOptions({ print }, "caderno")).toEqual({
       fallbackInstruments: new Set(["tuba"]),
       backSheetPageNumber: true,
       antiAssedioPages: false,
     });
+  });
+
+  it("prints the old pirata on the trumpet's back only in a converted version set to it", () => {
+    const legacy = { ...print, trumpetBack: "legacy" as const };
+    expect(printOptions({ print: legacy, fingeringBaseRevisionId: "v1" }, "caderno").trumpetDuplex)
+      .toEqual({ songbookId: "caderno", baseRevisionId: "v1" });
+    expect(printOptions({ print: legacy }, "caderno")).not.toHaveProperty("trumpetDuplex");
+    expect(printOptions({ print: { ...print, trumpetBack: "number" }, fingeringBaseRevisionId: "v1" }, "caderno"))
+      .not.toHaveProperty("trumpetDuplex");
   });
 });
 
@@ -81,5 +90,7 @@ describe("samePrintSettings", () => {
     expect(samePrintSettings(a, { ...a, fallbacks: ["bombardino", "tuba"] })).toBe(true);
     expect(samePrintSettings(a, { ...a, fallbacks: ["tuba"] })).toBe(false);
     expect(samePrintSettings(a, { ...a, antiAssedioPages: true })).toBe(false);
+    expect(samePrintSettings(a, { ...a, trumpetBack: "number" })).toBe(true);
+    expect(samePrintSettings(a, { ...a, trumpetBack: "legacy" })).toBe(false);
   });
 });

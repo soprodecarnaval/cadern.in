@@ -1,5 +1,6 @@
 import { Button } from "../../../atoms/Button";
-import { Checkbox } from "../../../atoms/Choice";
+import { Badge } from "../../../atoms/Badge";
+import { Checkbox, ChoiceGroup, Radio } from "../../../atoms/Choice";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Form, OverlayTrigger, Spinner, Tooltip } from "react-bootstrap";
 import type { User } from "firebase/auth";
@@ -15,6 +16,7 @@ import type {
 } from "../../../../../types/viewModels";
 import type { WithId } from "../../../../lib/db";
 import { computeInstrumentStats, instrumentFallbacks } from "../../../../lib/pdfGeneration";
+import { pirataStatus } from "../../../../lib/pirataStatus";
 import { isSongbookSection } from "../../../../lib/songbook";
 import { printSettingsOf, samePrintSettings } from "../../../../lib/songbookPrint";
 import { SongbookCoverModal, type CoverChange } from "./SongbookCoverModal";
@@ -132,6 +134,10 @@ export function SongbookPrintSettingsSectionView({
     carnivalMode: false,
   }) : null, [coverInstrument, songbook.title, covers]);
 
+  // The trumpet's back page (029): the old pirata once the songbook is converted.
+  const converted = !!revision.fingeringBaseRevisionId;
+  const awaitingConversion = !converted && pirataStatus(revision, items).kind === "pending";
+  const trumpetBack = converted ? draft.trumpetBack ?? "number" : "number";
   const printDirty = !samePrintSettings(draft, saved);
   const dirty = printDirty || coverChanges.size > 0;
   const toggleFallback = (instrument: Instrument) =>
@@ -210,6 +216,28 @@ export function SongbookPrintSettingsSectionView({
                     </Button>
                   )}
                 </div>
+                {instrument === "trompete" && converted && (
+                  <div className="score-card-details print-settings-back">
+                    <ChoiceGroup legend="Verso das páginas">
+                      <Radio className="is-block" name={`${heading}-trumpet-back`} label="Página de número"
+                        checked={trumpetBack === "number"} disabled={saving}
+                        onChange={() => setDraft((d) => ({ ...d, trumpetBack: "number" }))} />
+                      <Radio className="is-block" name={`${heading}-trumpet-back`}
+                        label={<>Pirata antigo <Badge pill>frente e verso</Badge></>}
+                        aria-describedby={`${heading}-trumpet-back-hint`}
+                        checked={trumpetBack === "legacy"} disabled={saving}
+                        onChange={() => setDraft((d) => ({ ...d, trumpetBack: "legacy" }))} />
+                      <p id={`${heading}-trumpet-back-hint`} className="text-muted small mb-0 ms-4">
+                        Cada música sai com o pirata novo na frente e o antigo no verso.
+                      </p>
+                    </ChoiceGroup>
+                  </div>
+                )}
+                {instrument === "trompete" && awaitingConversion && (
+                  <div className="score-card-details print-settings-fallback text-muted small">
+                    O verso com o pirata antigo fica disponível depois da conversão para o pirata novo.
+                  </div>
+                )}
                 {fallback && extra > 0 && (
                   <div className="score-card-details print-settings-fallback">
                     <Checkbox
@@ -237,7 +265,9 @@ export function SongbookPrintSettingsSectionView({
               <Form.Check
                 type="switch"
                 id="back-number"
-                label="Página de número no verso"
+                label={stats.some(({ instrument }) => instrument === "trompete") && trumpetBack === "legacy"
+                  ? "Página de número no verso dos outros instrumentos"
+                  : "Página de número no verso"}
                 checked={draft.backSheetPageNumber}
                 disabled={saving}
                 onChange={(e) => setDraft((d) => ({ ...d, backSheetPageNumber: e.target.checked }))}

@@ -126,6 +126,33 @@ export const SaveSettings: Story = {
     await expect(section.getByRole("button", { name: "Salvar" })).toBeDisabled();
   },
 };
+/** Before the conversion, the trumpet card says when the old pirata can go on the back (029). */
+export const TrumpetBackBeforeConversion: Story = {
+  play: async () => {
+    const section = await settings();
+    await expect(section.getByText("O verso com o pirata antigo fica disponível depois da conversão para o pirata novo.")).toBeVisible();
+    await expect(section.queryByRole("radio", { name: /Pirata antigo/ })).toBeNull();
+  },
+};
+/** A converted songbook chooses the trumpet's back page and saves it with the version (029). */
+export const TrumpetBackLegacy: Story = {
+  args: { revision: { ...bookRevision, covers, fingeringBaseRevisionId: "book-revision-1" } },
+  play: async ({ args }) => {
+    const section = await settings();
+    await expect(section.getByRole("radio", { name: "Página de número" })).toBeChecked();
+    await expect(section.getByRole("checkbox", { name: "Página de número no verso" })).toBeInTheDocument();
+    await userEvent.click(section.getByRole("radio", { name: /Pirata antigo/ }));
+    await expect(section.getByRole("radio", { name: /Pirata antigo/ })).toHaveAccessibleDescription(
+      "Cada música sai com o pirata novo na frente e o antigo no verso.");
+    await expect(section.getByRole("checkbox", { name: "Página de número no verso dos outros instrumentos" })).toBeInTheDocument();
+    await userEvent.click(section.getByRole("button", { name: "Salvar" }));
+    await expect(args.services.saveSongbookPrintSettings).toHaveBeenCalledWith(
+      songbook,
+      { fallbacks: [], backSheetPageNumber: false, antiAssedioPages: false, trumpetBack: "legacy" },
+      user.uid,
+    );
+  },
+};
 export const SavedSettings: Story = {
   args: { revision: { ...bookRevision, covers, print: { fallbacks: ["tuba"], backSheetPageNumber: true, antiAssedioPages: false } } },
   play: async () => {

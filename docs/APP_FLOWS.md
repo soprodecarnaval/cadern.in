@@ -48,7 +48,7 @@ flowchart TD
     Project -->|"Editar or create a songbook"| Edit["Edit songbook · /:slug/:songbookSlug/editar"]
     Manage -->|"abrir no leitor"| Reader
     Manage <-->|"Editar / Salvar ou Cancelar"| Edit
-    Manage -->|"Convert fingering notation · admin and browser upload only"| Manage
+    Manage -->|"Pirata banner: convert to the new pirata · admin and browser upload only"| Manage
     Manage -->|"Review a pinned score"| Review["Songbook score review · /:slug/:songbookSlug/gerenciar/partituras/:scoreId"]
     Project --> Score["Score detail · /partituras/:scoreId"]
     Score -->|"Publicar esta versão, owner only"| Score
