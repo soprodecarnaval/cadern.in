@@ -73,13 +73,54 @@ v1 do caderninho: base registrada na primeira conversão
   se não contiver digitação de pistos. Não é um instrumento selecionável no
   envio comum. **Duplicar** conserva as partes padrão e não leva a variante
   antiga nem a base de conversão.
-- **Impressão:** para Trompete, oferecer **Pirata antigo no verso** quando há a
-  variante antiga. A opção gera um PDF de frente e verso mesmo se a página de
-  número no verso estiver desativada: partitura por posição na frente, parte
-  correspondente da base atrás, no lugar da página de número. Não oferecer um
-  PDF avulso de **Trompete (pirata antigo)**. Sem essa opção, Trompete imprime
-  normalmente. Outros instrumentos mantêm o fluxo e as opções de impressão
-  atuais, incluindo a página de número no verso.
+- **Impressão:** para Trompete, escolher o **Verso das páginas** em
+  **Configurações de PDF e impressão**: **Página de número** ou **Pirata
+  antigo**. A escolha fica salva na versão do caderninho e só vale depois da
+  conversão. **Pirata antigo** gera um PDF de frente e verso mesmo se a página
+  de número no verso estiver desativada: partitura por posição na frente, parte
+  correspondente da base atrás, no lugar da página de número. Vale para o PDF
+  do leitor e para **Imprimir teste**. Não oferecer um PDF avulso de
+  **Trompete (pirata antigo)**. Outros instrumentos mantêm o fluxo e as opções
+  de impressão atuais, incluindo a página de número no verso.
+
+### Banner e configuração do verso
+
+O botão **Refazer piratas por posição** e o modal de confirmação saíram de
+**Gerenciar**. No lugar deles:
+
+```text
+antes                                   depois
+Gerenciar                               Gerenciar
+ [Refazer piratas por posição]           ┌ 🏴‍☠️ A mudança para o novo pirata é ┐
+        │                                │ totalmente automática!              │
+        ▼                                │ [Converter N músicas] [O que muda?] │
+ modal: aviso, progresso, resultado      │ progresso · Cancelar · resultado    │
+                                         └─────────────────────────────────────┘
+Imprimir teste                          Configurações de PDF e impressão
+ [x] Pirata antigo no verso              Trompete · Verso das páginas
+                                          (•) Página de número  ( ) Pirata antigo
+```
+
+- O banner aparece na versão atual de caderninhos com partes de trompete, tuba
+  ou bombardino que ainda estão no pirata antigo, para administradores e
+  editores, quando o envio pelo navegador está ativo. Editores veem o texto e
+  **Peça a um administrador do projeto para converter este caderninho.**
+- **O que muda?** abre a explicação no próprio banner: tabela de pistos e
+  posições, o que muda e o que não muda, o que continua disponível, a nova
+  versão (e que ela fica pública se o caderninho estiver publicado), o tempo
+  estimado e o link para o
+  [artigo](../../../src/articles.ts) `/artigos/novo-pirata-trompete`.
+- **Converter N músicas** começa direto, sem modal: progresso, **Cancelar**,
+  erros e resultado ficam no banner.
+- Depois da conversão, o cabeçalho mostra o selo **🏴‍☠️ pirata novo**. Se
+  músicas forem adicionadas depois, o banner volta listando as que ainda estão
+  com o pirata antigo.
+- Uma nova rodada converte só as músicas pendentes (sem `positionConversion`
+  nem parte com `legacyTrumpet`). Reconverter tudo continua possível pela opção
+  `redo` de `convertSongbook`, sem interface.
+- Músicas com pistos sem marca de digitação verificada (falso positivo) ficam
+  fora desta etapa.
+- O artigo passou a citar tuba e bombardino; o título continua o mesmo.
 
 ### Plano revisto sobre `main` em `e2e05ad3`
 
