@@ -14,9 +14,12 @@
 //   + wStyle × house-style penalty (below the staff, fingering off its note)
 //   + wPref × learned preference (046, when given)
 //
-// Fingerings never move: the other markings move off them, and a fingering collision nothing else
-// can clear is left as it is (unresolved, for the person to see).
-import { BELOW_STAFF_PENALTY, COLLISION_CONSTANTS, MARKING_DEFAULTS, RESOLUTION_ORDER, type CollisionConstants, type MarkingDefaults } from "./collisionConstants";
+// Fingerings never move: the other markings move off them (voltas, rehearsal marks, segno and coda
+// may rise further for that), and a fingering collision nothing else can clear is left as it is
+// (unresolved, for the person to see), unless it is with something a digit may touch
+// (ACCEPTED_WITH_FINGERING).
+import {
+  ACCEPTED_WITH_FINGERING, BELOW_STAFF_PENALTY, COLLISION_CONSTANTS, MARKING_DEFAULTS, RAISED_OVER_FINGERINGS, RESOLUTION_ORDER, type CollisionConstants, type MarkingDefaults } from "./collisionConstants";
 import { BENIGN_PAIRS, overlapsOf, trimOf, TRIM_TOLERANCE_MM, type Box, type PageGeometry, type StaffLines } from "./geometry";
 
 export type Shift = { dx: number; dy: number };
@@ -99,9 +102,17 @@ export function collisionsOf(geometry: PageGeometry, constants: CollisionConstan
   return overlapsOf(geometry).filter((overlap) => overlap.area >= constants.minAreaSp2);
 }
 
-/** What remains after the moves: every collision, and every marking still outside the page. */
+/** Whether a collision is one a fingering may have (ACCEPTED_WITH_FINGERING). */
+const accepted = (a: Box, b: Box) =>
+  (a.class === "fing" && ACCEPTED_WITH_FINGERING.includes(b.class)) || (b.class === "fing" && ACCEPTED_WITH_FINGERING.includes(a.class));
+
+/**
+ * What remains after the moves: every collision but those a fingering may have, and every marking
+ * still outside the page.
+ */
 export function unresolvedOf(geometry: PageGeometry, constants: CollisionConstants = COLLISION_CONSTANTS): UnresolvedBox[] {
   const unresolved: UnresolvedBox[] = collisionsOf(geometry, constants)
+    .filter(({ a, b }) => !accepted(a, b))
     .map(({ a, b }) => ({ box: a, with: b, reason: b.movable ? "marking" : "fixed" }));
   const trim = trimOf(geometry);
   const outside = new Set<Box>();
@@ -179,6 +190,9 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     const ys = Math.round(constants.maxDySp / constants.stepSp);
     const xs = Math.round(constants.maxDxSp / constants.stepSp);
     const dys = Array.from({ length: 2 * ys + 1 }, (_, i) => (i - ys) * step);
+    if (RAISED_OVER_FINGERINGS.includes(box.class)) {
+      for (let k = ys + 1; k <= Math.round(constants.maxRiseSp / constants.stepSp); k++) {dys.push(-k * step);}
+    }
     // A volta marks its measures: it only moves up or down (or back inside the page).
     const dxs = box.class === "ending" ? [0] : Array.from({ length: 2 * xs + 1 }, (_, i) => (i - xs) * step);
     // The moves that bring a marking across a side back inside, with a margin.
@@ -230,6 +244,9 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     const next = systems[box.system + 1];
     const originalY = centerY(box);
     const aboveSystem = previous && system ? Math.min(originalY, (previous.bottom + system.top) / 2) : -Infinity;
+    // A marking that rises over the fingerings may pass the middle, up to a staff space below the system above.
+    const raised = RAISED_OVER_FINGERINGS.includes(box.class);
+    const ceiling = previous && system ? Math.min(box.y, previous.bottom + sp) : -Infinity;
     const belowSystem = next && system ? Math.max(originalY, (system.bottom + next.top) / 2) : Infinity;
     const staff = ownStaff(box);
     const fallbackBelow = BELOW_STAFF_PENALTY[box.class] ?? 0;
@@ -237,7 +254,7 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
 
     return (shift: Shift): Scored | null => {
       const rect = at(box, shift);
-      if (outside(rect) || centerY(rect) < aboveSystem || centerY(rect) > belowSystem) {return null;}
+      if (outside(rect) || (raised ? rect.y < ceiling : centerY(rect) < aboveSystem) || centerY(rect) > belowSystem) {return null;}
       let touch = 0;
       for (const other of nearFixed) {
         if (!touches(rect, other)) {continue;}
@@ -347,7 +364,8 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
           let cost = 0;
           for (const [index, shift] of row.entries()) {
             const candidate = scores[index](shift);
-            cost += candidate && (crowded || candidate.clean) && Math.abs(shift.dy) <= constants.maxDySp * sp ? candidate.cost : Infinity;
+            const within = shift.dy <= constants.maxDySp * sp && -shift.dy <= Math.max(constants.maxDySp, constants.maxRiseSp) * sp;
+            cost += candidate && (crowded || candidate.clean) && within ? candidate.cost : Infinity;
           }
           if (Number.isFinite(cost) && (!best || cost < best.cost)) {best = { row, cost };}
         }
@@ -416,7 +434,7 @@ export function resolveCollisions(geometry: PageGeometry, options: ResolveOption
     unresolved,
     fingeringsUnresolved: unresolved.filter(({ box, with: other }) => box.class === "fing" || other?.class === "fing").length,
     before: collisionsOf(geometry, constants).length,
-    after: unresolved.filter(({ reason }) => reason !== "outside").length,
+    after: collisionsOf(after, constants).length,
   };
 }
 

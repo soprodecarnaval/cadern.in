@@ -84,6 +84,11 @@ export type SmartFormattingPartResult = {
     fingering?: { size?: number };
     /** The horizontal spacing the sizes were found with, when the part's own fit no staff size (043). */
     spacing?: { linear?: number; nonLinear?: number };
+    /**
+     * Systems on the page: one more than the spacing gives when that still fits at the same sizes
+     * (task 033), or the count the spacing gives when the part had one set. Absent otherwise.
+     */
+    systemsPerPage?: number;
   };
   /**
    * Marking moves per page (044). Each listed page has its existing positions replaced by these

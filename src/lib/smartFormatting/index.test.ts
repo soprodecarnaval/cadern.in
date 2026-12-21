@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Part, ScoreSession, SheetLayout, SheetMeasure } from "../browserScore/types";
 import { DEFAULT_FORMATTING_PROFILE, type FormattingProfile } from "../../../types/formattingProfile";
 import { SIZING_CONSTANTS } from "./sizingConstants";
-import { SMART_FORMATTING_VERSION, escalationSizes, partResult, profileWithSmartFormatting, runSmartFormatting, withPartFormatting, type SmartFormattingProgress } from ".";
+import { SMART_FORMATTING_VERSION, escalationSizes, extraSystem, partResult, profileWithSmartFormatting, runSmartFormatting, withPartFormatting, type SmartFormattingProgress } from ".";
 
 const part = (ordinal: number, name: string) => ({ part: { id: `p${ordinal}`, ordinal, name } as Part, instrument: "tuba" as const });
 // A page with nothing on it: nothing crosses any side.
@@ -158,12 +158,56 @@ describe("partResult", () => {
 
   it("reports the sides as the collision search left them", () => {
     const crossing = { ...sizes, trim: { top: 0, bottom: 0, left: 0, right: 1 } };
-    expect(partResult(3, crossing, given, { top: 0, bottom: 0, left: 0, right: 0 }).warnings).toEqual([]);
+    expect(partResult(3, crossing, given, { trim: { top: 0, bottom: 0, left: 0, right: 0 } }).warnings).toEqual([]);
   });
 
   it("writes a tightened spacing", () => {
     const tight = { spacingLinear: 0.15, spacingNonLinear: 0.55 };
     expect(partResult(3, { ...sizes, spacing: tight }, given).formatting).toEqual({ staffSize: 1.75, fingering: { size: 1.4 }, spacing: { linear: 0.15, nonLinear: 0.55 } });
+  });
+
+  it("writes the number of systems the part is drawn with", () => {
+    expect(partResult(3, sizes, given, { systems: 4 }).formatting).toEqual({ staffSize: 1.75, fingering: { size: 1.4 }, systemsPerPage: 4 });
+    expect(partResult(3, sizes, given).formatting).not.toHaveProperty("systemsPerPage");
+  });
+});
+
+describe("extraSystem", () => {
+  const parse = (svg: string) => new DOMParser().parseFromString(svg, "image/svg+xml") as unknown as Document;
+  /** A page with `count` empty systems (nothing crosses a side). */
+  const measured = (count: number, pageCount = 1): SheetMeasure => ({
+    pageCount, staffSpaceMm: 1.8, fingeringScale: 1, fingered: true,
+    page: { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><svg class="definition-scale" viewBox="0 0 10000 5000">${
+      Array.from({ length: count }, (_, i) => `<g id="s${i}" class="system"/>`).join("")}</svg></svg>`, fingerings: [] },
+  });
+  const tuba = { ordinal: 2, name: "Tuba" };
+  const fixedCount = { ...DEFAULT_FORMATTING_PROFILE, parts: { "#2": { systemsPerPage: 5 } } };
+
+  it("takes one more system when it still fits one page", async () => {
+    const more = measured(4);
+    const withSystems = vi.fn((count: number) => Promise.resolve(count === 4 ? more : measured(count, 2)));
+    expect(await extraSystem(DEFAULT_FORMATTING_PROFILE, tuba, measured(3), withSystems, parse)).toEqual({ systems: 4, measure: more });
+    expect(withSystems).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the count the spacing gives when one more does not fit, writing it only over a count set", async () => {
+    const natural = measured(3);
+    const overflowing = () => Promise.resolve({ ...measured(4, 2), page: undefined });
+    expect(await extraSystem(DEFAULT_FORMATTING_PROFILE, tuba, natural, overflowing, parse)).toEqual({ systems: undefined, measure: natural });
+    expect(await extraSystem(fixedCount, tuba, natural, overflowing, parse)).toEqual({ systems: 3, measure: natural });
+  });
+
+  it("does not take a count the renderer could not draw (more systems than measures)", async () => {
+    const natural = measured(3);
+    expect(await extraSystem(DEFAULT_FORMATTING_PROFILE, tuba, natural, () => Promise.resolve(measured(3)), parse))
+      .toEqual({ systems: undefined, measure: natural });
+  });
+
+  it("tries nothing for a part that does not fit one page", async () => {
+    const withSystems = vi.fn(() => Promise.resolve(measured(4)));
+    const natural = measured(5, 2);
+    expect(await extraSystem(fixedCount, tuba, natural, withSystems, parse)).toEqual({ systems: undefined, measure: natural });
+    expect(withSystems).not.toHaveBeenCalled();
   });
 });
 
@@ -211,6 +255,12 @@ describe("profileWithSmartFormatting", () => {
     parts: [{ ordinal: 1, formatting: { staffSize: 1.8 }, pages: [{ page: 1, svg: page, moves: [{ id: "a", x: 0, y: -3 }] }], unresolved: [], warnings }],
   });
   const laterPage = { target: { id: "b" }, identity: "page 2", x: 0, y: -1 };
+
+  it("writes the number of systems", () => {
+    const run = result();
+    const withSystems = { ...run, parts: [{ ...run.parts[0], formatting: { staffSize: 1.8, systemsPerPage: 4 } }] };
+    expect(profileWithSmartFormatting(DEFAULT_FORMATTING_PROFILE, withSystems, [part]).parts?.["#1"]).toMatchObject({ staffSize: 1.8, systemsPerPage: 4 });
+  });
 
   it("writes the sizes and page-1 moves and records the run", () => {
     const profile = profileWithSmartFormatting(DEFAULT_FORMATTING_PROFILE, result(), [part]);

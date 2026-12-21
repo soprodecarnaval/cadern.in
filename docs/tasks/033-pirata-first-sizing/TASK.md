@@ -64,9 +64,60 @@ Problemas vistos nas páginas:
 - Mais números batem em marcações, como o número da casa de repetição
   (Descobridos dos Sete Mares, tuba).
 
+## Avaliação das colisões
+
+Com as colisões marcadas na página 1 das 18 partes com colisão não resolvida
+(dígitos primeiro), ficou combinado:
+
+| parte | avaliação |
+|---|---|
+| Haja Amor, pete | colisão aceitável; a casa de repetição poderia subir |
+| Andança, pete pirata | ficaria bem melhor com 4 linhas em vez de 3; subir as casas de repetição |
+| Andança, tuba | colisão aceitável; 4 linhas ficaria melhor |
+| Descobridos dos Sete Mares, pete pirata | números encostados aceitáveis; subir o «C»; talvez 4 linhas |
+| Descobridos dos Sete Mares, tuba | números sobre acentos aceitáveis; subir a casa de repetição |
+| Maria Maria, trompete | subir a casa de repetição |
+
+Uma tentativa intermediária (espaço mínimo entre números e escalada só da
+escala até 1,05) resolvia as colisões diminuindo os números e as pautas, e
+foi descartada.
+
+## Regras combinadas
+
+- **Colisões aceitas.** Número sobre acento, acidente ou outro número não
+  conta como colisão não resolvida: não gera aviso nem diminui o tamanho.
+  A métrica de colisões do corpus continua contando.
+- **Marcações sobem.** Casas de repetição, letras de ensaio, segno e coda
+  podem subir até 6 espaços de pauta (as outras marcações, 3), passando do
+  meio entre os sistemas, até um espaço abaixo da pauta do sistema de cima.
+  Os números nunca se movem.
+- **Uma linha a mais quando cabe.** Escolhidos os tamanhos, a parte é medida
+  com um sistema a mais (compassos distribuídos por igual). Fica com ele se
+  ainda couber em uma página, sem cortes, **nos mesmos tamanhos**; uma linha
+  a mais nunca custa pauta nem número. A busca de tamanhos mede com o número
+  de sistemas que o espaçamento dá, e o ajuste grava `systemsPerPage` na parte
+  quando acrescenta a linha (ou quando a parte já tinha um número fixo).
+- A escalada (números menores, depois pauta menor) só roda para colisões que
+  restam com marcações, pela regra de antes (no máximo 2 tentativas).
+
+## Resultados com as regras (mesma amostra, mesma sessão)
+
+| | dígitos primeiro | com as regras |
+|---|---|---|
+| altura dos números (mediana) | 4,13 mm | 4,22 mm |
+| partes com colisão não resolvida | 18 de 34 | 0 de 34 |
+| partes com uma linha a mais | — | 1 (Andança, pete pirata: 3 → 4) |
+| tempo, 2 motores | 43,0 s | 41,4 s |
+
+Os tempos desta sessão são mais altos que os da tabela anterior para o mesmo
+código (máquina mais carregada); só valem comparados entre si.
+
+Andança (tuba) e Descobridos dos Sete Mares (pete pirata) continuam com 3
+linhas: a quarta só caberia com pauta menor.
+
 ## Próximos passos
 
-A combinar.
+- Conferir as páginas da amostra e gerar localmente.
 
 ## Validação
 

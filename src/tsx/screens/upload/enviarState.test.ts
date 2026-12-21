@@ -257,6 +257,11 @@ describe("smart formatting (041)", () => {
     expect(formattingOf(applied.profile, rows[0])).toMatchObject({ staffSize: 1.1, spacing: { linear: 0.15, nonLinear: 0.55 } });
   });
 
+  it("writes the number of systems the part is drawn with", () => {
+    const applied = applySmartFormatting(fresh, result([adjusted(1, { formatting: { staffSize: 1.8, systemsPerPage: 4 } })]));
+    expect(formattingOf(applied.profile, rows[0])).toMatchObject({ staffSize: 1.8, systemsPerPage: 4 });
+  });
+
   it("records nothing when the run changes nothing", () => {
     const before = { ...fresh, profile: withFormatting(fresh.profile, rows[0], { staffSize: 1.8, fingering: { size: 0.9 } }) };
     const applied = applySmartFormatting(before, result([
