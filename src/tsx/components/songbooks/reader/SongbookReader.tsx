@@ -1,6 +1,7 @@
 import { Select } from "../../../atoms/Select";
 import { Modal } from "../../../atoms/Modal";
 import { Button } from "../../../atoms/Button";
+import { Link } from "../../../atoms/Link";
 import {
   useCallback,
   useEffect,
@@ -163,6 +164,7 @@ export function SongbookReader({
   items,
   fingeringOrigin,
   actions,
+  pdfUrls,
   onDownloadPdf,
   MidiPlayer,
 }: {
@@ -172,7 +174,8 @@ export function SongbookReader({
   fingeringOrigin?: FingeringOrigin;
   // Shown above the index title, e.g. the breadcrumb.
   actions?: ReactNode;
-  // Builds and downloads the songbook's PDF for one instrument.
+  // Published PDFs are direct links. Drafts and legacy books print locally.
+  pdfUrls?: Partial<Record<Instrument, string>>;
   onDownloadPdf?: (instrument: Instrument) => Promise<void>;
   // Plays the open part from the top bar; without it there is no audio.
   MidiPlayer?: ComponentType<MidiPlayerProps>;
@@ -578,7 +581,19 @@ export function SongbookReader({
       setPdfBusy(false);
     }
   };
-  const pdfButton = onDownloadPdf && instrument && instrument !== LEGACY_TRUMPET && (
+  const storedPdf = instrument && instrument !== LEGACY_TRUMPET && pdfUrls?.[instrument];
+  const pdfButton = instrument && storedPdf ? (
+    <Link
+      to={storedPdf}
+      reloadDocument
+      download
+      size="sm"
+      className="reader-pdf"
+      aria-label={`Baixar PDF de ${instrumentLabel(instrument)}`}
+    >
+      <BsDownload aria-hidden /> PDF
+    </Link>
+  ) : onDownloadPdf && instrument && instrument !== LEGACY_TRUMPET && (
     <Button
       size="sm"
       variant="secondary"

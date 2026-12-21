@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { randomCoverUrl, representativeCoverUrl, saveSongbookCovers } from "./songbookCovers";
+import { randomCoverUrl, representativeCoverUrl, saveSongbookCovers, withCovers } from "./songbookCovers";
 import { createSongbookRevision, getSongbookRevision, type WithId } from "./db";
 import { ref, uploadBytes } from "firebase/storage";
 import type { User } from "firebase/auth";
@@ -32,6 +32,16 @@ beforeEach(() => {
 });
 
 const file = (name: string, type = "image/png") => new File(["x"], name, { type });
+
+it("loads the library cover from the published version, not the new draft", async () => {
+  const book = {
+    id: "acervo~carnaval", currentRevisionId: "r2", isPublished: true,
+    publication: { revisionId: "r1", revisionNumber: 1 },
+  } as WithId<SongbookDoc>;
+  vi.mocked(getSongbookRevision).mockResolvedValueOnce(null);
+  await withCovers(book);
+  expect(getSongbookRevision).toHaveBeenCalledWith(book.id, "r1");
+});
 
 describe("project-scoped cover uploads", () => {
   it("stores new covers in the project namespace and preserves existing legacy covers", async () => {

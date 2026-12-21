@@ -37,9 +37,9 @@ export const OwnerDetails: Story = {
     await expect(await canvas.findByRole("button", { name: "Editar" })).toBeVisible();
     // Duplicar, Editar, Publicar/Despublicar, in that order; no Enviar partitura.
     const actions = canvas.getByRole("button", { name: "Editar" }).parentElement!;
-    await expect([...actions.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Duplicar", "Editar", "Despublicar"]);
+    await expect([...actions.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Duplicar", "Editar", "Despublicar v2"]);
     await expect(canvas.queryByRole("link", { name: "Enviar partitura" })).toBeNull();
-    await expect(canvas.getByRole("link", { name: "abrir no leitor" })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: "Versão publicada: v2" })).toBeVisible();
   },
 };
 const renameSongbook = fn(() => Promise.resolve());
@@ -151,7 +151,7 @@ export const EditorNoSendWithoutFlag: Story = {
     await canvas.findByRole("button", { name: "Salvar versão" });
     // Print settings live in Gerenciar; no links while editing.
     await expect(canvas.queryByRole("region", { name: "Configurações de PDF e impressão" })).toBeNull();
-    await expect(canvas.queryByRole("link", { name: "abrir no leitor" })).toBeNull();
+    await expect(canvas.queryByRole("link", { name: /Prévia da/ })).toBeNull();
     await expect(canvas.queryByRole("link", { name: "Enviar partitura" })).toBeNull();
   },
 };
@@ -161,7 +161,7 @@ export const EditorRoleNoPrintSettings: Story = {
   parameters: { route: "/bloco-exemplo/carnaval/editar" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(/versão #/)).toBeVisible();
+    await expect(await canvas.findByRole("link", { name: "Prévia da v2" })).toBeVisible();
     await expect(canvas.queryByRole("region", { name: "Configurações de PDF e impressão" })).toBeNull();
   },
 };
@@ -190,15 +190,116 @@ export const NotFound: Story = {
     },
   },
 };
-export const Unpublished: Story = {
-  args: {
-    services: {
-      ...services,
-      generateSongbookPdfs: generate,
-      getSongbook: () => Promise.resolve({ ...songbook, isPublished: false }),
-    },
+const draft = {
+  ...services,
+  getSongbook: () => Promise.resolve({ ...songbook, isPublished: false }),
+  generateSongbookPdfs: generate,
+};
+
+export const Unpublished: Story = { args: { services: draft } };
+
+const newerDraft = {
+  ...draft,
+  getSongbook: () => Promise.resolve({
+    ...songbook,
+    publication: { revisionId: "book-revision-1", revisionNumber: 1, urls: { flauta: "https://example.com/v1.pdf" } },
+  }),
+};
+
+export const NewerDraft: Story = {
+  args: { services: newerDraft },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("link", { name: "Versão publicada: v1" }))
+      .toHaveAttribute("href", "/bloco-exemplo/carnaval");
+    await expect(canvas.getByRole("link", { name: "Prévia da v2" }))
+      .toHaveAttribute("href", "/bloco-exemplo/carnaval?versao=book-revision-2");
+    await expect(canvas.getByRole("button", { name: "Publicar v2" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Despublicar v1" })).toBeVisible();
+    await expect(await canvas.findByRole("link", { name: /v1 Publicada/ })).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /v2 Mais recente/ })).toBeVisible();
   },
 };
+
+export const UnpublishPrevious: Story = {
+  args: { services: { ...newerDraft, unpublishSongbook: fn() } },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Despublicar v1" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Despublicar v1?" }));
+    await expect(args.services.unpublishSongbook).not.toHaveBeenCalled();
+    await userEvent.click(dialog.getByRole("button", { name: "Despublicar v1" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expect(args.services.unpublishSongbook).toHaveBeenCalledOnce();
+    await expect(canvas.getByText("não publicado")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Publicar v2" })).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: /Versão publicada/ })).toBeNull();
+  },
+};
+
+async function confirmPublication(canvasElement: HTMLElement) {
+  await userEvent.click(await within(canvasElement).findByRole("button", { name: "Publicar v2" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Publicar v2?" }));
+  await userEvent.click(dialog.getByRole("button", { name: "Publicar v2" }));
+}
+
+export const PublishConfirmation: Story = {
+  args: { services: { ...newerDraft, generateSongbookPdfs: fn(generate) } },
+  play: async ({ args, canvasElement }) => {
+    const button = await within(canvasElement).findByRole("button", { name: "Publicar v2" });
+    await userEvent.click(button);
+    const dialog = within(await screen.findByRole("dialog", { name: "Publicar v2?" }));
+    await expect(dialog.getByText(/substituir a v1/)).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await expect(args.services.generateSongbookPdfs).not.toHaveBeenCalled();
+    await userEvent.click(button);
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "Publicar v2?" })).toBeVisible());
+  },
+};
+
+export const PublishGenerating: Story = {
+  args: { services: { ...draft, generateSongbookPdfs: ({ onStart }) => {
+    onStart?.("flauta");
+    return new Promise<void>(() => undefined);
+  } } },
+  play: async ({ canvasElement }) => {
+    await confirmPublication(canvasElement);
+    await waitFor(() => expect(screen.getByText("Gerando PDF…")).toBeVisible());
+  },
+};
+
+export const PublishUploading: Story = {
+  args: { services: { ...draft, uploadSongbookPdf: (_book, _id, _instrument, _pdf, progress) => {
+    progress(62);
+    return new Promise<string>(() => undefined);
+  } } },
+  play: async ({ canvasElement }) => {
+    await confirmPublication(canvasElement);
+    await userEvent.keyboard("{Escape}");
+    await expect(await screen.findByRole("progressbar")).toHaveValue(62);
+    await expect(within(screen.getByRole("dialog")).queryByRole("button", { name: "Publicar v2" })).toBeNull();
+  },
+};
+
+const uploadPdf = fn(services.uploadSongbookPdf);
+export const PublishRetry: Story = {
+  args: { services: { ...newerDraft, uploadSongbookPdf: uploadPdf, finishSongbookPublication: fn() } },
+  play: async ({ canvasElement, args }) => {
+    uploadPdf.mockRejectedValueOnce(new Error("Upload failed"));
+    await confirmPublication(canvasElement);
+    await expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível publicar");
+    await expect(args.services.finishSongbookPublication).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "v2 publicada" }));
+    await expect(dialog.getByRole("link", { name: "Abrir caderninho" })).toHaveAttribute("href", "/bloco-exemplo/carnaval");
+    await expect(dialog.getByRole("link", { name: "Flauta" })).toHaveAttribute("href", "https://example.com/flauta.pdf");
+    await expect(args.services.finishSongbookPublication).toHaveBeenCalledOnce();
+    await expect(within(canvasElement).getByText("Versão publicada: v2")).toBeInTheDocument();
+    await expect(within(canvasElement).queryByText("Publicar v2")).toBeNull();
+  },
+};
+
 export const OlderRevision: Story = {
   args: {
     services: {

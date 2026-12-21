@@ -1,5 +1,5 @@
 import { Page } from "../../../atoms/Page";
-import { printOptions } from "../../../../lib/songbookPrint";
+import { printOptions, publishedPdfUrls } from "../../../../lib/songbookPrint";
 import { useEffect, useState } from "react";
 import { Alert, Spinner } from "react-bootstrap";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -7,7 +7,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import type { WithId } from "../../../../lib/db";
 import type { SongbookDoc, SongbookRevisionDoc } from "../../../../../types/docs";
 import type { NumberedSongbookItemViewModel } from "../../../../../types/viewModels";
-import { fromSongbookRevision } from "../../../../lib/songbook";
+import { fromSongbookRevision, publishedSongbookRevisionId, readerRevisionId } from "../../../../lib/songbook";
 import { buildSongbookSections } from "../../../../lib/pdfGeneration";
 import { isReviewer, type Role } from "../../../../lib/roles";
 import { Badge } from "../../../atoms/Badge";
@@ -41,7 +41,7 @@ async function load(
   const revision = await services
     .getSongbookRevision(
       songbook.id,
-      (member ? revisionId : null) ?? songbook.currentRevisionId,
+      (member ? revisionId : null) ?? readerRevisionId(songbook),
     )
     .catch(() => null);
   if (!revision) {
@@ -55,7 +55,7 @@ async function load(
 }
 
 /**
- * Public reader for a published songbook: its current revision only, no
+ * Public reader for a published songbook: its published revision only, no
  * review history (008). For reading only: editing, managing and duplicating
  * are on the project's page and in the member workspace (/gerenciar).
  */
@@ -117,6 +117,8 @@ export function SongbookPageView({
   }
 
   const { songbook, revision, items } = loaded;
+  const isPublic = revision.id === publishedSongbookRevisionId(songbook);
+  const pdfUrls = publishedPdfUrls(songbook, revision.id);
   const actions = (
     <ProjectBreadcrumb
       member={member}
@@ -130,7 +132,8 @@ export function SongbookPageView({
       badges={
         <>
           {!songbook.isPublished && <Badge variant="muted">não publicado</Badge>}
-          {revision.id !== songbook.currentRevisionId && (
+          {!isPublic && songbook.isPublished && <Badge variant="muted">prévia da v{revision.revisionNumber}</Badge>}
+          {!isPublic && revision.id !== songbook.currentRevisionId && (
             <Badge variant="accent">versão antiga</Badge>
           )}
         </>
@@ -138,7 +141,8 @@ export function SongbookPageView({
       items={items}
       fingeringOrigin={revision.fingeringBaseRevisionId ? { songbookId: songbook.id, baseRevisionId: revision.fingeringBaseRevisionId } : undefined}
       actions={actions}
-      onDownloadPdf={(instrument) =>
+      pdfUrls={pdfUrls}
+      onDownloadPdf={pdfUrls ? undefined : (instrument) =>
         services.generateSongbookPdfs({
           sections: buildSongbookSections(items),
           instruments: [instrument],

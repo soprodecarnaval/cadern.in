@@ -274,7 +274,9 @@ export const services = {
   cancelProjectInvitation: resolve,
   softDeleteProject: resolve,
   softDeleteScore: resolve,
-  setSongbookPublished: resolve,
+  unpublishSongbook: resolve,
+  finishSongbookPublication: resolve,
+  uploadSongbookPdf: () => Promise.resolve("https://example.com/flauta.pdf"),
   setScoreDirectPublish: resolve,
   renameSongbook: resolve,
   softDeleteSongbook: resolve,
@@ -312,14 +314,14 @@ export const storage = {
   markPendingSave: noop,
   takePendingSave: () => false,
 };
-export const generate = (
+export const generate = async (
   options: import("../../src/lib/generateSongbookPdfs").GenerateSongbookPdfsOptions,
 ) => {
-  options.instruments.forEach((instrument, i) => {
+  for (const [i, instrument] of options.instruments.entries()) {
     options.onStart?.(instrument);
+    await options.onPdf?.(instrument, new Blob(["PDF"], { type: "application/pdf" }));
     options.onComplete?.(instrument, i, options.instruments.length);
-  });
-  return Promise.resolve();
+  }
 };
 export function ScreenCard(props: ScoreCardProps) {
   return (

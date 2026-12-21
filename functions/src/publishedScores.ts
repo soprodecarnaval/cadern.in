@@ -40,6 +40,12 @@ interface SongbookPins {
   projectId: string;
 }
 
+// Before separate drafts, a published book always exposed its current
+// revision. The first edit of those books preserves that id in publication.
+const publicRevision = (book?: DocumentData): string | undefined =>
+  book?.isPublished === true && !book.deletedAt ?
+    book.publication?.revisionId ?? book.currentRevisionId : undefined;
+
 /**
  * Reads shared across one recompute, so a songbook or project consulted for
  * many scores is fetched once.
@@ -68,7 +74,7 @@ class Lookups {
   }
 
   /**
-   * A songbook's current pins, if it is published, live and in a live
+   * A songbook's public pins, if it is published, live and in a live
    * project; `null` otherwise.
    * @param {string} songbookId The songbook.
    * @return {Promise<SongbookPins | null>} Its pins, or null.
@@ -90,13 +96,13 @@ class Lookups {
   ): Promise<SongbookPins | null> {
     const songbook = await this.db.collection("songbooks").doc(songbookId)
       .get();
-    if (!songbook.exists || songbook.get("isPublished") !== true ||
-        songbook.get("deletedAt") ||
+    const revisionId = publicRevision(songbook.data());
+    if (!revisionId ||
         !(await this.projectAlive(songbook.get("projectId")))) {
       return null;
     }
     const revision = await songbook.ref.collection("songbookRevisions")
-      .doc(songbook.get("currentRevisionId")).get();
+      .doc(revisionId).get();
     if (!revision.exists) {
       return null;
     }
@@ -116,7 +122,7 @@ const sameMarker = (a: PublishedMarker | null, b: PublishedMarker | null) =>
  * Recomputes `published` for the given scores (collab-flow §2.2.1). A score's
  * candidates are the songbooks its marker already lists plus `extra`; it is
  * published by those that are published, live, in a live project and pin it
- * in their current revision. The most recently created of those revisions
+ * in their public revision. The most recently created of those revisions
  * names the published version. Deleted scores, or scores of deleted projects,
  * are never published. Only changed markers are written.
  * @param {Firestore} db The database.
@@ -276,13 +282,14 @@ export async function onSongbookWritten(
   before: DocumentData | undefined,
   after: DocumentData | undefined,
 ): Promise<MarkerChange[]> {
-  if (before && after && !deletionChanged(before, after) &&
-      !changed(before, after, ["currentRevisionId", "isPublished"])) {
+  const previous = publicRevision(before);
+  const next = publicRevision(after);
+  if (previous === next) {
     return [];
   }
   const scoreIds = [
-    ...await pinnedScoreIds(db, songbookId, before?.currentRevisionId),
-    ...await pinnedScoreIds(db, songbookId, after?.currentRevisionId),
+    ...await pinnedScoreIds(db, songbookId, previous),
+    ...await pinnedScoreIds(db, songbookId, next),
   ];
   return recomputePublished(db, scoreIds, { extra: () => [songbookId] });
 }
@@ -338,7 +345,7 @@ export async function onProjectWritten(
     db.collection("songbooks").where("projectId", "==", projectId).get(),
   ]);
   const pinned = await Promise.all(songbooks.docs.map((sb) =>
-    pinnedScoreIds(db, sb.id, sb.get("currentRevisionId"))));
+    pinnedScoreIds(db, sb.id, publicRevision(sb.data()))));
   const songbookIds = [
     ...songbooks.docs.map((sb) => sb.id),
     // Restored: other projects' songbooks may pin this one's scores too.
@@ -369,7 +376,7 @@ export async function rebuildPublished(
   const pinnedBy = new Map<string, string[]>();
   for (const sb of songbooks.docs) {
     for (const scoreId of
-      await pinnedScoreIds(db, sb.id, sb.get("currentRevisionId"))) {
+      await pinnedScoreIds(db, sb.id, publicRevision(sb.data()))) {
       pinnedBy.set(scoreId, [...(pinnedBy.get(scoreId) ?? []), sb.id]);
     }
   }

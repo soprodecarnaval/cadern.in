@@ -1,4 +1,5 @@
 import type {
+  SongbookDoc,
   SongbookEntry,
   SongbookRevisionContent,
   SongbookScoreEntry,
@@ -12,6 +13,16 @@ import type {
   SongbookSectionViewModel,
   SongbookItemViewModel,
 } from "../../types/viewModels";
+
+/** Older publications followed the current version until the first edit. */
+export function publishedSongbookRevisionId(book: SongbookDoc): string | undefined {
+  return book.isPublished ? book.publication?.revisionId ?? book.currentRevisionId : undefined;
+}
+
+/** The public reader, cover and print dialog agree. Members can also open drafts. */
+export function readerRevisionId(book: SongbookDoc): string {
+  return publishedSongbookRevisionId(book) ?? book.currentRevisionId;
+}
 
 // Shown under the index (PDF and web) when a saved songbook pins scores that
 // were deleted since (collab-flow §5.7).

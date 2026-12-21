@@ -1,3 +1,11 @@
+.songbook-reader-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  font-size: var(--ds-caption);
+  font-weight: var(--ds-weight-action);
+}
+
 /* A section's row in Gerenciar's list of songs: the whole row folds it. */
 .songbook-contents-section {
   display: flex;

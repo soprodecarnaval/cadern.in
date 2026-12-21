@@ -13,6 +13,7 @@ import { indexLayout } from "./lib/songbookIndexLayout";
 import { positionLegend, type LegendEntry } from "./lib/instruments/positionLegend";
 
 interface PDFBlobStream extends NodeJS.WritableStream {
+  toBlob(type: string): Blob;
   toBlobURL(type: string): string;
 }
 
@@ -91,7 +92,10 @@ const debugRect = (
   doc.save().rect(x, y, w, h).strokeColor(color).stroke().restore();
 };
 
-export const createSongBook = async (opts: CreateSongBookOptions) => {
+export const createSongBook = async (
+  opts: CreateSongBookOptions,
+  onPdf?: (pdf: Blob) => Promise<void>,
+) => {
   if (opts.trumpetDuplex) {
     if (opts.instrument !== "trompete") {throw new Error("O verso de transição é exclusivo do trompete.");}
   }
@@ -169,6 +173,9 @@ export const createSongBook = async (opts: CreateSongBookOptions) => {
 
         for (let partIdx = 0; partIdx < partsForInstrument.length; partIdx++) {
           const part = partsForInstrument[partIdx];
+          if (onPdf && !part.svg.length) {
+            throw new Error("Parte sem páginas para publicação.");
+          }
           const partLabel = isMultiPart ? `${partInstrumentLabel(part.instrument)} ${partIdx + 1}` : undefined;
           const displayNumber = isMultiPart
             ? `${songPageIndex}.${partIdx + 1}`
@@ -186,6 +193,7 @@ export const createSongBook = async (opts: CreateSongBookOptions) => {
             destId,
             title,
             opts,
+            !!onPdf || !!opts.trumpetDuplex,
           );
           pageNumber += pageCount;
           promises.push(...addSongPagePromises);
@@ -193,9 +201,11 @@ export const createSongBook = async (opts: CreateSongBookOptions) => {
       }
     }
   }
-  const nonNullPromises = promises.filter((promise) => promise !== null);
-  if (nonNullPromises.length > 0) {
-    await Promise.all(nonNullPromises);
+  await Promise.all(promises);
+  if (onPdf) {
+    const stream = await finishPdf(doc);
+    await onPdf(stream.toBlob("application/pdf"));
+  } else if (promises.length > 0) {
     await download(doc, createFileName(opts));
   }
 };
@@ -233,24 +243,26 @@ function drawCoverPage(doc: PDFKit.PDFDocument, opts: CreateSongBookOptions) {
 
 const sectionTitleOutlines = new Map<string, PDFKit.PDFOutline>();
 
-const download = (doc: PDFKit.PDFDocument, fileName: string): Promise<void> =>
+const finishPdf = (doc: PDFKit.PDFDocument): Promise<PDFBlobStream> =>
   new Promise((resolve, reject) => {
     const stream = doc.pipe(window.blobStream());
     stream.on("error", reject);
     doc.on("error", reject);
-    stream.on("finish", () => {
-      const url = stream.toBlobURL("application/pdf");
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-      resolve();
-    });
+    stream.on("finish", () => resolve(stream));
     doc.end();
   });
+
+const download = async (doc: PDFKit.PDFDocument, fileName: string) => {
+  const stream = await finishPdf(doc);
+  const url = stream.toBlobURL("application/pdf");
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+};
 
 type FooterRun = { font: "Roboto-Bold" | "Roboto-Medium"; text: string };
 
@@ -313,8 +325,8 @@ const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, foote
   let legend: LegendEntry[] = [];
   try {
     const resp = await fetch(url);
-    if (strict && !resp.ok) {throw new Error(`Não foi possível ler a página de ${footer.title}.`);}
     const svg = await resp.text();
+    if (strict && (!resp.ok || !/<svg\b/.test(svg))) {throw new Error(`Não foi possível ler a página de ${footer.title}.`);}
     legend = positionLegend(svg, footer.instrument);
     doc.switchToPage(page);
     // Saved part SVGs can run to the right edge of their viewport.
@@ -528,6 +540,7 @@ const addSongPage = async (
     trumpetDuplex,
     debugBoundingBoxes,
   }: CreateSongBookOptions,
+  strict: boolean,
 ): Promise<[number, Promise<void>[]]> => {
   const initialPage = currentPage;
   const promises: Promise<void>[] = [];
@@ -761,7 +774,7 @@ const addSongPage = async (
         pageLabel: isMultiPage ? ` · página (${svgPageIdx + 1}/${totalSvgPages})` : "",
         section: sectionTitle,
         number: displayNumber,
-      }, !!trumpetDuplex),
+      }, strict),
     );
   }
 

@@ -15,6 +15,8 @@ export interface GenerateSongbookPdfsOptions {
   antiAssedioPages: boolean;
   debugBoundingBoxes?: boolean;
   onStart?: (instrument: Instrument) => void;
+  // When publishing, upload each finished PDF instead of downloading it.
+  onPdf?: (instrument: Instrument, pdf: Blob) => Promise<void>;
   onComplete?: (instrument: Instrument, index: number, total: number) => void;
 }
 
@@ -31,6 +33,7 @@ export async function generateSongbookPdfs({
   antiAssedioPages,
   debugBoundingBoxes,
   onStart,
+  onPdf,
   onComplete,
 }: GenerateSongbookPdfsOptions): Promise<void> {
   for (let i = 0; i < instruments.length; i++) {
@@ -50,7 +53,7 @@ export async function generateSongbookPdfs({
       ...(trumpetDuplex && instrument === "trompete" ? { trumpetDuplex } : {}),
       antiAssedioPages,
       debugBoundingBoxes,
-    });
+    }, onPdf && ((pdf) => onPdf(instrument, pdf)));
 
     onComplete?.(instrument, i, instruments.length);
   }
