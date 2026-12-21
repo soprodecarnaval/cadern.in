@@ -30,7 +30,7 @@ service firebase.storage {
     // writes a fresh set, never replaces an already distributed file.
     match /projects/{projectId}/songbookPdfs/{songbookId}/{revisionId}/{publicationId}/{fileName} {
       allow get: if true;
-      allow create: if resource == null && request.auth != null && memberRole(projectId) == 'owner' &&
+      allow create: if resource == null && request.auth != null && memberRole(projectId) in ['owner', 'admin'] &&
         request.resource.contentType == 'application/pdf' && request.resource.size > 0;
     }
 

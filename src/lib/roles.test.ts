@@ -7,6 +7,7 @@ import {
   canRenameSongbook,
   canRepinSongbook,
   canDeleteScore,
+  canPublishScore,
   canGrantRole,
   canRemoveMember,
   grantableRoles,
@@ -87,17 +88,27 @@ describe("deletion", () => {
 });
 
 describe("songbooks", () => {
-  it("lets admins edit, editors re-pin, owners publish, rename and delete", () => {
+  it("lets admins edit, publish and rename, editors re-pin, owners delete", () => {
     expect(canEditSongbook("admin")).toBe(true);
     expect(canEditSongbook("editor")).toBe(false);
     expect(canRepinSongbook("editor")).toBe(true);
     expect(canRepinSongbook("reviewer")).toBe(false);
-    expect(canPublishSongbook("owner")).toBe(true);
-    expect(canPublishSongbook("admin")).toBe(false);
+    expect(
+      ["owner", "admin", "editor", "reviewer", undefined].map((r) => canPublishSongbook(r as Role)),
+    ).toEqual([true, true, false, false, false]);
+    expect(
+      ["owner", "admin", "editor", "reviewer", undefined].map((r) => canRenameSongbook(r as Role)),
+    ).toEqual([true, true, false, false, false]);
     expect(canDeleteSongbook("owner")).toBe(true);
     expect(canDeleteSongbook("admin")).toBe(false);
-    expect(canRenameSongbook("owner")).toBe(true);
-    expect(canRenameSongbook("admin")).toBe(false);
+  });
+});
+
+describe("scores", () => {
+  it("lets admins publish without a songbook", () => {
+    expect(
+      ["owner", "admin", "editor", "reviewer", undefined].map((r) => canPublishScore(r as Role)),
+    ).toEqual([true, true, false, false, false]);
   });
 });
 

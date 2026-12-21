@@ -529,15 +529,25 @@ describe("scores", () => {
       directPublish: { revisionId, publishedAt: serverTimestamp() },
     });
 
-    it("lets only the owner publish an existing version and withdraw it", async () => {
+    it("lets admins publish an existing version and withdraw it", async () => {
       await seedProject(testEnv());
       await seedRevision();
-      for (const uid of [ADMIN, EDITOR, REVIEWER, OUTSIDER, null]) {
+      for (const uid of [EDITOR, REVIEWER, OUTSIDER, null]) {
         await assertFails(updateDoc(ref(as(uid)), publish()));
       }
+      await assertSucceeds(updateDoc(ref(as(ADMIN)), publish()));
+      await assertFails(updateDoc(ref(as(EDITOR)), { directPublish: null }));
+      await assertSucceeds(updateDoc(ref(as(ADMIN)), { directPublish: null }));
       await assertSucceeds(updateDoc(ref(as(OWNER)), publish()));
-      await assertFails(updateDoc(ref(as(ADMIN)), { directPublish: null }));
       await assertSucceeds(updateDoc(ref(as(OWNER)), { directPublish: null }));
+    });
+
+    it("denies admins publishing in a deleted project", async () => {
+      await seedProject(testEnv());
+      await seedRevision();
+      await seed((db) => updateDoc(doc(db, "projects", PROJECT), { deletedAt: new Date() }));
+      await assertFails(updateDoc(ref(as(ADMIN)), publish()));
+      await assertFails(updateDoc(ref(as(OWNER)), publish()));
     });
 
     it("denies a missing version, a client time or extra fields", async () => {
@@ -872,7 +882,7 @@ describe("songbooks", () => {
     await assertFails(updateDoc(sbRef(db), { currentRevisionId: "r1" }));
   });
 
-  it("keeps the reader and PDF links on v1 until the owner publishes v3", async () => {
+  it("keeps the reader and PDF links on v1 until an admin publishes v3", async () => {
     await seedSongbook();
     const publish = (n: number) => ({
       isPublished: true,
@@ -886,9 +896,9 @@ describe("songbooks", () => {
     expect((await getDoc(sbRef(as(null)))).get("publication")).toEqual(publish(1).publication);
     await assertSucceeds(getDoc(revRef(as(null), "r1")));
     await assertFails(getDoc(revRef(as(null), "r3")));
-    await assertFails(updateDoc(sbRef(as(ADMIN)), publish(3)));
-    await assertFails(updateDoc(owner, publish(2)));
-    await assertSucceeds(updateDoc(owner, publish(3)));
+    await assertFails(updateDoc(sbRef(as(EDITOR)), publish(3)));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), publish(2)));
+    await assertSucceeds(updateDoc(sbRef(as(ADMIN)), publish(3)));
     await assertFails(getDoc(revRef(as(null), "r1")));
     await assertSucceeds(getDoc(revRef(as(null), "r3")));
   });
@@ -995,25 +1005,43 @@ describe("songbooks", () => {
     await assertSucceeds(list(as(REVIEWER), false));
   });
 
-  it("lets only the owner publish, rename or delete", async () => {
+  it("lets admins publish, unpublish and rename, and only the owner delete", async () => {
     await seedSongbook();
     const publication = { revisionId: "r1", revisionNumber: 1, urls: { trompete: "https://example.com/trompete.pdf" } };
     const publish = { isPublished: true, publication };
-    await assertFails(updateDoc(sbRef(as(ADMIN)), publish));
-    await assertFails(updateDoc(sbRef(as(OWNER)), { isPublished: true }));
-    await assertFails(updateDoc(sbRef(as(OWNER)), { ...publish, publication: { ...publication, revisionId: "old" } }));
-    await assertFails(updateDoc(sbRef(as(OWNER)), { ...publish, publication: { ...publication, revisionNumber: 2 } }));
-    await assertFails(updateDoc(sbRef(as(OWNER)), { ...publish, publication: { ...publication, urls: {} } }));
-    await assertSucceeds(updateDoc(sbRef(as(OWNER)), publish));
+    for (const uid of [EDITOR, REVIEWER, OUTSIDER, null]) {
+      await assertFails(updateDoc(sbRef(as(uid)), publish));
+      await assertFails(updateDoc(sbRef(as(uid)), { title: "Outro" }));
+    }
+    await assertFails(updateDoc(sbRef(as(ADMIN)), { isPublished: true }));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), { ...publish, publication: { ...publication, revisionId: "old" } }));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), { ...publish, publication: { ...publication, revisionNumber: 2 } }));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), { ...publish, publication: { ...publication, urls: {} } }));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), { ...publish, title: "Outro" }));
+    await assertSucceeds(updateDoc(sbRef(as(ADMIN)), publish));
     await assertSucceeds(getDoc(sbRef(as(null))));
-    await assertSucceeds(updateDoc(sbRef(as(OWNER)), { isPublished: false }));
+    await assertFails(updateDoc(sbRef(as(EDITOR)), { isPublished: false }));
+    await assertSucceeds(updateDoc(sbRef(as(ADMIN)), { isPublished: false }));
     await assertFails(getDoc(sbRef(as(null))));
     expect((await getDoc(sbRef(as(REVIEWER)))).get("publication")).toEqual(publication);
-    await assertFails(updateDoc(sbRef(as(ADMIN)), { title: "Outro" }));
-    await assertSucceeds(updateDoc(sbRef(as(OWNER)), { title: "Outro" }));
+    await assertSucceeds(updateDoc(sbRef(as(OWNER)), publish));
+    await assertSucceeds(updateDoc(sbRef(as(OWNER)), { isPublished: false }));
+    await assertSucceeds(updateDoc(sbRef(as(ADMIN)), { title: "Outro" }));
+    await assertSucceeds(updateDoc(sbRef(as(OWNER)), { title: "Mais outro" }));
     await assertFails(updateDoc(sbRef(as(OWNER)), { slug: "outro" }));
     await assertFails(updateDoc(sbRef(as(ADMIN)), { slug: "outro" }));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), { deletedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(sbRef(as(OWNER)), { deletedAt: serverTimestamp() }));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), publish));
     await assertFails(deleteDoc(sbRef(as(OWNER))));
+  });
+
+  it("freezes publishing and renaming in a deleted project", async () => {
+    await seedSongbook(true);
+    await seed((db) => updateDoc(doc(db, "projects", PROJECT), { deletedAt: new Date() }));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), { isPublished: false }));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), { title: "Outro" }));
+    await assertFails(updateDoc(sbRef(as(OWNER)), { isPublished: false }));
   });
 });
 

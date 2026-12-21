@@ -350,7 +350,7 @@ function AdminTable({ data, onUnpublishSongbook }: {
               <Modal.Title id="site-admin-unpublish-title">Despublicar caderninho?</Modal.Title>
             </Modal.Header>
             <Modal.Body>
-              <p>“{confirmation.name}” deixará de aparecer no site público. O conteúdo será mantido e o dono do projeto poderá publicá-lo novamente.</p>
+              <p>“{confirmation.name}” deixará de aparecer no site público. O conteúdo será mantido e os admins do projeto poderão publicá-lo novamente.</p>
               {confirmation.status === "error" && (
                 <p className="alert alert-danger mb-0" role="alert">Não foi possível despublicar. Tente novamente.</p>
               )}

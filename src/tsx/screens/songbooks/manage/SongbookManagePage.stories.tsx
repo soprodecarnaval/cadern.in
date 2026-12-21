@@ -78,14 +78,6 @@ export const RenameCancelAndEmpty: Story = {
     await expect(renameSongbook).not.toHaveBeenCalled();
   },
 };
-export const AdminNoRename: Story = {
-  args: { role: "admin" },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole("button", { name: "Editar" })).toBeVisible();
-    await expect(canvas.queryByRole("button", { name: "Renomear caderninho" })).toBeNull();
-  },
-};
 const openSection = async (canvasElement: HTMLElement) =>
   userEvent.click(await within(canvasElement).findByRole("button", { name: /^Sambas/ }));
 export const Sections: Story = {
@@ -234,6 +226,28 @@ export const UnpublishPrevious: Story = {
     await expect(canvas.getByText("não publicado")).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Publicar v2" })).toBeVisible();
     await expect(canvas.queryByRole("link", { name: /Versão publicada/ })).toBeNull();
+  },
+};
+
+// Admins publish, unpublish and rename like the owner, but never delete (task 035).
+export const AdminPublishAndRename: Story = {
+  args: { role: "admin", services: { ...newerDraft, unpublishSongbook: fn() } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("button", { name: "Publicar v2" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Despublicar v1" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Renomear caderninho" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Excluir caderninho" })).toBeNull();
+  },
+};
+export const EditorNoPublish: Story = {
+  args: { role: "editor", services: newerDraft },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("link", { name: "Versão publicada: v1" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Publicar v2" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Despublicar v1" })).toBeNull();
+    await expect(canvas.queryByRole("button", { name: "Renomear caderninho" })).toBeNull();
   },
 };
 
