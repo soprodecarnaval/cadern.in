@@ -30,20 +30,34 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof SongbookPrintDialog>;
 
+/** The saved choice of the old pirata on the trumpet's back (029); a two-page part has no verifiable back. */
 export const UnverifiedDuplex: Story = {
+  args: {
+    source: {
+      revision: {
+        covers: {}, fingeringBaseRevisionId: origin.baseRevisionId,
+        print: { fallbacks: [], backSheetPageNumber: false, antiAssedioPages: false, trumpetBack: "legacy" },
+      },
+      items,
+    },
+  },
   play: async () => {
     const dialog = within(await within(document.body).findByRole("dialog"));
-    const duplex = await dialog.findByRole("checkbox", { name: "Pirata antigo no verso" });
-    await expect(duplex).toBeDisabled();
-    await userEvent.click(dialog.getByRole("checkbox", { name: "Trompete" }));
-    await userEvent.click(duplex);
-    await expect(duplex).toBeChecked();
+    await expect(dialog.queryByRole("checkbox", { name: "Pirata antigo no verso" })).toBeNull();
+    await userEvent.click(await dialog.findByRole("checkbox", { name: "Trompete" }));
+    await expect(dialog.getByText("O trompete sai em frente e verso, com o pirata antigo no verso.")).toBeInTheDocument();
     await expect(dialog.queryByRole("checkbox", { name: "Trompete (pirata antigo)" })).toBeNull();
     await userEvent.click(dialog.getByRole("button", { name: "Baixar PDFs" }));
     await expect(await dialog.findByRole("alert")).toHaveTextContent("Verso não verificável: Marcha");
-    await userEvent.click(duplex);
-    await expect(duplex).not.toBeChecked();
-    await expect(dialog.getByRole("button", { name: "Baixar PDFs" })).toBeEnabled();
+  },
+};
+
+/** With the number page saved for the trumpet, the test prints no old pirata. */
+export const NumberPageBack: Story = {
+  play: async () => {
+    const dialog = within(await within(document.body).findByRole("dialog"));
+    await userEvent.click(await dialog.findByRole("checkbox", { name: "Trompete" }));
+    await expect(dialog.queryByText(/pirata antigo no verso/)).toBeNull();
   },
 };
 

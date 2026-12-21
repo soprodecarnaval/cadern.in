@@ -147,7 +147,7 @@ export function SongbookPageView({
 
           carnivalMode: false,
           // The version's saved print settings (038).
-          ...printOptions(revision),
+          ...printOptions(revision, songbook.id),
         })
       }
     />
