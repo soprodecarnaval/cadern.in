@@ -93,6 +93,12 @@ export async function swapSongbookEntryHandler(
     });
     tx.update(songbookRef, {
       currentRevisionId: revision.id,
+      ...(songbook.get("isPublished") && !songbook.get("publication") ? {
+        publication: {
+          revisionId: current.id,
+          revisionNumber: current.get("revisionNumber"),
+        },
+      } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
     return { revisionId: revision.id };

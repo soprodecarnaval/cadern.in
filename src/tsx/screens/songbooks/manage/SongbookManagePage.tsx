@@ -3,12 +3,13 @@ import { useAuth } from "../../../../auth";
 import * as db from "../../../../lib/db";
 import { generateSongbookPdfs } from "../../../../lib/generateSongbookPdfs";
 import { loadPinnedScores } from "../../../../lib/songbookScores";
+import { uploadSongbookPdf } from "../../../../lib/uploadSongbookPdf";
 import { useMemberRole } from "../../../../lib/useMemberRole";
 import { ScoreCard } from "../../../components/scores/card/ScoreCard";
 import { SongbookPrintSettingsSection } from "../../../components/songbooks/generation/SongbookPrintSettingsSection";
 import { SongbookManagePageView } from "./SongbookManagePageView";
 const services = {
-  ...db, loadPinnedScores, generateSongbookPdfs,
+  ...db, loadPinnedScores, generateSongbookPdfs, uploadSongbookPdf,
   convertSongbook: (...args: Parameters<typeof import("../../../../lib/convertSongbookBrowser").convertSongbookInBrowser>) =>
     import("../../../../lib/convertSongbookBrowser").then(({ convertSongbookInBrowser }) => convertSongbookInBrowser(...args)),
 };

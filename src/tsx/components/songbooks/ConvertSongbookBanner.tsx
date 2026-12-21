@@ -122,7 +122,7 @@ export function ConvertSongbookBanner({ status, revisionNumber, isPublished, onC
     {run.cancelled && <p className="convert-banner-note mt-2" role="status">Conversão cancelada. Nenhuma versão do caderninho foi criada.</p>}
     {run.error && <div className="convert-banner-error" role="alert">{run.error.split("\n").map((line, i) => <div key={i}>{line}</div>)}</div>}
   </>;
-  const newVersion = `Cria a versão #${revisionNumber + 1}${isPublished ? ", que fica pública assim que a conversão terminar" : ""}.`;
+  const newVersion = `Cria a versão #${revisionNumber + 1}.${isPublished ? " A versão publicada não muda." : ""}`;
 
   if (status.kind === "converted") {
     return (
@@ -178,7 +178,7 @@ export function ConvertSongbookBanner({ status, revisionNumber, isPublished, onC
               <li><strong>Muda:</strong> as partes de trompete, tuba e bombardino. Os números ficam maiores e a partitura é reformatada.</li>
               <li><strong>Não muda:</strong> trombone de vara, os outros instrumentos, a ordem, as seções e as capas.</li>
               <li><strong>Continua disponível:</strong> o trompete com o pirata antigo, no leitor como «Trompete (pirata antigo)», e no verso do PDF de trompete, se escolhido em Configurações de PDF e impressão.</li>
-              <li><strong>Versões:</strong> a conversão cria a versão #{revisionNumber + 1}. A #{revisionNumber} continua no Histórico.{isPublished ? ` Como o caderninho está publicado, a #${revisionNumber + 1} fica pública assim que a conversão terminar.` : ""}</li>
+              <li><strong>Versões:</strong> {newVersion} A #{revisionNumber} continua no Histórico.</li>
               <li><strong>Tempo:</strong> cerca de {minutes(count)} para {songs(count)}. A aba pode ficar em segundo plano.</li>
             </ul>
             <p>Para entender mais sobre o novo pirata, leia <RouterLink to={ARTICLE}>o artigo no nosso blog</RouterLink>.</p>

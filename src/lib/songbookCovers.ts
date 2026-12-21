@@ -17,6 +17,7 @@ import {
   type WithId,
 } from "./db";
 import { slugify } from "./slugify";
+import { readerRevisionId } from "./songbook";
 import { songbookRevisionStoragePath } from "./storagePaths";
 import {
   coverExtension,
@@ -64,7 +65,7 @@ export function randomCoverUrl(
 }
 
 /**
- * The songbook with its current revision's covers: `coverUrls` per instrument
+ * The songbook with the reader's covers: `coverUrls` per instrument
  * and `coverUrl`, the representative one. Without covers, or if the revision
  * fails to load, it comes back without them.
  */
@@ -74,7 +75,7 @@ export async function withCovers<T extends WithId<SongbookDoc>>(
   try {
     const revision = await getSongbookRevision(
       songbook.id,
-      songbook.currentRevisionId,
+      readerRevisionId(songbook),
     );
     if (!revision) {
       return songbook;

@@ -108,20 +108,33 @@ describe("onSongbookWritten", () => {
     expect(await published("a1")).toBeNull();
   });
 
-  it("follows a re-pin and drops scores the new revision leaves out",
+  it("keeps the old pins through edits and rebuilds until republished",
     async () => {
       const before = await songbook("A~sb", {
-        pins: { a1: "a1-r1", a2: "a2-r1" },
+        pins: { a1: "a1-r1", b1: "b1-r1" },
       });
       await onSongbookWritten(db(), "A~sb", undefined, before);
-      const after = await songbook("A~sb", {
-        pins: { a1: "a1-r2" },
+      const book = await songbook("A~sb", {
+        pins: { a1: "a1-r2", a2: "a2-r1" },
         revision: "r2",
         createdAt: 2000,
       });
-      await onSongbookWritten(db(), "A~sb", before, after);
-      expect((await published("a1")).revisionId).toBe("a1-r2");
+      const ref = db().doc("songbooks/A~sb");
+      const draft = { ...book, publication: { revisionId: "r1" } };
+      await ref.set(draft);
+      await onSongbookWritten(db(), "A~sb", before, draft);
+      expect((await published("a1")).revisionId).toBe("a1-r1");
+      expect((await published("b1")).revisionId).toBe("b1-r1");
       expect(await published("a2")).toBeNull();
+      expect(await firstPublished("a2")).toBeUndefined();
+      expect(await rebuildPublished(db(), true)).toEqual([]);
+
+      const after = { ...book, publication: { revisionId: "r2" } };
+      await ref.set(after);
+      await onSongbookWritten(db(), "A~sb", draft, after);
+      expect((await published("a1")).revisionId).toBe("a1-r2");
+      expect(await published("b1")).toBeNull();
+      expect((await published("a2")).revisionId).toBe("a2-r1");
     });
 
   it("lets the most recent songbook revision name the version", async () => {
@@ -173,6 +186,9 @@ describe("onScoreWritten and onProjectWritten", () => {
     async () => {
       const sb = await songbook("A~sb", { pins: { a1: "a1-r1", b1: "b1-r1" } });
       await onSongbookWritten(db(), "A~sb", undefined, sb);
+      await db().doc("songbooks/A~sb").update({
+        currentRevisionId: "draft", publication: { revisionId: "r1" },
+      });
       await db().collection("projects").doc("A")
         .update({ deletedAt: Timestamp.now() });
       await onProjectWritten(db(), "A", { deletedAt: null },

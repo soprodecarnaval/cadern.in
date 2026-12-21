@@ -31,7 +31,8 @@ beforeEach(async () => {
   });
   const songbook = db().collection("songbooks").doc(SB);
   await songbook.set({
-    projectId: "gar", currentRevisionId: "r1", deletedAt: null,
+    projectId: "gar", currentRevisionId: "r1",
+    isPublished: true, deletedAt: null,
   });
   await songbook.collection("songbookRevisions").doc("r1").set({
     entries: [
@@ -53,6 +54,10 @@ describe("swapSongbookEntryToFork", () => {
     const { revisionId } = await swap("ed");
     const songbook = await db().collection("songbooks").doc(SB).get();
     expect(songbook.get("currentRevisionId")).toBe(revisionId);
+    expect(songbook.get("isPublished")).toBe(true);
+    expect(songbook.get("publication")).toEqual({
+      revisionId: "r1", revisionNumber: 1,
+    });
     const revision = await songbook.ref
       .collection("songbookRevisions").doc(revisionId).get();
     expect(revision.get("entries")).toEqual([

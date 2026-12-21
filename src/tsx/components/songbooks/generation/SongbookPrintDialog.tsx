@@ -6,9 +6,11 @@ import type { Instrument } from "../../../../../types/instrument";
 import type { WithId } from "../../../../lib/db";
 import { buildSongbookSections, type Section } from "../../../../lib/pdfGeneration";
 import { instrumentLabel } from "../../../../lib/preferredInstrument";
-import { fromSongbookRevision } from "../../../../lib/songbook";
-import { printableInstruments, printOptions } from "../../../../lib/songbookPrint";
+import { fromSongbookRevision, readerRevisionId } from "../../../../lib/songbook";
+import { printableInstruments, printOptions, publishedPdfUrls } from "../../../../lib/songbookPrint";
 import { legacyTrumpetFor, unverifiedTrumpetParts } from "../../../../lib/trumpetDuplex";
+import { downloadAs } from "../../../../lib/scoreDownload";
+import { safeFilename } from "../../../../lib/partFiles";
 import { Button } from "../../../atoms/Button";
 import { Checkbox } from "../../../atoms/Choice";
 import { Modal } from "../../../atoms/Modal";
@@ -56,6 +58,7 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
   | { source: SongbookPrintSource; services?: never }
 )) {
   const { services, source } = from;
+  const revisionId = readerRevisionId(songbook);
   const heading = useId();
   const [book, setBook] = useState<PrintBook | null>(null);
   const [selectedParts, setSelectedParts] = useState<Instrument[]>([]);
@@ -71,7 +74,7 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
         if (source) {
           loaded = source;
         } else {
-          const revision = await services.getSongbookRevision(songbook.id, songbook.currentRevisionId);
+          const revision = await services.getSongbookRevision(songbook.id, revisionId);
           if (!revision) {throw new Error("Caderninho não encontrado.");}
           loaded = { revision, items: fromSongbookRevision(revision, await services.loadPinnedScores(revision)) };
         }
@@ -98,7 +101,7 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
       }
     })();
     return () => {active = false;};
-  }, [songbook.id, songbook.currentRevisionId, services, source, settings, attempt]);
+  }, [songbook.id, revisionId, services, source, settings, attempt]);
 
   const hasSelection = selectedParts.length > 0 || includeArrangements;
   const allPartsSelected = !!book?.instruments.length && selectedParts.length === book.instruments.length;
@@ -111,8 +114,18 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
     setPrinting(true);
     setError(null);
     try {
+      // "Imprimir teste" uses unsaved settings and must always render locally.
+      const urls = !source && publishedPdfUrls(songbook, revisionId);
       const printParts = async (instruments: Instrument[], origin?: FingeringOrigin) => {
         if (!instruments.length) {return;}
+        if (urls) {
+          for (const instrument of instruments) {
+            const url = urls[instrument];
+            if (!url) {throw new Error("PDF não encontrado.");}
+            await downloadAs(url, `${safeFilename(songbook.title)}-${instrument}.pdf`);
+          }
+          return;
+        }
         const { generateSongbookPdfs } = await import("../../../../lib/generateSongbookPdfs");
         await generateSongbookPdfs({
           title: songbook.title,
@@ -139,7 +152,7 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
         }
       }
     } catch {
-      setError("Não foi possível gerar o PDF. Tente novamente.");
+      setError("Não foi possível baixar o PDF. Tente novamente.");
     } finally {
       setPrinting(false);
     }

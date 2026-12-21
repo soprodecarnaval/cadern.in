@@ -8,7 +8,7 @@ import { CardPointerSensor } from "../../../../lib/cardPointerSensor";
 import { useDraggable, useDroppable } from "@dnd-kit/react";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Form, Spinner, Table } from "react-bootstrap";
-import { BsChevronDown, BsChevronRight } from "react-icons/bs";
+import { BsArrowUpRight, BsChevronDown, BsChevronRight, BsEye, BsGlobe } from "react-icons/bs";
 import { TbPencil } from "react-icons/tb";
 import { Badge } from "../../../atoms/Badge";
 import {
@@ -20,6 +20,8 @@ import {
 } from "react-router-dom";
 
 import type { WithId } from "../../../../lib/db";
+import type { PublicationServices } from "../../../../lib/publishSongbook";
+import { SongbookPublicationButton } from "../../../components/songbooks/generation/SongbookPublicationButton";
 import {
   ROUTE_PATTERNS,
   projectPath,
@@ -50,6 +52,8 @@ import {
   fromSongbookRevision,
   hasNewerVersion,
   isSongbookSection,
+  publishedSongbookRevisionId,
+  readerRevisionId,
   repinnedContent,
   songbookScoreVersionLabel,
   toSongbookRevisionContent,
@@ -145,8 +149,7 @@ async function load(
  * the owning project's membership gates all of it, checked below before any
  * of this ever loads (008). The public reader lives in SongbookPageView.
  */
-export type SongbookManagePageServices = {
-  generateSongbookPdfs: typeof import("../../../../lib/generateSongbookPdfs").generateSongbookPdfs;
+export type SongbookManagePageServices = PublicationServices & {
   convertSongbook?: typeof import("../../../../lib/convertSongbookBrowser").convertSongbookInBrowser;
 } & Pick<
   typeof import("../../../../lib/db"),
@@ -162,7 +165,7 @@ export type SongbookManagePageServices = {
   | "getProjectBySlug"
   | "getSongbookRevisions"
   | "renameSongbook"
-  | "setSongbookPublished"
+  | "unpublishSongbook"
   | "softDeleteSongbook"
   | "swapSongbookEntryToFork"
 > & {
@@ -357,15 +360,6 @@ export function SongbookManagePageView({
     setLoaded(await load(projectId, songbook.slug, revisionParam, services));
   };
 
-  const handleTogglePublished = async () => {
-    await services.setSongbookPublished(songbook.id, !songbook.isPublished);
-    refreshQuietly();
-  };
-
-  // The public reader, which also shows members unpublished and old versions.
-  const readerPath = publicSongbookPath(projectId, songbook.slug) +
-    (isCurrent ? "" : `?versao=${encodeURIComponent(revision.id)}`);
-
   // The move to position piratas (029): a banner while songs are on the old one, then a badge.
   const pirata = pirataStatus(revision, items);
   const canConvert = canEditSongbook(role) && browserUpload && !!currentUser && !!services.convertSongbook;
@@ -383,15 +377,10 @@ export function SongbookManagePageView({
     }
   };
 
-  const badges = (
-    <>
-      {!songbook.isPublished && <Badge variant="muted">não publicado</Badge>}
-      {!isCurrent && <Badge variant="accent">versão antiga</Badge>}
-      {pirata.kind === "converted" && (canReconvert
-        ? <PirataBadge expanded={reconvertOpen} onToggle={() => setReconvertOpen(!reconvertOpen)} />
-        : <PirataBadge />)}
-    </>
-  );
+  const publicPath = publicSongbookPath(projectId, songbook.slug);
+  const publishedId = publishedSongbookRevisionId(songbook);
+  const publishedNumber = songbook.publication?.revisionNumber ?? (isCurrent ? revision.revisionNumber : null);
+  const previewPath = `${publicPath}?versao=${encodeURIComponent(revision.id)}`;
 
   return (
     <Page className="mt-4">
@@ -400,22 +389,28 @@ export function SongbookManagePageView({
         project={{ id: songbook.projectId, title: loaded.projectTitle }}
         songbook={{ slug: songbook.slug, title: songbook.title, member: true }}
       />
-      <div className="d-flex flex-wrap align-items-baseline column-gap-2 mb-3">
+      <div className="d-flex flex-wrap align-items-baseline gap-2 mb-3">
         <SongbookTitle
           title={songbook.title}
           canRename={!editing && canRenameSongbook(role)}
           onRename={handleRename}
         />
         {/* What changed in it shows in Histórico, not here. */}
-        <span className="text-muted">versão #{revision.revisionNumber}</span>
-        {badges}
+        <span className="text-muted">v{revision.revisionNumber}</span>
+        {!isCurrent && <Badge variant="muted">versão antiga</Badge>}
+        {!publishedId ? <Badge variant="muted">não publicado</Badge> : !editing && (
+          <Link to={publicPath} className="songbook-reader-link" target="_blank" rel="noopener">
+            <BsGlobe aria-hidden /> Versão publicada{publishedNumber && `: v${publishedNumber}`} <BsArrowUpRight aria-hidden />
+          </Link>
+        )}
+        {pirata.kind === "converted" && (canReconvert
+          ? <PirataBadge expanded={reconvertOpen} onToggle={() => setReconvertOpen(!reconvertOpen)} />
+          : <PirataBadge />)}
         {/* At the right edge; not while editing: the breadcrumb leads back. */}
         {!editing && (
-          <span className="text-muted ms-md-auto">
-            <Link to={readerPath}>abrir no leitor</Link>
-            {" · "}
-            <Link to={projectPath(projectId)}>caderninhos do projeto</Link>
-          </span>
+          <Link to={previewPath} className="songbook-reader-link ms-md-auto">
+            <BsEye aria-hidden /> Prévia da v{revision.revisionNumber}
+          </Link>
         )}
       </div>
 
@@ -463,15 +458,14 @@ export function SongbookManagePageView({
                 </Button>
               )}
               {canPublishSongbook(role) && (
-                <Button
-                  size="sm"
-                  variant={
-                    songbook.isPublished ? "secondary" : "primary"
-                  }
-                  onClick={() => void handleTogglePublished()}
-                >
-                  {songbook.isPublished ? "Despublicar" : "Publicar"}
-                </Button>
+                <SongbookPublicationButton
+                  key={revision.id}
+                  services={services}
+                  songbook={songbook}
+                  revision={revision}
+                  items={items}
+                  onChange={(updated) => setLoaded({ ...loaded, songbook: updated })}
+                />
               )}
               {canRepin && stale.length > 0 && (
                 <Button
@@ -535,6 +529,7 @@ export function SongbookManagePageView({
               services={services}
               songbookId={songbook.id}
               currentRevisionId={songbook.currentRevisionId}
+              publishedRevisionId={publishedId}
               shownRevisionId={revision.id}
             />
           )}
@@ -1159,20 +1154,20 @@ function ScorePicker({
             const role = uid
               ? await services.getMemberRole(project.id, uid)
               : undefined;
-            return services.getProjectSongbooks(project.id, {
-              publishedOnly: !isReviewer(role),
-            });
+            const publishedOnly = !isReviewer(role);
+            const books = await services.getProjectSongbooks(project.id, { publishedOnly });
+            return books.map((book) => ({
+              book,
+              revisionId: publishedOnly ? readerRevisionId(book) : book.currentRevisionId,
+            }));
           }),
         )
       ).flat();
       const sources = scoreSongbookSources(
         await Promise.all(
-          books.map(async (book) => ({
+          books.map(async ({ book, revisionId }) => ({
             book,
-            revision: await services.getSongbookRevision(
-              book.id,
-              book.currentRevisionId,
-            ),
+            revision: await services.getSongbookRevision(book.id, revisionId),
           })),
         ),
       );
@@ -1449,12 +1444,14 @@ function SongbookHistory({
 
   songbookId,
   currentRevisionId,
+  publishedRevisionId,
   shownRevisionId,
 }: {
   services: SongbookManagePageServices;
 
   songbookId: string;
   currentRevisionId: string;
+  publishedRevisionId?: string;
   shownRevisionId: string;
 }) {
   const [revisions, setRevisions] = useState<
@@ -1485,7 +1482,9 @@ function SongbookHistory({
             active={rev.id === shownRevisionId}
             aria-current={rev.id === shownRevisionId ? "page" : undefined}
           >
-            Versão #{rev.revisionNumber} ·{" "}
+            v{rev.revisionNumber}{" "}
+            {rev.id === currentRevisionId && <Badge variant="muted">Mais recente</Badge>}{" "}
+            {rev.id === publishedRevisionId && <Badge variant="accent"><BsGlobe aria-hidden /> Publicada</Badge>} ·{" "}
             {rev.createdAt?.toDate().toLocaleDateString("pt-BR") ?? "—"}
             {rev.note && <> · {rev.note}</>}
           </List.Item>

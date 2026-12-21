@@ -26,6 +26,14 @@ service firebase.storage {
         memberRole(projectId) in ['owner', 'admin'];
     }
 
+    // Shared links outlive publication. A retry or a later publication
+    // writes a fresh set, never replaces an already distributed file.
+    match /projects/{projectId}/songbookPdfs/{songbookId}/{revisionId}/{publicationId}/{fileName} {
+      allow get: if true;
+      allow create: if resource == null && request.auth != null && memberRole(projectId) == 'owner' &&
+        request.resource.contentType == 'application/pdf' && request.resource.size > 0;
+    }
+
     // Existing revisions keep their paths and download URLs. New client
     // uploads must use a project namespace, including new versions of these.
     match /scores/{scoreId}/{allPaths=**} {

@@ -215,6 +215,17 @@ export const zSongbookEntry = z.discriminatedUnion("type", [
 ]);
 export type SongbookEntry = z.infer<typeof zSongbookEntry>;
 
+// Legacy books have no stored PDFs. Their first edit freezes the previously
+// public version here before moving currentRevisionId.
+const zSongbookPublication = z.object({
+  revisionId: z.string(),
+  revisionNumber: z.number().int().positive(),
+});
+export const zSongbookPdfPublication = zSongbookPublication.extend({
+  urls: z.record(zInstrument, z.string().url().regex(/^https?:\/\//)),
+});
+export type SongbookPdfPublication = z.infer<typeof zSongbookPdfPublication>;
+
 export const zSongbookData = z.object({
   title: z.string(),
   projectId: z.string(),
@@ -223,6 +234,8 @@ export const zSongbookData = z.object({
   slug: z.string(),
   currentRevisionId: z.string(),
   isPublished: z.boolean(),
+  // Last successful publication. Unpublishing doesn't revoke its downloads.
+  publication: zSongbookPdfPublication.partial({ urls: true }).optional(),
 });
 export const zSongbookDoc = zSongbookData.extend({
   createdAt: zTimestamp,

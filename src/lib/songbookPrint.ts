@@ -1,6 +1,13 @@
-import type { FingeringOrigin, SongbookPrintSettings, SongbookRevisionDoc } from "../../types/docs";
+import type { FingeringOrigin, SongbookDoc, SongbookPrintSettings, SongbookRevisionDoc } from "../../types/docs";
 import { partsFor, printInstruments, type Instrument } from "../../types/instrument";
 import { instrumentFallbacks, type Section } from "./pdfGeneration";
+
+/** Never use an earlier publication's files for a new draft, or vice versa. */
+export function publishedPdfUrls(songbook: SongbookDoc, revisionId: string) {
+  return songbook.publication?.revisionId === revisionId
+    ? songbook.publication.urls
+    : undefined;
+}
 
 /** What an older revision without print settings prints with (037). */
 export const defaultPrintSettings: SongbookPrintSettings = {

@@ -28,7 +28,7 @@ export const NotConverted: Story = {
     await userEvent.click(toggle);
     await expect(canvas.getByRole("button", { name: "Fechar" })).toHaveAttribute("aria-expanded", "true");
     await expect(canvas.getByRole("link", { name: "o artigo no nosso blog" })).toHaveAttribute("href", "/artigos/novo-pirata-trompete");
-    await expect(canvas.getByText(/a #15 fica pública assim que a conversão terminar/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Cria a versão #15\. A versão publicada não muda/)).toBeInTheDocument();
     await userEvent.click(canvas.getByRole("button", { name: "Converter 119 músicas" }));
     await expect(await canvas.findByRole("status")).toHaveTextContent("Pronto! Versão #15 criada com o pirata novo. 119 músicas convertidas.");
     await userEvent.click(canvas.getByRole("button", { name: "Ver versão #15" }));
@@ -95,7 +95,7 @@ export const Reconvert: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(/Reconverter refaz todas as 119 músicas a partir do pirata antigo/)).toHaveTextContent(
-      "Cria a versão #15, que fica pública assim que a conversão terminar.");
+      "Cria a versão #15. A versão publicada não muda.");
     await userEvent.click(canvas.getByRole("button", { name: "Fechar" }));
     await expect(args.onClose).toHaveBeenCalledTimes(1);
     await userEvent.click(canvas.getByRole("button", { name: "Reconverter todas as músicas" }));

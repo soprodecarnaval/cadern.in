@@ -368,26 +368,52 @@ service cloud.firestore {
         songbookId == request.resource.data.projectId + '~' + request.resource.data.slug &&
         !(request.resource.data.slug in ['config', 'enviar']) &&
         request.resource.data.isPublished == false &&
+        !('publication' in request.resource.data) &&
         request.resource.data.deletedAt == null &&
         existsAfter(songbookRevisionPath(songbookId, request.resource.data.currentRevisionId));
       allow update: if request.auth != null && (
-        (isEditor(resource.data.projectId) &&
-          onlyUpdatingFields(['currentRevisionId', 'updatedAt']) &&
-          existsAfter(songbookRevisionPath(songbookId, request.resource.data.currentRevisionId))) ||
-        // Renaming changes the title only; the slug is fixed at creation.
+        (isEditor(resource.data.projectId) && newDraft()) ||
         (isOwner(resource.data.projectId) &&
-          onlyUpdatingFields(['isPublished', 'deletedAt', 'title', 'updatedAt']))
+          (onlyUpdatingFields(['deletedAt', 'title', 'updatedAt']) ||
+            (onlyUpdatingFields(['isPublished', 'updatedAt']) && request.resource.data.isPublished == false) ||
+            publishCurrent()))
       );
       allow delete: if false;
 
-      // Immutable. Non-members see only the revision a published songbook
-      // currently points at.
+      // Older published books followed currentRevisionId. Freeze that version
+      // on the first edit; no editor may change the public version or PDFs.
+      function newDraft() {
+        let path = songbookRevisionPath(songbookId, request.resource.data.currentRevisionId);
+        let old = resource.data;
+        return onlyUpdatingFields(['currentRevisionId', 'publication', 'updatedAt']) &&
+          !exists(path) && existsAfter(path) &&
+          (old.isPublished && !('publication' in old)
+            ? request.resource.data.publication == {
+                'revisionId': old.currentRevisionId,
+                'revisionNumber': get(songbookRevisionPath(songbookId, old.currentRevisionId)).data.revisionNumber
+              }
+            : onlyUpdatingFields(['currentRevisionId', 'updatedAt']));
+      }
+
+      function publishCurrent() {
+        let publication = request.resource.data.publication;
+        return resource.data.deletedAt == null &&
+          onlyUpdatingFields(['isPublished', 'publication', 'updatedAt']) &&
+          request.resource.data.isPublished == true &&
+          publication.revisionId == resource.data.currentRevisionId &&
+          publication.revisionNumber == get(songbookRevisionPath(songbookId, publication.revisionId)).data.revisionNumber &&
+          publication.urls is map && publication.urls.size() > 0;
+      }
+
+      function publicRevision(book, revisionId) {
+        return book.isPublished == true && book.deletedAt == null &&
+          book.get('publication', {}).get('revisionId', book.currentRevisionId) == revisionId;
+      }
+
+      // Immutable. A newer draft is never public just because the book is.
       match /songbookRevisions/{revisionId} {
-        allow read: if isReviewer(get(songbookPath(songbookId)).data.projectId) || (
-          get(songbookPath(songbookId)).data.isPublished == true &&
-          get(songbookPath(songbookId)).data.deletedAt == null &&
-          get(songbookPath(songbookId)).data.currentRevisionId == revisionId
-        );
+        allow read: if isReviewer(get(songbookPath(songbookId)).data.projectId) ||
+          publicRevision(get(songbookPath(songbookId)).data, revisionId);
         allow create: if request.auth != null &&
           request.resource.data.createdBy == request.auth.uid &&
           getAfter(songbookPath(songbookId)).data.currentRevisionId == revisionId &&

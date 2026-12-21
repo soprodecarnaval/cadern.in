@@ -119,7 +119,7 @@ export const PrintWithFallback: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole("button", { name: "Imprimir Carnaval 2026" }));
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole("dialog", { name: "Imprimir Carnaval 2026" }));
-    await expect(await dialog.findByRole("checkbox", { name: "Trombone" })).toBeVisible();
+    await waitFor(() => expect(dialog.getByRole("checkbox", { name: "Trombone" })).toBeVisible());
     await expect(dialog.getByRole("checkbox", { name: "Tuba (com trombone)" })).toBeVisible();
     // Bombardino's fallback isn't on, so it isn't offered.
     await expect(dialog.queryByRole("checkbox", { name: /Bombardino/ })).toBeNull();
