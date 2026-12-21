@@ -547,7 +547,7 @@ export function SongbookManagePageView({
 }
 
 /**
- * The songbook's title, with a pencil for the owner to rename it in place.
+ * The songbook's title, with a pencil for admins to rename it in place.
  * Only the title changes: the slug, and so its URLs, stay.
  */
 function SongbookTitle({

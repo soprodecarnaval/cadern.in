@@ -185,6 +185,26 @@ export const PublishFailed: Story = {
   },
 };
 
+// Admins publish without a songbook too, but never delete (task 035).
+export const AdminPublishDirectly: Story = {
+  args: {
+    services: {
+      ...services,
+      getMemberRole: () => Promise.resolve("admin"),
+      loadScore: () => Promise.resolve({
+        ...loadedScore, publishedRevisionId: null, publishedInSongbooks: false,
+      }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole("button", { name: "Publicar esta versão" }));
+    await expect(await canvas.findByRole("status")).toHaveTextContent("Versão publicada");
+    await expect(canvas.getByRole("button", { name: "Despublicar versão" })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Excluir partitura" })).not.toBeInTheDocument();
+  },
+};
+
 export const Reviewer: Story = {
   args: {
     services: { ...services, getMemberRole: () => Promise.resolve("reviewer") },
