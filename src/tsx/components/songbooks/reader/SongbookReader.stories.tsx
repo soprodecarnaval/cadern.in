@@ -80,6 +80,36 @@ type Story = StoryObj<typeof meta>;
 
 export const Index: Story = {};
 
+const fingeringOrigin = { songbookId: "converted", baseRevisionId: "v1" };
+const convertedItems = songbookItems([{ title: "Marcha", instruments: ["trompete"] }]).map((item) => {
+  if (item.type !== "score") {return item;}
+  const revision = item.revision ?? item.score.latestRevision;
+  return { ...item, revision: { ...revision, parts: revision.parts.map((part) => ({
+    ...part, legacyTrumpet: { svg: part.svg, midi: part.midi, origin: fingeringOrigin },
+  })) } };
+});
+
+export const ConvertedTrumpet: Story = {
+  args: { items: convertedItems, fingeringOrigin },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const picker = canvas.getByRole("combobox", { name: "Instrumento" });
+    await expect(picker).toHaveValue("trompete");
+    await userEvent.selectOptions(picker, "trompete-antigo");
+    await expect(picker).toHaveDisplayValue("Trompete (pirata antigo)");
+    await expect(canvas.queryByRole("button", { name: /Baixar PDF/ })).toBeNull();
+  },
+};
+
+export const DuplicatedConvertedBook: Story = {
+  args: { items: convertedItems },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("option", { name: "Trompete" })).toBeInTheDocument();
+    await expect(canvas.queryByRole("option", { name: "Trompete (pirata antigo)" })).toBeNull();
+  },
+};
+
 export const WithBadges: Story = {
   args: {
     badges: (

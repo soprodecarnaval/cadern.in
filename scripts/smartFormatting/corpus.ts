@@ -104,7 +104,8 @@ async function writeCalibration(results: readonly ScoreResult[]) {
   const sizingResultsPath = join(out, "results-sizing.json");
   const sizingResults = existsSync(sizingResultsPath)
     ? JSON.parse(await readFile(sizingResultsPath, "utf8")) as ScoreResult[] : [];
-  const calibration = calibrate(results, 4, sizingResults);
+  // 5: digits first for parts with fingerings (task 033).
+  const calibration = calibrate(results, 5, sizingResults);
   if (!strip) {
     const fit = await fitCollisionCosts(results, join(out, "cache"), calibration.placement);
     if (fit) {

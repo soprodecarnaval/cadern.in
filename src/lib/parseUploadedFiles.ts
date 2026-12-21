@@ -6,6 +6,7 @@ import {
   type ScoreIdentity,
 } from "../../types/metajson";
 import type { Warning } from "../result";
+import type { PartData, StorageFile } from "../../types/docs";
 
 export type ParsedPlayback = { midi: string; timing: string };
 export type ParsedArrangement = { svg: string[]; playback?: ParsedPlayback };
@@ -22,6 +23,7 @@ export interface ParsedPart {
   svg: string[];
   midi: string;
   playback?: ParsedPlayback;
+  legacyTrumpet?: PartData["legacyTrumpet"];
 }
 
 export interface ParsedScore {
@@ -34,6 +36,8 @@ export interface ParsedScore {
   parts: ParsedPart[];
   arrangement?: ParsedArrangement;
   fileMap: Map<string, File>;
+  /** Files the new revision points at instead of uploading: existing Storage files by bundle key. */
+  linked?: Map<string, StorageFile>;
   warnings: Warning[];
   /** The score and version the exported .mscz came from, if it says. */
   source?: ScoreIdentity;

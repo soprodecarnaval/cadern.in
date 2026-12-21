@@ -212,7 +212,13 @@ for (const p of songbookPlans) {
       note: "deduplicação: cópias trocadas pelas partituras originais",
       createdAt: FieldValue.serverTimestamp(),
     });
-    tx.update(ref, { currentRevisionId: revisionId, updatedAt: FieldValue.serverTimestamp() });
+    tx.update(ref, {
+      currentRevisionId: revisionId,
+      ...(book.get("isPublished") && !book.get("publication") ? {
+        publication: { revisionId: p.currentRevisionId, revisionNumber: p.revisionNumber - 1 },
+      } : {}),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
   });
   log({
     kind: "songbook",

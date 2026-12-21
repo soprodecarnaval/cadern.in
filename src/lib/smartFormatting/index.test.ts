@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Part, ScoreSession, SheetLayout, SheetMeasure } from "../browserScore/types";
 import { DEFAULT_FORMATTING_PROFILE, type FormattingProfile } from "../../../types/formattingProfile";
 import { SIZING_CONSTANTS } from "./sizingConstants";
-import { SMART_FORMATTING_VERSION, escalationSizes, partResult, runSmartFormatting, withPartFormatting, type SmartFormattingProgress } from ".";
+import { SMART_FORMATTING_VERSION, escalationSizes, partResult, profileWithSmartFormatting, runSmartFormatting, withPartFormatting, type SmartFormattingProgress } from ".";
 
 const part = (ordinal: number, name: string) => ({ part: { id: `p${ordinal}`, ordinal, name } as Part, instrument: "tuba" as const });
 // A page with nothing on it: nothing crosses any side.
@@ -54,7 +54,7 @@ describe("runSmartFormatting", () => {
     const result = await runSmartFormatting(session, [part(1, "Pete"), part(2, "Tuba")], DEFAULT_FORMATTING_PROFILE,
       options(new AbortController().signal, (step) => progress.push(step)));
     expect(progress).toEqual([{ done: 0, total: 2, part: "Pete" }, { done: 1, total: 2, part: "Tuba" }]);
-    expect(SMART_FORMATTING_VERSION).toBe(4);
+    expect(SMART_FORMATTING_VERSION).toBe(5);
     // Nothing collides: each part's first page, with no moves (its hand-made positions are cleared).
     const page = { page: 1, svg: EMPTY_PAGE, moves: [] };
     expect(result).toEqual({
@@ -146,8 +146,8 @@ describe("partResult", () => {
   const sizes = { staffSpaceMm: 1.75, fingeringScale: 1.4, spacing: given, stage: "C" as const, fits: true, pages: 1,
     trim: { top: 0, bottom: 0, left: 0, right: 0 }, layouts: 20, warnings: [] };
 
-  it("reports a staff reduced for the fingerings", () => {
-    expect(partResult(3, { ...sizes, reducedFromMm: 1.8 }, given).warnings).toEqual([{ kind: "staff-reduced-for-fingerings", fromMm: 1.8, toMm: 1.75 }]);
+  it("does not ask for a look at a staff made smaller for taller digits", () => {
+    expect(partResult(3, { ...sizes, reducedFromMm: 1.8 }, given).warnings).toEqual([]);
   });
 
   it("reports what is cut off, on more pages or at the sides", () => {
@@ -158,12 +158,17 @@ describe("partResult", () => {
 
   it("reports the sides as the collision search left them", () => {
     const crossing = { ...sizes, trim: { top: 0, bottom: 0, left: 0, right: 1 } };
-    expect(partResult(3, crossing, given, { top: 0, bottom: 0, left: 0, right: 0 }).warnings).toEqual([]);
+    expect(partResult(3, crossing, given, { trim: { top: 0, bottom: 0, left: 0, right: 0 } }).warnings).toEqual([]);
   });
 
   it("writes a tightened spacing", () => {
     const tight = { spacingLinear: 0.15, spacingNonLinear: 0.55 };
     expect(partResult(3, { ...sizes, spacing: tight }, given).formatting).toEqual({ staffSize: 1.75, fingering: { size: 1.4 }, spacing: { linear: 0.15, nonLinear: 0.55 } });
+  });
+
+  it("writes the number of systems the part is drawn with", () => {
+    expect(partResult(3, sizes, given, { systems: 4 }).formatting).toEqual({ staffSize: 1.75, fingering: { size: 1.4 }, systemsPerPage: 4 });
+    expect(partResult(3, sizes, given).formatting).not.toHaveProperty("systemsPerPage");
   });
 });
 
@@ -194,5 +199,42 @@ describe("withPartFormatting", () => {
       "#3": { staffSize: 2 },
       "#2": { staffSize: 1.7, fingering: { enabled: true, size: 1.1 } },
     });
+  });
+});
+
+describe("profileWithSmartFormatting", () => {
+  beforeEach(() => {
+    vi.stubGlobal("DOMParser", DOMParser);
+    vi.stubGlobal("XMLSerializer", XMLSerializer);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const part = { ordinal: 1, name: "Trompete" };
+  const page = '<svg xmlns="http://www.w3.org/2000/svg"><g id="a" class="reh"><text>A</text></g></svg>';
+  const result = (warnings: { kind: "overflow"; pages: number }[] = []) => ({
+    version: SMART_FORMATTING_VERSION,
+    parts: [{ ordinal: 1, formatting: { staffSize: 1.8 }, pages: [{ page: 1, svg: page, moves: [{ id: "a", x: 0, y: -3 }] }], unresolved: [], warnings }],
+  });
+  const laterPage = { target: { id: "b" }, identity: "page 2", x: 0, y: -1 };
+
+  it("writes the number of systems", () => {
+    const run = result();
+    const withSystems = { ...run, parts: [{ ...run.parts[0], formatting: { staffSize: 1.8, systemsPerPage: 4 } }] };
+    expect(profileWithSmartFormatting(DEFAULT_FORMATTING_PROFILE, withSystems, [part]).parts?.["#1"]).toMatchObject({ staffSize: 1.8, systemsPerPage: 4 });
+  });
+
+  it("writes the sizes and page-1 moves and records the run", () => {
+    const profile = profileWithSmartFormatting(DEFAULT_FORMATTING_PROFILE, result(), [part]);
+    expect(profile.parts?.["#1"]?.staffSize).toBe(1.8);
+    expect(profile.manualOffsets?.["1"]).toEqual([expect.objectContaining({ target: { id: "a" }, x: 0, y: -3 })]);
+    expect(profile.smartFormatting).toEqual({ version: SMART_FORMATTING_VERSION, parts: [1] });
+  });
+
+  it("keeps the offsets of later pages only when the part takes more than one page", () => {
+    const stored: FormattingProfile = { ...DEFAULT_FORMATTING_PROFILE, manualOffsets: { 1: [laterPage] } };
+    expect(profileWithSmartFormatting(stored, result([{ kind: "overflow", pages: 2 }]), [part]).manualOffsets?.["1"])
+      .toEqual([expect.objectContaining({ target: { id: "a" } }), laterPage]);
+    expect(profileWithSmartFormatting(stored, result(), [part]).manualOffsets?.["1"])
+      .toEqual([expect.objectContaining({ target: { id: "a" } })]);
   });
 });

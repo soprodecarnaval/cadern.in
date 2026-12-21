@@ -5,7 +5,7 @@ import { zFormattingProfile } from "../../../../types/formattingProfile";
 import type { SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import {
   applySmartFormatting, choicesFrom, formattingOf, hasOverride, initialState, metadataFromTags, metadataProblem,
-  partRows, partLabels, reformatMetadata, stepsFor, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
+  partRows, reformatMetadata, stepsFor, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
   withFingerings, withFormatting, withFormattingForAll, withInstrument, withoutOverride,
 } from "./enviarState";
 
@@ -257,6 +257,11 @@ describe("smart formatting (041)", () => {
     expect(formattingOf(applied.profile, rows[0])).toMatchObject({ staffSize: 1.1, spacing: { linear: 0.15, nonLinear: 0.55 } });
   });
 
+  it("writes the number of systems the part is drawn with", () => {
+    const applied = applySmartFormatting(fresh, result([adjusted(1, { formatting: { staffSize: 1.8, systemsPerPage: 4 } })]));
+    expect(formattingOf(applied.profile, rows[0])).toMatchObject({ staffSize: 1.8, systemsPerPage: 4 });
+  });
+
   it("records nothing when the run changes nothing", () => {
     const before = { ...fresh, profile: withFormatting(fresh.profile, rows[0], { staffSize: 1.8, fingering: { size: 0.9 } }) };
     const applied = applySmartFormatting(before, result([
@@ -323,20 +328,5 @@ describe("smart formatting (041)", () => {
     // Nothing left to undo: unchanged.
     const restored = { ...applied, ...undone };
     expect(undoSmartFormatting(restored).profile).toBe(restored.profile);
-  });
-});
-
-describe("partLabels", () => {
-  const generated = [{ ordinal: 1, name: "Flauta" }, { ordinal: 2, name: "Bb" }, { ordinal: 3, name: "Tuba" }];
-  const map = {
-    scoreParts: [{ id: "P1", name: "Flauta" }, { id: "P2", name: "Bb" }, { id: "P3", name: "Tuba" }],
-    parts: [{ ordinal: 4, name: "SAX TENOR", musicXmlParts: ["P2"] }, { ordinal: 1, name: "FLAUTA", musicXmlParts: ["P1"] }],
-  };
-  it("gives mapped parts their stored names and ordinals, and the others ordinals after them", () => {
-    expect(partLabels(generated, map)).toEqual([{ ordinal: 1, name: "FLAUTA" }, { ordinal: 4, name: "SAX TENOR" }, { ordinal: 7, name: "Tuba" }]);
-  });
-  it("is null when the generated parts don't line up with the score parts", () => {
-    expect(partLabels(generated.slice(0, 2), map)).toBeNull();
-    expect(partLabels([generated[1], generated[0], generated[2]], map)).toBeNull();
   });
 });

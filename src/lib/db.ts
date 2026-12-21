@@ -22,6 +22,8 @@ import {
 import { FirebaseError } from "firebase/app";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../firebase";
+import { PublicationError } from "./publishSongbook";
+import { publishedSongbookRevisionId } from "./songbook";
 import { isReservedProjectSlug, isReservedSongbookSlug } from "./routes";
 import { newRevisionId, revisionSlug } from "./revisionId";
 import {
@@ -32,6 +34,7 @@ import {
   zReviewCommentDoc,
   zSongbookData,
   zSongbookDoc,
+  zSongbookPdfPublication,
   zSongbookRevisionData,
   zSongbookRevisionDoc,
   zScoreRevisionDoc,
@@ -49,6 +52,7 @@ import {
   type CommentAnchor,
   type ReviewCommentDoc,
   type SongbookDoc,
+  type SongbookPdfPublication,
   type SongbookPrintSettings,
   type SongbookRevisionContent,
   type SongbookRevisionDoc,
@@ -745,17 +749,25 @@ export async function createSongbookRevision(
     note: string;
     // Known up front when files are uploaded under the revision's path first.
     revisionId?: string;
+    /** Required by batch operations whose inputs were confirmed before rendering. */
+    expected?: { revisionId: string; isPublished: boolean };
   },
 ): Promise<string> {
   return runTransaction(db, async (tx) => {
     const songbookSnap = await tx.get(songbookRef(id));
     const songbook = zSongbookDoc.parse(songbookSnap.data());
+    if (input.expected && (songbook.deletedAt ||
+        songbook.currentRevisionId !== input.expected.revisionId ||
+        songbook.isPublished !== input.expected.isPublished)) {
+      throw new Error("O caderninho mudou durante a conversão. Confira a versão atual e tente de novo.");
+    }
     const prevSnap = await tx.get(
       songbookRevisionRef(id, songbook.currentRevisionId),
     );
     const prev = zSongbookRevisionDoc.parse(prevSnap.data());
     const revisionId =
       input.revisionId ?? newSongbookRevisionId(songbook.title);
+    const fingeringBaseRevisionId = prev.fingeringBaseRevisionId ?? content.fingeringBaseRevisionId;
     tx.set(songbookRevisionRef(id, revisionId), {
       ...zSongbookRevisionData.parse({
         ...content,
@@ -763,6 +775,7 @@ export async function createSongbookRevision(
         // re-pin, cover or editor save never drops them. Left out when there
         // are none: Firestore rejects undefined.
         ...((content.print ?? prev.print) ? { print: content.print ?? prev.print } : {}),
+        ...(fingeringBaseRevisionId ? { fingeringBaseRevisionId } : {}),
         revisionNumber: prev.revisionNumber + 1,
         prevRevisionId: songbook.currentRevisionId,
         createdBy: input.createdBy,
@@ -772,6 +785,9 @@ export async function createSongbookRevision(
     });
     tx.update(songbookRef(id), {
       currentRevisionId: revisionId,
+      ...(songbook.isPublished && !songbook.publication ? {
+        publication: { revisionId: prevSnap.id, revisionNumber: prev.revisionNumber },
+      } : {}),
       updatedAt: serverTimestamp(),
     });
     return revisionId;
@@ -800,15 +816,35 @@ export async function saveSongbookPrintSettings(
   );
 }
 
-/** Owner-only: makes the current revision readable by everyone, or not. */
-export async function setSongbookPublished(
-  id: string,
-  isPublished: boolean,
+/** Only replace or withdraw the publication the owner actually confirmed. */
+async function changeSongbookPublication(
+  songbook: WithId<SongbookDoc>,
+  publication: SongbookPdfPublication | null,
 ): Promise<void> {
-  await updateDoc(songbookRef(id), {
-    isPublished,
-    updatedAt: serverTimestamp(),
+  const ref = songbookRef(songbook.id);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const current = snap.exists() && zSongbookDoc.parse(snap.data());
+    if (!current || current.deletedAt || current.title !== songbook.title ||
+        current.currentRevisionId !== songbook.currentRevisionId ||
+        publishedSongbookRevisionId(current) !== publishedSongbookRevisionId(songbook) ||
+        (publication && publication.revisionId !== current.currentRevisionId)) {
+      throw new PublicationError("O caderninho mudou. Recarregue a página antes de continuar.");
+    }
+    tx.update(ref, {
+      ...(publication ? { publication: zSongbookPdfPublication.parse(publication) } : {}),
+      isPublished: publication !== null,
+      updatedAt: serverTimestamp(),
+    });
   });
+}
+
+export function finishSongbookPublication(songbook: WithId<SongbookDoc>, publication: SongbookPdfPublication) {
+  return changeSongbookPublication(songbook, publication);
+}
+
+export function unpublishSongbook(songbook: WithId<SongbookDoc>) {
+  return changeSongbookPublication(songbook, null);
 }
 
 /**

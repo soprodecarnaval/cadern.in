@@ -16,7 +16,7 @@ function services(taken: string[] = []): DuplicateSongbookServices {
     getSongbookById: vi.fn((id: string) => Promise.resolve(id === "outro~carnaval"
       ? { id, title: "Carnaval", projectId: "outro", slug: "carnaval", currentRevisionId: "r3", isPublished: true, deletedAt: null }
       : null)) as unknown as DuplicateSongbookServices["getSongbookById"],
-    getSongbookRevision: vi.fn(() => Promise.resolve({ id: "r3", revisionNumber: 3, ...content })) as unknown as DuplicateSongbookServices["getSongbookRevision"],
+    getSongbookRevision: vi.fn(() => Promise.resolve({ id: "r3", revisionNumber: 3, ...content, fingeringBaseRevisionId: "r2" })) as unknown as DuplicateSongbookServices["getSongbookRevision"],
     getSongbook: vi.fn((_p: string, slug: string) => Promise.resolve(taken.includes(slug) ? { id: slug } : null)) as unknown as DuplicateSongbookServices["getSongbook"],
     createSongbook: vi.fn(() => Promise.resolve("id")),
   };
@@ -36,7 +36,7 @@ describe("freeSongbookSlug", () => {
 });
 
 describe("duplicateSongbook", () => {
-  it("copies entries, pins, covers and print settings into the target project", async () => {
+  it("copies entries, pins, covers and print settings, but not the fingering conversion base", async () => {
     const s = services();
     const result = await duplicateSongbook(
       { sourceId: "outro~carnaval", targetProjectId: "acervo", title: " Cópia de Carnaval ", createdBy: "u1" },

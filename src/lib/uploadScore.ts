@@ -7,6 +7,9 @@ import { commitScoreRevision, createScore, softDeleteScore } from "./db";
 import { newRevisionId, revisionSlug } from "./revisionId";
 import type { UploadTarget } from "./uploadTarget";
 import type { ScoreIdentity } from "../../types/metajson";
+import type { PositionConversion } from "../../types/docs";
+import { eachWithLimit } from "./concurrency";
+import { gzipText, type UploadBody } from "./storageEncoding";
 
 export interface UploadProgress {
   stage: "preparing" | "uploading" | "writing-firestore" | "done";
@@ -15,6 +18,9 @@ export interface UploadProgress {
 }
 
 export type OnProgress = (progress: UploadProgress) => void;
+
+/** Files sent at once: each upload waits on round trips more than on bandwidth. */
+const UPLOAD_CONCURRENCY = 6;
 
 export async function uploadScore(
   parsed: ParsedScore,
@@ -27,9 +33,12 @@ export async function uploadScore(
     stampMscz?: (file: File, identity: ScoreIdentity) => Promise<File>;
     // "reformat": the same .mscz formatted again (ticket 013).
     kind?: "upload" | "reformat";
+    positionConversion?: PositionConversion;
+    /** Gzip text files (pages, MusicXML, JSON); only conversions for now (task 032 covers the rest). */
+    compressText?: boolean;
   } = {},
 ): Promise<ScoreIdentity> {
-  const { onProgress, stampMscz, kind } = options;
+  const { onProgress, stampMscz, kind, positionConversion, compressText } = options;
   const scoreId = target.scoreId;
   const metadata = {
     title: parsed.title,
@@ -65,7 +74,7 @@ export async function uploadScore(
 
     const storageFiles = new Map<string, { path: string; url: string }>();
 
-    for (const [key, original] of parsed.fileMap) {
+    const uploadOne = async ([key, original]: [string, File]) => {
       const file =
         key === "mscz" && stampMscz
           ? await stampMscz(original, { scoreId, revisionId: revId })
@@ -84,16 +93,19 @@ export async function uploadScore(
       }
 
       const storageRef = ref(storage, storagePath);
-      const buffer = await file.arrayBuffer();
-      await uploadBytes(storageRef, buffer, {
+      const { bytes, contentEncoding }: UploadBody = compressText ? await gzipText(file) : { bytes: await file.arrayBuffer() };
+      await uploadBytes(storageRef, bytes, {
         contentType: file.type || "application/octet-stream",
+        ...(contentEncoding ? { contentEncoding } : {}),
       });
       const url = await getDownloadURL(storageRef);
       storageFiles.set(key, { path: storagePath, url });
 
       filesUploaded++;
       onProgress?.({ stage: "uploading", filesUploaded, filesTotal });
-    }
+    };
+    await eachWithLimit([...parsed.fileMap], UPLOAD_CONCURRENCY, uploadOne);
+    for (const [key, file] of parsed.linked ?? []) {storageFiles.set(key, file);}
 
     onProgress?.({
       stage: "writing-firestore",
@@ -118,6 +130,7 @@ export async function uploadScore(
       ),
       midi: storageFiles.get(part.midi) ?? missing(part.midi),
       ...(part.playback ? { playback: playbackFiles(part.playback) } : {}),
+      ...(part.legacyTrumpet ? { legacyTrumpet: part.legacyTrumpet } : {}),
     }));
 
     await commitScoreRevision(scoreId, revId, {
@@ -146,6 +159,7 @@ export async function uploadScore(
       } : {}),
       notes: "",
       ...(kind === "reformat" ? { kind } : {}),
+      ...(positionConversion ? { positionConversion } : {}),
     });
   } catch (error) {
     // A score created above but never given a revision would list without

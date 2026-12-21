@@ -1,4 +1,5 @@
 import type { Instrument } from "../../types/instrument";
+import type { FingeringOrigin } from "../../types/docs";
 import { createSongBook } from "../createSongBook";
 import { instrumentFallbacks, type Section } from "./pdfGeneration";
 
@@ -10,9 +11,12 @@ export interface GenerateSongbookPdfsOptions {
   fallbackInstruments: Set<Instrument>;
   carnivalMode: boolean;
   backSheetPageNumber: boolean;
+  trumpetDuplex?: FingeringOrigin;
   antiAssedioPages: boolean;
   debugBoundingBoxes?: boolean;
   onStart?: (instrument: Instrument) => void;
+  // When publishing, upload each finished PDF instead of downloading it.
+  onPdf?: (instrument: Instrument, pdf: Blob) => Promise<void>;
   onComplete?: (instrument: Instrument, index: number, total: number) => void;
 }
 
@@ -25,9 +29,11 @@ export async function generateSongbookPdfs({
   fallbackInstruments,
   carnivalMode,
   backSheetPageNumber,
+  trumpetDuplex,
   antiAssedioPages,
   debugBoundingBoxes,
   onStart,
+  onPdf,
   onComplete,
 }: GenerateSongbookPdfsOptions): Promise<void> {
   for (let i = 0; i < instruments.length; i++) {
@@ -44,9 +50,10 @@ export async function generateSongbookPdfs({
       coverImageUrl: covers[instrument] || "",
       carnivalMode,
       backSheetPageNumber,
+      ...(trumpetDuplex && instrument === "trompete" ? { trumpetDuplex } : {}),
       antiAssedioPages,
       debugBoundingBoxes,
-    });
+    }, onPdf && ((pdf) => onPdf(instrument, pdf)));
 
     onComplete?.(instrument, i, instruments.length);
   }

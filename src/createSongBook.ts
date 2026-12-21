@@ -1,4 +1,6 @@
 import { partInstrumentLabel } from "./lib/preferredInstrument";
+import { needsTrumpetDuplexBlank, trumpetBack } from "./lib/trumpetDuplex";
+import type { FingeringOrigin } from "../types/docs";
 import { safeFilename } from "./lib/partFiles";
 import SVGtoPDF from "svg-to-pdfkit";
 import { loadTextFonts, pdfFontName, textFontCallback } from "./lib/sharedFonts";
@@ -11,6 +13,7 @@ import { indexLayout } from "./lib/songbookIndexLayout";
 import { positionLegend, type LegendEntry } from "./lib/instruments/positionLegend";
 
 interface PDFBlobStream extends NodeJS.WritableStream {
+  toBlob(type: string): Blob;
   toBlobURL(type: string): string;
 }
 
@@ -55,6 +58,7 @@ export interface CreateSongBookOptions {
   sections: Section[];
   coverImageUrl: string;
   backSheetPageNumber: boolean;
+  trumpetDuplex?: FingeringOrigin;
   carnivalMode: boolean;
   antiAssedioPages: boolean;
   debugBoundingBoxes?: boolean;
@@ -88,7 +92,13 @@ const debugRect = (
   doc.save().rect(x, y, w, h).strokeColor(color).stroke().restore();
 };
 
-export const createSongBook = async (opts: CreateSongBookOptions) => {
+export const createSongBook = async (
+  opts: CreateSongBookOptions,
+  onPdf?: (pdf: Blob) => Promise<void>,
+) => {
+  if (opts.trumpetDuplex) {
+    if (opts.instrument !== "trompete") {throw new Error("O verso de transição é exclusivo do trompete.");}
+  }
   const doc = createDoc();
   await loadFonts(doc);
 
@@ -136,6 +146,14 @@ export const createSongBook = async (opts: CreateSongBookOptions) => {
     promises.push(drawImage(doc, "/assets/anti_assedio_2026_4.png", pageNumber));
   }
 
+  if (opts.trumpetDuplex) {
+    pageNumber = doc.bufferedPageRange().count - 1;
+    if (needsTrumpetDuplexBlank(pageNumber)) {
+      doc.addPage();
+      pageNumber++;
+    }
+  }
+
   const { outline } = doc;
 
   for (const { title, scores } of sections) {
@@ -155,6 +173,9 @@ export const createSongBook = async (opts: CreateSongBookOptions) => {
 
         for (let partIdx = 0; partIdx < partsForInstrument.length; partIdx++) {
           const part = partsForInstrument[partIdx];
+          if (onPdf && !part.svg.length) {
+            throw new Error("Parte sem páginas para publicação.");
+          }
           const partLabel = isMultiPart ? `${partInstrumentLabel(part.instrument)} ${partIdx + 1}` : undefined;
           const displayNumber = isMultiPart
             ? `${songPageIndex}.${partIdx + 1}`
@@ -172,6 +193,7 @@ export const createSongBook = async (opts: CreateSongBookOptions) => {
             destId,
             title,
             opts,
+            !!onPdf || !!opts.trumpetDuplex,
           );
           pageNumber += pageCount;
           promises.push(...addSongPagePromises);
@@ -179,9 +201,11 @@ export const createSongBook = async (opts: CreateSongBookOptions) => {
       }
     }
   }
-  const nonNullPromises = promises.filter((promise) => promise !== null);
-  if (nonNullPromises.length > 0) {
-    await Promise.all(nonNullPromises);
+  await Promise.all(promises);
+  if (onPdf) {
+    const stream = await finishPdf(doc);
+    await onPdf(stream.toBlob("application/pdf"));
+  } else if (promises.length > 0) {
     await download(doc, createFileName(opts));
   }
 };
@@ -219,24 +243,26 @@ function drawCoverPage(doc: PDFKit.PDFDocument, opts: CreateSongBookOptions) {
 
 const sectionTitleOutlines = new Map<string, PDFKit.PDFOutline>();
 
-const download = (doc: PDFKit.PDFDocument, fileName: string): Promise<void> =>
+const finishPdf = (doc: PDFKit.PDFDocument): Promise<PDFBlobStream> =>
   new Promise((resolve, reject) => {
     const stream = doc.pipe(window.blobStream());
     stream.on("error", reject);
     doc.on("error", reject);
-    stream.on("finish", () => {
-      const url = stream.toBlobURL("application/pdf");
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-      resolve();
-    });
+    stream.on("finish", () => resolve(stream));
     doc.end();
   });
+
+const download = async (doc: PDFKit.PDFDocument, fileName: string) => {
+  const stream = await finishPdf(doc);
+  const url = stream.toBlobURL("application/pdf");
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+};
 
 type FooterRun = { font: "Roboto-Bold" | "Roboto-Medium"; text: string };
 
@@ -295,11 +321,12 @@ const drawFooter = (doc: PDFKit.PDFDocument, footer: SongFooter, legend: LegendE
   doc.restore();
 };
 
-const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, footer: SongFooter): Promise<void> => {
+const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, footer: SongFooter, strict = false): Promise<void> => {
   let legend: LegendEntry[] = [];
   try {
     const resp = await fetch(url);
     const svg = await resp.text();
+    if (strict && (!resp.ok || !/<svg\b/.test(svg))) {throw new Error(`Não foi possível ler a página de ${footer.title}.`);}
     legend = positionLegend(svg, footer.instrument);
     doc.switchToPage(page);
     // Saved part SVGs can run to the right edge of their viewport.
@@ -312,6 +339,7 @@ const drawSvg = async (doc: PDFKit.PDFDocument, url: string, page: number, foote
       fontCallback: textFontCallback(sharedFonts.get(doc) ?? new Set()),
     });
   } catch (e) {
+    if (strict) {throw e;}
     console.error(e);
   }
   doc.switchToPage(page);
@@ -509,8 +537,10 @@ const addSongPage = async (
   {
     instrument,
     backSheetPageNumber,
+    trumpetDuplex,
     debugBoundingBoxes,
   }: CreateSongBookOptions,
+  strict: boolean,
 ): Promise<[number, Promise<void>[]]> => {
   const initialPage = currentPage;
   const promises: Promise<void>[] = [];
@@ -522,7 +552,7 @@ const addSongPage = async (
 
   const hasSponsor = true;
 
-  if (backSheetPageNumber) {
+  if (backSheetPageNumber && !trumpetDuplex) {
     const fontSize = hasSponsor ? 6.3 * cm2pt : 9 * cm2pt;
     const titleSpacing = 6 * cm2pt;
     const numberSpacing = 0;
@@ -592,8 +622,10 @@ const addSongPage = async (
 
   const totalSvgPages = part.svg.length;
   const isMultiPage = totalSvgPages > 1;
+  const back = trumpetDuplex ? trumpetBack(part, trumpetDuplex) : undefined;
+  const pages = back ? [part.svg[0], back] : part.svg;
 
-  for (let svgPageIdx = 0; svgPageIdx < totalSvgPages; svgPageIdx++) {
+  for (let svgPageIdx = 0; svgPageIdx < pages.length; svgPageIdx++) {
     doc.addPage();
     currentPage++;
 
@@ -730,23 +762,33 @@ const addSongPage = async (
     doc.rect(0.44 * cm2pt, 2.55 * cm2pt, 17.17 * cm2pt, 9.82 * cm2pt).stroke(); // Retângulo da partitura
     doc.fillColor("black");
 
+    if (trumpetDuplex && doc.bufferedPageRange().count !== currentPage + 1) {
+      throw new Error(`A paginação de “${score.title}” não mantém a frente e o verso na mesma folha.`);
+    }
+
     // The footer waits for the page, whose fingerings say whether it gets the position key.
     promises.push(
-      drawSvg(doc, part.svg[svgPageIdx], currentPage, {
+      drawSvg(doc, pages[svgPageIdx], currentPage, {
         instrument,
-        title: displayTitle,
+        title: back && svgPageIdx === 1 ? `${displayTitle} (pirata antigo)` : displayTitle,
         pageLabel: isMultiPage ? ` · página (${svgPageIdx + 1}/${totalSvgPages})` : "",
         section: sectionTitle,
         number: displayNumber,
-      }),
+      }, strict),
     );
+  }
+
+  // Without a paired old pirata the back stays blank, so the next part starts on a recto.
+  if (trumpetDuplex && !back && pages.length % 2 === 1) {
+    doc.addPage();
+    currentPage++;
   }
 
   return [currentPage - initialPage, promises];
 };
 
-const createFileName = ({ title, instrument }: CreateSongBookOptions) => {
-  return `${title.replace(/[ -]/g, "_")}_${instrument}.pdf`;
+const createFileName = ({ title, instrument, trumpetDuplex }: CreateSongBookOptions) => {
+  return `${title.replace(/[ -]/g, "_")}_${instrument}${trumpetDuplex ? "_frente-e-verso" : ""}.pdf`;
 };
 
 const addIndexPage = (

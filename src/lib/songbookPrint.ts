@@ -1,6 +1,13 @@
-import type { SongbookPrintSettings, SongbookRevisionDoc } from "../../types/docs";
+import type { FingeringOrigin, SongbookDoc, SongbookPrintSettings, SongbookRevisionDoc } from "../../types/docs";
 import { partsFor, printInstruments, type Instrument } from "../../types/instrument";
 import { instrumentFallbacks, type Section } from "./pdfGeneration";
+
+/** Never use an earlier publication's files for a new draft, or vice versa. */
+export function publishedPdfUrls(songbook: SongbookDoc, revisionId: string) {
+  return songbook.publication?.revisionId === revisionId
+    ? songbook.publication.urls
+    : undefined;
+}
 
 /** What an older revision without print settings prints with (037). */
 export const defaultPrintSettings: SongbookPrintSettings = {
@@ -15,16 +22,30 @@ export function printSettingsOf(
   return revision.print ?? defaultPrintSettings;
 }
 
+/** The conversion whose old pirata a version's trumpet prints on the back, when it is set to (029). */
+export function trumpetDuplexOf(
+  revision: Pick<SongbookRevisionDoc, "print" | "fingeringBaseRevisionId">,
+  songbookId: string,
+): FingeringOrigin | undefined {
+  const baseRevisionId = revision.fingeringBaseRevisionId;
+  return printSettingsOf(revision).trumpetBack === "legacy" && baseRevisionId ? { songbookId, baseRevisionId } : undefined;
+}
+
 /**
  * The saved settings as `generateSongbookPdfs` options (038), for every place
  * that prints: Imprimir and the readers' PDF download.
  */
-export function printOptions(revision: Pick<SongbookRevisionDoc, "print">) {
+export function printOptions(
+  revision: Pick<SongbookRevisionDoc, "print" | "fingeringBaseRevisionId">,
+  songbookId: string,
+) {
   const print = printSettingsOf(revision);
+  const trumpetDuplex = trumpetDuplexOf(revision, songbookId);
   return {
     fallbackInstruments: new Set<Instrument>(print.fallbacks),
     backSheetPageNumber: print.backSheetPageNumber,
     antiAssedioPages: print.antiAssedioPages,
+    ...(trumpetDuplex ? { trumpetDuplex } : {}),
   };
 }
 
@@ -62,6 +83,7 @@ export function printableInstruments(
 export function samePrintSettings(a: SongbookPrintSettings, b: SongbookPrintSettings): boolean {
   return a.backSheetPageNumber === b.backSheetPageNumber &&
     a.antiAssedioPages === b.antiAssedioPages &&
+    (a.trumpetBack ?? "number") === (b.trumpetBack ?? "number") &&
     a.fallbacks.length === b.fallbacks.length &&
     a.fallbacks.every((f) => b.fallbacks.includes(f));
 }

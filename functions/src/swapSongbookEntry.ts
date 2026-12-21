@@ -73,12 +73,14 @@ export async function swapSongbookEntryHandler(
     pins[forkId] = fork.get("latestRevisionId");
 
     const revision = revisions.doc();
+    const fingeringBaseRevisionId = current.get("fingeringBaseRevisionId");
     tx.create(revision, {
       entries: (current.get("entries") as { scoreId?: string }[]).map((e) =>
         e.scoreId === scoreId ? { ...e, scoreId: forkId } : e),
       pins,
       covers: current.get("covers") ?? {},
       ...(current.get("print") ? { print: current.get("print") } : {}),
+      ...(fingeringBaseRevisionId ? { fingeringBaseRevisionId } : {}),
       revisionNumber: (current.get("revisionNumber") as number) + 1,
       prevRevisionId: current.id,
       createdBy: uid,
@@ -91,6 +93,12 @@ export async function swapSongbookEntryHandler(
     });
     tx.update(songbookRef, {
       currentRevisionId: revision.id,
+      ...(songbook.get("isPublished") && !songbook.get("publication") ? {
+        publication: {
+          revisionId: current.id,
+          revisionNumber: current.get("revisionNumber"),
+        },
+      } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });
     return { revisionId: revision.id };

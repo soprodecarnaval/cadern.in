@@ -271,7 +271,10 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
       if (![x, y, w, h].every(Number.isFinite) || (w <= 0 && h <= 0)) {continue;}
       let area: Rect = { x, y, w, h };
       const text = ancestor(rect, (element) => nameOf(element) === "text");
-      const tx = Number(text?.getAttribute("x") ?? x), ty = Number(text?.getAttribute("y") ?? y);
+      // A line after a line break (D.C. al Fine) has its own baseline on its <tspan>.
+      const line = text && ancestor(rect, (element) => element === text || (nameOf(element) === "tspan" && element.hasAttribute("y")));
+      const anchor = line && line !== text ? line : text;
+      const tx = Number(anchor?.getAttribute("x") ?? x), ty = Number(anchor?.getAttribute("y") ?? y);
       // Verovio leaves the box of a system's label where the system was before vertical
       // justification: hang a text box that misses its own baseline from that baseline.
       if (text && Number.isFinite(ty) && (ty < y || ty > y + h)) {area = { ...area, y: Math.round(ty - h * TEXT_ASCENT) };}
@@ -343,6 +346,20 @@ export function trimOf(geometry: PageGeometry, tolerance = TRIM_TOLERANCE_MM): T
     }
   }
   return trim;
+}
+
+/**
+ * Room per note position on the page's most crowded line, in mm: each line's staff width divided by
+ * the distinct horizontal positions of its noteheads (a chord is one). Infinity without notes.
+ */
+export function tightestLineMm(geometry: PageGeometry): number {
+  let tightest = Infinity;
+  for (const system of geometry.systems) {
+    const staff = system.staves[0];
+    const positions = new Set(system.elements.filter((box) => box.class === "note").map((box) => Math.round((box.x + box.w / 2) * 2)));
+    if (staff && positions.size) {tightest = Math.min(tightest, (staff.right - staff.left) / positions.size);}
+  }
+  return tightest;
 }
 
 /** Shortest of the four moves that take `a` out of `b`. */

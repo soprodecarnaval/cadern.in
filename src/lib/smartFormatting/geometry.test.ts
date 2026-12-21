@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { DOMParser } from "@xmldom/xmldom";
 import { describe, expect, it } from "vitest";
-import { overlapsOf, pageGeometry, trimOf, type Box, type FingeringPlacement } from "./geometry";
+import { overlapsOf, pageGeometry, tightestLineMm, trimOf, type Box, type FingeringPlacement } from "./geometry";
 
 const parse = (svg: string) => new DOMParser().parseFromString(svg, "image/svg+xml") as unknown as Document;
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
@@ -81,6 +81,18 @@ describe("pageGeometry", () => {
     expect(moved).toMatchObject({ x: 11, y: 2.95, w: 3, h: 5.4 });
   });
 
+  it("keeps every line of a text broken over two lines (D.C. al Fine)", () => {
+    // Verovio boxes each line on its own <tspan class="text">; after a line break the tspan
+    // carries the next line's baseline (y 900), not the <text>'s (y 406).
+    const daCapo = '<g id="dc" class="dir dacapo"><g id="bbox-dc" class="dir bounding-box" />' +
+      '<text x="5000" y="406" text-anchor="end" font-size="0px"><tspan class="rend">' +
+      `<tspan id="dc-1" class="text">${box("dc-1", "text", 4300, 100, 700, 400)}<tspan font-size="400px">D.C. </tspan></tspan>` +
+      '<tspan class="lb" />' +
+      `<tspan id="dc-2" class="text" x="5000" y="900">${box("dc-2", "text", 4100, 590, 900, 400)}<tspan font-size="400px">al Fine</tspan></tspan>` +
+      "</tspan></text></g>";
+    expect(elements(daCapo).find((element) => element.class === "dir")).toMatchObject({ x: 42, y: 3, w: 9, h: 8.9 });
+  });
+
   it("hangs a text box that misses its own baseline from that baseline", () => {
     const label = elements(text("lb", "label", 0, 3000, 900, 400, 1500)).find((element) => element.class === "label");
     expect(label).toMatchObject({ kind: "text", class: "label", y: 13.94, h: 4 });
@@ -135,6 +147,17 @@ describe("trimOf", () => {
     expect(trim.top).toBe(1.5);
     expect(ids(trim.elements.top)).toEqual(["f1"]);
     expect(trim.bottom + trim.left + trim.right).toBe(0);
+  });
+});
+
+describe("tightestLineMm", () => {
+  it("divides the staff width by the note positions on the line", () => {
+    // One note on a 98 mm staff; a second note at the same x (a chord) is the same position.
+    const chord = `<g id="n2" class="note">${box("n2", "note", 1000, 1500, 260, 220)}</g>`;
+    expect(tightestLineMm(geometryOf())).toBe(98);
+    expect(tightestLineMm(geometryOf(chord))).toBe(98);
+    const next = `<g id="n3" class="note">${box("n3", "note", 3000, 1500, 260, 220)}</g>`;
+    expect(tightestLineMm(geometryOf(next))).toBe(49);
   });
 });
 

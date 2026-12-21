@@ -1,13 +1,18 @@
 import type { Timestamp } from "firebase/firestore";
 import type { Instrument } from "./instrument";
+import type { FingeringOrigin } from "./docs";
 
-export type PartViewModel = {
-  name: string;
-  instrument: Instrument;
+type PartFilesViewModel = {
   svg: string[];
   midi: string;
   // The MIDI and timing the playback band follows, for parts rendered with them.
   playback?: { midi: string; timing: string };
+};
+
+export type PartViewModel = PartFilesViewModel & {
+  name: string;
+  instrument: Instrument;
+  legacyTrumpet?: PartFilesViewModel & { origin: FingeringOrigin };
 };
 
 export type ScoreRevisionViewModel = {
@@ -21,6 +26,8 @@ export type ScoreRevisionViewModel = {
   parts: PartViewModel[];
   arrangementSvg?: string[];
   notes: string;
+  /** Set on a version a songbook conversion wrote (029): its parts already use positions. */
+  positionConversion?: boolean;
 };
 
 export type ScoreViewModel = {

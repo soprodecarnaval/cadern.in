@@ -25,7 +25,27 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof SongbookPageView>;
 
-export const Published: Story = {};
+const pdfPublication = {
+  revisionId: bookRevision.id,
+  revisionNumber: 2,
+  urls: { flauta: "https://example.com/flauta.pdf" },
+};
+export const Published: Story = {
+  args: {
+    services: {
+      ...services,
+      generateSongbookPdfs: generate,
+      getSongbook: () => Promise.resolve({ ...songbook, publication: pdfPublication }),
+    },
+    components: { SongbookReader },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pdf = await canvas.findByRole("link", { name: "Baixar PDF de Flauta" });
+    await expect(pdf).toHaveAttribute("href", pdfPublication.urls.flauta);
+    await expect(canvas.queryByRole("button", { name: /Baixar PDF/ })).toBeNull();
+  },
+};
 // For reading only, whoever is looking.
 const expectNoActions = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
@@ -43,6 +63,8 @@ export const Visitor: Story = {
   args: { role: undefined, components: { SongbookReader } },
   play: async ({ canvasElement }) => {
     await expectNoActions(canvasElement);
+    // Legacy publications without stored PDFs still print.
+    await expect(within(canvasElement).getByRole("button", { name: /Baixar PDF/ })).toBeVisible();
     // Not one of their projects.
     await expect(within(canvasElement).queryByRole("link", { name: "Meus projetos" })).toBeNull();
   },
@@ -59,7 +81,7 @@ export const NotFound: Story = {
 const unpublishedServices = {
   ...services,
   generateSongbookPdfs: generate,
-  getSongbook: () => Promise.resolve({ ...songbook, isPublished: false }),
+  getSongbook: () => Promise.resolve({ ...songbook, isPublished: false, publication: pdfPublication }),
 };
 // Hidden from visitors.
 export const Unpublished: Story = {
@@ -68,21 +90,21 @@ export const Unpublished: Story = {
     await expect(await within(canvasElement).findByText("Caderninho não encontrado.")).toBeVisible();
   },
 };
-// "abrir no leitor" in the workspace leads members here, published or not.
+// Members can preview a version even after unpublishing.
 export const MemberUnpublished: Story = {
   args: { role: "reviewer", services: unpublishedServices, components: { SongbookReader } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
     await expect(canvas.getByText("não publicado")).toBeVisible();
+    await expect(canvas.getByRole("link", { name: /Baixar PDF/ })).toHaveAttribute("href", pdfPublication.urls.flauta);
   },
 };
 export const MemberOldVersion: Story = {
   args: {
     role: "reviewer",
     services: {
-      ...services,
-      generateSongbookPdfs: generate,
+      ...unpublishedServices,
       getSongbookRevision: (_songbookId: string, revisionId: string) =>
         Promise.resolve({ ...bookRevision, id: revisionId }),
     },
@@ -93,16 +115,43 @@ export const MemberOldVersion: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
     await expect(canvas.getByText("versão antiga")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /Baixar PDF/ })).toBeVisible();
   },
 };
-// ?versao= is for members only: visitors read the current version.
+const separateVersions = {
+  ...services,
+  generateSongbookPdfs: generate,
+  getSongbook: () => Promise.resolve({ ...songbook, currentRevisionId: "draft-3", publication: pdfPublication }),
+  getSongbookRevision: (_id: string, id: string) =>
+    Promise.resolve(id === bookRevision.id ? bookRevision : { ...bookRevision, id, revisionNumber: 3 }),
+};
+
+// ?versao= is for members only: visitors read the published version.
 export const VisitorIgnoresVersion: Story = {
-  args: { role: undefined, components: { SongbookReader } },
-  parameters: { route: "/bloco-exemplo/carnaval?versao=book-revision-1" },
+  args: { role: undefined, services: separateVersions, components: { SongbookReader } },
+  parameters: { route: "/bloco-exemplo/carnaval?versao=draft-3" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole("heading", { name: songbook.title })).toBeVisible();
     await expect(canvas.queryByText("versão antiga")).toBeNull();
+    await expect(canvas.getByRole("link", { name: /Baixar PDF/ })).toHaveAttribute("href", pdfPublication.urls.flauta);
+  },
+};
+export const MemberPublicLink: Story = {
+  args: { role: "owner", services: separateVersions, components: { SongbookReader } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("link", { name: /Baixar PDF/ })).toHaveAttribute("href", pdfPublication.urls.flauta);
+    await expect(canvas.queryByText("versão antiga")).toBeNull();
+  },
+};
+export const MemberDraftPreview: Story = {
+  args: { role: "owner", services: separateVersions, components: { SongbookReader } },
+  parameters: { route: "/bloco-exemplo/carnaval?versao=draft-3" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("prévia da v3")).toBeVisible();
+    await expect(canvas.getByRole("button", { name: /Baixar PDF/ })).toBeVisible();
   },
 };
 

@@ -767,12 +767,13 @@ describe("songbooks", () => {
   /** What createSongbookRevision commits. */
   function reviseBatch(
     db: Firestore,
-    data: ReturnType<typeof revision> & { print?: unknown },
+    data: ReturnType<typeof revision> & { print?: unknown; fingeringBaseRevisionId?: string | null },
     rev = "r2",
+    extra = {},
   ) {
     const batch = writeBatch(db);
     batch.set(revRef(db, rev), data);
-    batch.update(sbRef(db), { currentRevisionId: rev });
+    batch.update(sbRef(db), { currentRevisionId: rev, ...extra });
     return batch;
   }
 
@@ -819,6 +820,32 @@ describe("songbooks", () => {
     await assertSucceeds(reviseBatch(as(ADMIN), changed).commit());
   });
 
+  it("only lets admins set the conversion base to the current revision, and preserves it on later saves", async () => {
+    await seedSongbook(true);
+    const freeze = { publication: { revisionId: "r1", revisionNumber: 1 } };
+    await assertFails(reviseBatch(as(EDITOR), {
+      ...revision(2, "r1", EDITOR), fingeringBaseRevisionId: null,
+    }, "r2", freeze).commit());
+    await assertFails(reviseBatch(as(EDITOR), {
+      ...revision(2, "r1", EDITOR), fingeringBaseRevisionId: "r1",
+    }, "r2", freeze).commit());
+    await assertFails(reviseBatch(as(ADMIN), {
+      ...revision(2, "r1"), fingeringBaseRevisionId: "unrelated",
+    }, "r2", freeze).commit());
+    await assertSucceeds(reviseBatch(as(ADMIN), {
+      ...revision(2, "r1"), fingeringBaseRevisionId: "r1",
+    }, "r2", freeze).commit());
+    await assertSucceeds(getDoc(revRef(as(null), "r1")));
+    await assertFails(getDoc(revRef(as(null), "r2")));
+    await assertFails(reviseBatch(as(ADMIN), {
+      ...revision(3, "r2"), fingeringBaseRevisionId: "r2",
+    }, "r3").commit());
+    await assertFails(reviseBatch(as(EDITOR), revision(3, "r2", EDITOR), "r3").commit());
+    await assertSucceeds(reviseBatch(as(EDITOR), {
+      ...revision(3, "r2", EDITOR, { [SCORE]: "2" }), fingeringBaseRevisionId: "r1",
+    }, "r3").commit());
+  });
+
   it("lets an editor re-pin, and nothing else", async () => {
     await seedSongbook();
     await assertSucceeds(
@@ -827,6 +854,43 @@ describe("songbooks", () => {
         revision(2, "r1", EDITOR, { [SCORE]: "2" }),
       ).commit(),
     );
+  });
+
+  it("freezes a legacy publication on its first edit without granting editors publication rights", async () => {
+    await seedSongbook(true);
+    const db = as(EDITOR);
+    const next = revision(2, "r1", EDITOR);
+    const publication = { revisionId: "r1", revisionNumber: 1 };
+    await assertFails(reviseBatch(db, next).commit());
+    await assertFails(reviseBatch(db, next, "r2", { isPublished: false }).commit());
+    await assertFails(reviseBatch(db, next, "r2", { publication: { ...publication, revisionId: "r2" } }).commit());
+    await assertFails(reviseBatch(db, next, "r2", { publication: { ...publication, urls: {} } }).commit());
+    await assertSucceeds(reviseBatch(db, next, "r2", { publication }).commit());
+    await assertSucceeds(getDoc(revRef(as(null), "r1")));
+    await assertFails(getDoc(revRef(as(null), "r2")));
+    await assertSucceeds(getDoc(revRef(as(REVIEWER), "r2")));
+    await assertFails(updateDoc(sbRef(db), { currentRevisionId: "r1" }));
+  });
+
+  it("keeps the reader and PDF links on v1 until the owner publishes v3", async () => {
+    await seedSongbook();
+    const publish = (n: number) => ({
+      isPublished: true,
+      publication: { revisionId: `r${n}`, revisionNumber: n, urls: { flauta: `https://example.com/${n}.pdf` } },
+    });
+    const owner = sbRef(as(OWNER));
+    await assertSucceeds(updateDoc(owner, publish(1)));
+    await assertSucceeds(reviseBatch(as(ADMIN), revision(2, "r1")).commit());
+    await assertFails(reviseBatch(as(ADMIN), revision(3, "r2"), "r3", publish(3)).commit());
+    await assertSucceeds(reviseBatch(as(EDITOR), revision(3, "r2", EDITOR), "r3").commit());
+    expect((await getDoc(sbRef(as(null)))).get("publication")).toEqual(publish(1).publication);
+    await assertSucceeds(getDoc(revRef(as(null), "r1")));
+    await assertFails(getDoc(revRef(as(null), "r3")));
+    await assertFails(updateDoc(sbRef(as(ADMIN)), publish(3)));
+    await assertFails(updateDoc(owner, publish(2)));
+    await assertSucceeds(updateDoc(owner, publish(3)));
+    await assertFails(getDoc(revRef(as(null), "r1")));
+    await assertSucceeds(getDoc(revRef(as(null), "r3")));
   });
 
   it("denies an editor changing entries", async () => {
@@ -933,8 +997,18 @@ describe("songbooks", () => {
 
   it("lets only the owner publish, rename or delete", async () => {
     await seedSongbook();
-    await assertFails(updateDoc(sbRef(as(ADMIN)), { isPublished: true }));
-    await assertSucceeds(updateDoc(sbRef(as(OWNER)), { isPublished: true }));
+    const publication = { revisionId: "r1", revisionNumber: 1, urls: { trompete: "https://example.com/trompete.pdf" } };
+    const publish = { isPublished: true, publication };
+    await assertFails(updateDoc(sbRef(as(ADMIN)), publish));
+    await assertFails(updateDoc(sbRef(as(OWNER)), { isPublished: true }));
+    await assertFails(updateDoc(sbRef(as(OWNER)), { ...publish, publication: { ...publication, revisionId: "old" } }));
+    await assertFails(updateDoc(sbRef(as(OWNER)), { ...publish, publication: { ...publication, revisionNumber: 2 } }));
+    await assertFails(updateDoc(sbRef(as(OWNER)), { ...publish, publication: { ...publication, urls: {} } }));
+    await assertSucceeds(updateDoc(sbRef(as(OWNER)), publish));
+    await assertSucceeds(getDoc(sbRef(as(null))));
+    await assertSucceeds(updateDoc(sbRef(as(OWNER)), { isPublished: false }));
+    await assertFails(getDoc(sbRef(as(null))));
+    expect((await getDoc(sbRef(as(REVIEWER)))).get("publication")).toEqual(publication);
     await assertFails(updateDoc(sbRef(as(ADMIN)), { title: "Outro" }));
     await assertSucceeds(updateDoc(sbRef(as(OWNER)), { title: "Outro" }));
     await assertFails(updateDoc(sbRef(as(OWNER)), { slug: "outro" }));

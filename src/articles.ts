@@ -46,7 +46,7 @@ export const articles: Article[] = [
     slug: "novo-pirata-trompete",
     kicker: "Notícias",
     title: "Vem aí um novo pirata para o trompete!",
-    deck: "A partir de 2027, o pirata de trompete do caderninho do Carnaval de BH muda de digitação para posição.",
+    deck: "A partir de 2027, o pirata de trompete, tuba e bombardino do caderninho do Carnaval de BH muda de digitação para posição.",
     author: "Equipe cadern.in",
     date: "2026-12-10",
     body: [
@@ -58,7 +58,7 @@ export const articles: Article[] = [
       },
       {
         type: "paragraph",
-        text: "A partir de 2027 o caderninho do Carnaval de BH, irá mudar o pirata de trompete de digitação para posição. Para os demais instrumentos não haverá nenhuma alteração.",
+        text: "A partir de 2027 o caderninho do Carnaval de BH, irá mudar o pirata de trompete, tuba e bombardino de digitação para posição. O trombone, que já usa posição, e os demais instrumentos não mudam.",
       },
       { type: "heading", text: "O que é o pirata mesmo?" },
       {
@@ -83,7 +83,7 @@ export const articles: Article[] = [
         items: [
           "**Menos colisão na formatação.** O pirata por digitação costuma gerar muita colisão visual entre os elementos na partitura/folha, deixando a leitura apertada e confusa justamente quando você precisa bater o olho rápido.",
           "**Legibilidade.** Depois que todo mundo pegar a nova posição, ela funciona tão bem quanto a anterior, ou até melhor, já que permite números maiores e mais claros na página.",
-          "**Notação unificada**: Hoje em dia temos dois jeitos de escrever os piratas: por dedos nos pistos (trompete) e por posição (trombone). Com a nova notação unificada, trompetistas podem ler o pirata de trombone e vice-versa.",
+          "**Notação unificada**: Hoje em dia temos dois jeitos de escrever os piratas: por dedos nos pistos (trompete, tuba e bombardino) e por posição (trombone). Com a nova notação unificada, trompetistas podem ler o pirata de trombone e vice-versa.",
           "**Ponte para a notação tradicional.** Pensar por posição aproxima todo mundo um pouco mais das referências musicais tradicionais, o que torna a leitura de cada pessoa mais versátil com o tempo.",
         ],
       },
@@ -94,7 +94,7 @@ export const articles: Article[] = [
       { type: "heading", text: "Qual é a mudança na prática?" },
       {
         type: "paragraph",
-        text: "Na prática, isso significa que quem usa o pirata do trompete passará por um período de readaptação. Quem já tinha decorado a lógica antiga vai ter que reaprender a ler os novos números. Sabemos que mexer nisso gera atrito porque mudança de hábito sempre é uma fricção para quem quer tocar sem muito esforço, mas, depois que todo mundo acostumar vai ser tão bom quanto, ou até melhor, pois os números ficarão maiores e mais claros na página!",
+        text: "Na prática, isso significa que quem usa o pirata de trompete, tuba ou bombardino passará por um período de readaptação. Quem já tinha decorado a lógica antiga vai ter que reaprender a ler os novos números. Sabemos que mexer nisso gera atrito porque mudança de hábito sempre é uma fricção para quem quer tocar sem muito esforço, mas, depois que todo mundo acostumar vai ser tão bom quanto, ou até melhor, pois os números ficarão maiores e mais claros na página!",
       },
       {
         type: "paragraph",

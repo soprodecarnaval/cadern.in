@@ -31,7 +31,8 @@ beforeEach(async () => {
   });
   const songbook = db().collection("songbooks").doc(SB);
   await songbook.set({
-    projectId: "gar", currentRevisionId: "r1", deletedAt: null,
+    projectId: "gar", currentRevisionId: "r1",
+    isPublished: true, deletedAt: null,
   });
   await songbook.collection("songbookRevisions").doc("r1").set({
     entries: [
@@ -53,6 +54,10 @@ describe("swapSongbookEntryToFork", () => {
     const { revisionId } = await swap("ed");
     const songbook = await db().collection("songbooks").doc(SB).get();
     expect(songbook.get("currentRevisionId")).toBe(revisionId);
+    expect(songbook.get("isPublished")).toBe(true);
+    expect(songbook.get("publication")).toEqual({
+      revisionId: "r1", revisionNumber: 1,
+    });
     const revision = await songbook.ref
       .collection("songbookRevisions").doc(revisionId).get();
     expect(revision.get("entries")).toEqual([
@@ -65,16 +70,19 @@ describe("swapSongbookEntryToFork", () => {
     expect(revision.get("note")).toBe("troca: Eva → derivação");
   });
 
-  it("carries the print settings over (037)", async () => {
+  it("carries print settings and the original fingering base", async () => {
     const print = {
       fallbacks: ["tuba"], backSheetPageNumber: true, antiAssedioPages: false,
     };
     const songbook = db().collection("songbooks").doc(SB);
-    await songbook.collection("songbookRevisions").doc("r1").update({ print });
+    await songbook.collection("songbookRevisions").doc("r1").update({
+      print, fingeringBaseRevisionId: "base",
+    });
     const { revisionId } = await swap("ed");
     const revision = await songbook.collection("songbookRevisions")
       .doc(revisionId).get();
     expect(revision.get("print")).toEqual(print);
+    expect(revision.get("fingeringBaseRevisionId")).toBe("base");
   });
 
   it("rejects anyone below editor", async () => {

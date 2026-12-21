@@ -1,4 +1,5 @@
 import { DEFAULT_SPACING } from "../../../lib/scoreRender/profile";
+import { DEFAULT_CLEANUP } from "../../../lib/scoreRender/cleanup";
 import { comparePartsByInstrument, partInstrumentLabels } from "../../../lib/preferredInstrument";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -616,7 +617,7 @@ function FingeringAndCleanupControls({ settings, onChange, showTrombone }: {
       <fieldset className="enviar-choice">
         <legend>Limpeza</legend>
         {([["credits", "Tirar título e textos de cabeçalho"], ["staffText", "Tirar textos de pauta"]] as const).map(([key, text]) => (
-          <Checkbox key={key} className="is-block mb-2" label={text} checked={settings.cleanup?.[key] ?? true}
+          <Checkbox key={key} className="is-block mb-2" label={text} checked={settings.cleanup?.[key] ?? DEFAULT_CLEANUP[key]}
             onChange={(event) => onChange({ cleanup: { [key]: event.target.checked } })} />
         ))}
       </fieldset>

@@ -54,6 +54,78 @@ describe("profileWithChoices", () => {
 });
 
 describe("renderForUpload with the preview session", () => {
+  it("links the saved untouched and unmatched parts, score MIDI and arrangement, keeping the legacy trumpet beside the new one", async () => {
+    const storage = (name: string) => ({ path: name, url: `https://example.test/${name}` });
+    const trumpet = { name: "Trompete", instrument: "trompete pirata" as const,
+      svg: [storage("old-trumpet.svg")], midi: storage("old-trumpet.midi") };
+    const origin = { songbookId: "book", baseRevisionId: "v1" };
+    const flute = { name: "Flauta", instrument: "flauta" as const,
+      svg: [storage("old-flute.svg")], midi: storage("old-flute.midi"),
+      playback: { midi: storage("flute-playback.midi"), timing: storage("flute-timing.json") } };
+    const sax = { name: "sax alto", instrument: "sax alto" as const, svg: [storage("old-sax.svg")], midi: storage("old-sax.midi") };
+    const getPages = vi.fn(() => Promise.resolve({ revision: 1, pageCount: 1 }));
+    const renderArrangement = vi.fn();
+    const exportMidi = vi.fn();
+    const session = {
+      importInfo: { metaTags: { workTitle: "Eva" } },
+      getPages,
+      renderPage: () => Promise.resolve({ svg: "<svg>new trumpet</svg>", warnings: [] }),
+      exportMidi,
+      exportMusicXml: () => Promise.resolve({ musicXml: "<score-partwise/>", parts: [] }),
+      renderArrangement,
+    } as unknown as ScoreSession;
+    const part = (name: string, ordinal: number) => ({
+      id: `p${ordinal}`, ordinal, name, origin: "existing" as const,
+      instrumentNames: [], staffCount: null, instruments: [], instrumentIds: [],
+    });
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const archive = new TextEncoder().encode('<museScore version="4.20"><Score/></museScore>');
+    const { parsed } = await renderForUpload(archive, "Eva.mscx", { profileVersion: 1 }, [
+      { ordinal: 1, instrument: trumpet.instrument, fingerings: true },
+      { ordinal: 2, instrument: flute.instrument },
+    ], {
+      conversion: {
+        origin,
+        original: { midi: storage("old-score.midi"), arrangement: { svg: [storage("old-arrangement.svg")] } },
+        untouched: new Map([[2, flute]]),
+        unmatched: [sax],
+        legacyTrumpets: new Map([[1, trumpet]]),
+        converted: new Map([[1, trumpet]]),
+      },
+      openSession: {
+        session,
+        catalog: { revision: 1, parts: [part(trumpet.name, 1), part(flute.name, 2)], coverage: "complete", warnings: [] },
+        renderer: { library: "l", engine: "e", renderer: "r", manifestSha256: "0".repeat(64), fonts: [] },
+        useProfile: () => undefined,
+      },
+    });
+    expect(getPages).toHaveBeenCalledTimes(1);
+    expect(getPages).toHaveBeenCalledWith({ kind: "part", partId: "p1" }, { signal: undefined });
+    expect(renderArrangement).not.toHaveBeenCalled();
+    const newTrumpet = parsed.parts.find(({ name }) => name === trumpet.name)!;
+    const keptFlute = parsed.parts.find(({ name }) => name === flute.name)!;
+    expect(newTrumpet.legacyTrumpet).toEqual({ origin, svg: trumpet.svg, midi: trumpet.midi });
+    expect(await parsed.fileMap.get(newTrumpet.svg[0])?.text()).toBe("<svg>new trumpet</svg>");
+    const linked = parsed.linked!;
+    expect(linked.get(newTrumpet.midi)).toEqual(trumpet.midi);
+    expect(parsed.fileMap.has(newTrumpet.midi)).toBe(false);
+    expect(linked.get(keptFlute.svg[0])).toEqual(flute.svg[0]);
+    expect(linked.get(keptFlute.playback!.timing)).toEqual(flute.playback.timing);
+    const keptSax = parsed.parts.find(({ name }) => name === sax.name)!;
+    expect(keptSax).toMatchObject({ instrument: "sax alto", basename: "Eva-sax alto" });
+    expect(linked.get(keptSax.svg[0])).toEqual(sax.svg[0]);
+    expect(linked.get(keptSax.midi)).toEqual(sax.midi);
+    expect(parsed.parts.map(({ name }) => name)).toEqual(["Trompete", "sax alto", "Flauta"]);
+    expect(linked.get(parsed.arrangement!.svg[0])).toEqual(storage("old-arrangement.svg"));
+    expect(linked.get("midi")).toEqual(storage("old-score.midi"));
+    expect([...parsed.fileMap.keys()].some((key) => linked.has(key))).toBe(false);
+    const sidecar = JSON.parse(await parsed.fileMap.get("metajson")!.text()) as { parts: { name: string; svg: string[]; midi: string }[] };
+    expect(sidecar.parts.find(({ name }) => name === flute.name)).toMatchObject({ svg: ["old-flute.svg"], midi: "old-flute.midi" });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(exportMidi).not.toHaveBeenCalled();
+  });
+
   it("reuses the open session: no library, the final profile first, and the session stays open", async () => {
     const calls: string[] = [];
     const part = { id: "p1", ordinal: 1, name: "Trompete", origin: "existing" as const, instrumentNames: [], staffCount: null,
@@ -140,6 +212,38 @@ describe("renderForUpload with the preview session", () => {
     const reformat = await render(profile);
     expect(await reformat.parsed.fileMap.get(first)?.text()).toBe(edited);
     expect(signedSvg).toHaveBeenCalledOnce();
+  });
+
+  it("recovers manual edits from an old page fetched ahead without fetching it again", async () => {
+    const part = { id: "p1", ordinal: 1, name: "Trompete", origin: "existing" as const, instrumentNames: [], staffCount: null,
+      instruments: [{ id: "bb-trumpet", soundId: null, longName: "Trompete", shortName: "Tpt." }], instrumentIds: ["bb-trumpet"] };
+    const page = '<svg xmlns="http://www.w3.org/2000/svg" id="first"><g id="mark" class="fing"><text>1</text></g></svg>';
+    const edited = page.replace('class="fing"', 'class="fing" transform="translate(1 -2)"');
+    const fetchPage = vi.fn(() => Promise.resolve(new Response(page)));
+    vi.stubGlobal("fetch", fetchPage);
+    const session = {
+      importInfo: { metaTags: { workTitle: "Eva" } },
+      getPages: () => Promise.resolve({ revision: 1, pageCount: 1 }),
+      renderPage: () => Promise.resolve({ svg: page, warnings: [] }),
+      renderArrangement: () => Promise.resolve({ pages: [page], playback: { midi: new Uint8Array([1]), frames: [] } }),
+      getPartPlayback: () => Promise.resolve({ midi: new Uint8Array([1]), frames: [] }),
+      exportMidi: () => Promise.resolve({ midi: new Uint8Array([1]), warnings: [] }),
+      exportMusicXml: () => Promise.resolve({ musicXml: "<score-partwise/>", parts: [] }),
+    } as unknown as ScoreSession;
+    const mscx = new TextEncoder().encode('<museScore version="4.20"><Score/></museScore>');
+    const { parsed } = await renderForUpload(mscx, "Eva.mscx", zFormattingProfile.parse({ profileVersion: 1 }),
+      [{ ordinal: 1, instrument: "trompete" }], {
+        legacyPartPages: new Map([["Trompete", "https://example.test/legacy.svg"]]),
+        legacyPages: new Map([["Trompete", edited]]),
+        openSession: {
+          session,
+          catalog: { revision: 1, parts: [part], coverage: "complete", warnings: [] },
+          renderer: { library: "l", engine: "e", renderer: "r", manifestSha256: "0".repeat(64), fonts: [] },
+          useProfile: () => undefined,
+        },
+      });
+    expect(await parsed.fileMap.get(parsed.parts[0].svg[0])?.text()).toBe(edited);
+    expect(fetchPage).not.toHaveBeenCalled();
   });
 
   it("stores the metadata the user checked instead of the file's tags", async () => {

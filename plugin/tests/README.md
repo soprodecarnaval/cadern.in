@@ -40,4 +40,6 @@ do not treat its exit status alone as proof of plugin success or failure.
 
 GUI undo/redo, linked excerpts/all-parts formatting and visual readability still
 need manual verification. Tests and fixtures are excluded from release ZIPs by
-the existing packaging script.
+`scripts/packaging/packagePlugin.sh`. `release.test.mjs` checks that
+`public/plugin/index.html` links to the GitHub Release of the version declared
+in the QML.

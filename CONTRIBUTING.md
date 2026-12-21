@@ -131,6 +131,23 @@ continua valendo.
 - Aplique o rótulo de versão apropriado se a issue se qualificar para essa release.
 - Issues sem rótulos de versão permanecem no Backlog para consideração futura.
 
+### Plugin do MuseScore
+
+O ZIP do plugin é publicado como release do GitHub pelo workflow
+`release-plugin.yaml`, e a página `/plugin` aponta para ele.
+
+1. Num PR, atualize `version:` em `plugin/caderninhoFormatter.qml` e os dois
+   links de download em `public/plugin/index.html`. O teste
+   `plugin/tests/release.test.mjs` falha se as versões não baterem.
+2. Depois do merge, crie a tag `plugin-v<versão>` (por exemplo,
+   `git tag plugin-v3.4.2 && git push origin plugin-v3.4.2`) ou rode o
+   workflow manualmente no GitHub Actions, informando a versão. O workflow
+   roda os testes do plugin, confere a versão, gera o ZIP e cria a release.
+3. Confira que a release existe antes do próximo deploy em produção: até lá,
+   o link de `/plugin` aponta para um arquivo que ainda não existe.
+
+Para gerar o ZIP localmente, em `_build/plugin/`, use `npm run plugin:package`.
+
 ## Desenvolvimento Local
 - Execute o app e faça uma verificação rápida de sanidade.
 - Se possível, execute `npm run lint` e `npm run build` antes de abrir o PR.
