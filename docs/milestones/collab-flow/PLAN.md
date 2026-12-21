@@ -264,13 +264,13 @@ container the songbook's admins must not be able to write.
 - `songbookIds` — published, live songbooks of live projects whose current revision
   pins this score.
 - `revisionId` — the pin from the most recently created of those songbook revisions.
-- `direct: true` — present only when the owner's own `directPublish`
+- `direct: true` — present only when the project's own `directPublish`
   (task 027) is one of the sources; `songbookIds` may then be empty.
 - `null` when no such songbook exists and the score has no `directPublish`,
   or when the score or its project is soft-deleted.
 
-The owner can also publish a version without a songbook
-(`scores/{id}.directPublish: { revisionId, publishedAt } | null`, task 027).
+Admins can also publish a version without a songbook
+(`scores/{id}.directPublish: { revisionId, publishedAt } | null`, tasks 027, 035).
 It is one more candidate: the newest of it and the pinning songbook revisions
 names the published version.
 
@@ -296,7 +296,7 @@ computation over everything, for migrations (M7) and drift repair; it is not
 deployed — only exports of `functions/src/index.ts` are.
 
 **Eventually consistent:** a publish or re-pin shows up on the homepage a few seconds
-later. Acceptable — publishing is rare and owner-driven.
+later. Acceptable — publishing is rare and admin-driven.
 
 ### 2.3 `scores/{scoreId}/scoreRevisions/{revisionId}`
 
@@ -526,9 +526,10 @@ Roles are cumulative: OWNER ⊃ ADMIN ⊃ EDITOR ⊃ REVIEWER.
 | Create SONGBOOK; edit title | ❌ | ❌ | ✅ | ✅ |
 | Change songbook `entries` (add/remove/reorder/sections) | ❌ | ❌ | ✅ | ✅ |
 | Change songbook `covers` | ❌ | ❌ | ✅ | ✅ |
+| Publish / unpublish SONGBOOK, uploading its PDFs (task 035) | ❌ | ❌ | ✅ | ✅ |
+| Publish / unpublish SCORE without a songbook (tasks 027, 035) | ❌ | ❌ | ✅ | ✅ |
 | Invite members; assign EDITOR / REVIEWER | ❌ | ❌ | ✅ | ✅ |
 | Soft-delete SCORE | ❌ | ❌ | ❌ | ✅ |
-| Publish / unpublish SONGBOOK | ❌ | ❌ | ❌ | ✅ |
 | Soft-delete SONGBOOK | ❌ | ❌ | ❌ | ✅ |
 | Remove members; assign ADMIN; transfer OWNER | ❌ | ❌ | ❌ | ✅ |
 | Soft-delete PROJECT | ❌ | ❌ | ❌ | ✅ |
@@ -544,7 +545,7 @@ EDITOR+ on the *target* project only — no role in the source project.
 | 1 | `scores` update ← EDITOR | metadata override ← ADMIN; EDITOR may only touch `latestRevisionId`/`cachedMetadata` via revision creation |
 | 2 | `scores` hard `delete` ← ADMIN | no hard delete; soft delete via `deletedAt` ← OWNER |
 | 3 | `revisions` update ← EDITOR, any field | `scoreRevisions` immutable (no `isLatest`, §2.3.1); legacy `revisions` keeps today's rule until M9 for dual-writes |
-| 4 | `songbooks` update ← EDITOR (incl. `isPublished`) | `isPublished` ← OWNER only |
+| 4 | `songbooks` update ← EDITOR (incl. `isPublished`) | `isPublished` ← ADMIN+ (OWNER only until task 035) |
 | 5 | `songbooks` hard `delete` ← ADMIN | soft delete ← OWNER |
 | 6 | `projects.members` map writable by ADMIN, unrestricted | map moves to `projects/{pid}/members/{uid}`; ADMIN may only grant `editor`/`reviewer`; `admin`/`owner` grants and removal ← OWNER |
 | 7 | `projects` hard `delete` ← OWNER | soft delete ← OWNER |

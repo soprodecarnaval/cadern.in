@@ -73,6 +73,24 @@ Sem mudanças em Functions nem migração: `syncPublishedScores*` e
 - Fluxo com dados de demonstração: um admin publica um caderninho com PDFs,
   despublica, renomeia e publica uma partitura avulsa.
 
+## Validação local
+
+- Regras com emuladores de demonstração (Firestore na porta 28081 e
+  Storage na 29199, porque a 8080 estava ocupada; JDK 21): 136 testes
+  passaram, 3 novos.
+- Vitest: 979 testes passaram. `migrationKinds.test.ts` não carregou porque
+  `sharp` não está instalado neste ambiente; o mesmo motivo afeta
+  `npx tsc --noEmit` em dois arquivos de migração. Nenhum dos dois foi
+  alterado.
+- `npm run lint`, `npm run typecheck:storybook` e `git diff --check`
+  passaram.
+- Storybook: 390 histórias passaram contra o build estático (o servidor de
+  desenvolvimento desta worktree não serve `node_modules` de fora dela).
+  Histórias de admin conferidas no Chromium em 390 e 1200 px, sem rolagem
+  horizontal.
+- Ainda não feito: o fluxo completo com dados de demonstração (admin publica
+  com PDFs, despublica, renomeia e publica uma partitura avulsa).
+
 ## Implantação
 
 Implantar as regras do Firestore e do Storage antes do site. As novas regras
