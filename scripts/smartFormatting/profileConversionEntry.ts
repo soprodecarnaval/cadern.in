@@ -76,6 +76,8 @@ export async function convert(revision: ScoreRevisionDoc, title: string, pages =
 }
 export type PartSizes = {
   score: string; part: string; staffMm?: number; fingeringScale?: number; digitMm?: number; pages: number; warnings: string[];
+  /** Collisions left on page 1: the box in mm on the page, the classes involved and why. */
+  unresolved: { box: { x: number; y: number; w: number; h: number }; classes: readonly string[]; reason: string }[];
 };
 const sizes: PartSizes[] = [];
 /** Smart formatting as the conversion runs it, keeping the sizes it chose for each part. */
@@ -92,6 +94,7 @@ const recording = (score: string): RunSmartFormatting => async (session, parts, 
       digitMm: staffSize !== undefined && fingering?.size !== undefined ? fingering.size * staffSize * SIZING_CONSTANTS.digitHeight : undefined,
       pages: overflow && "pages" in overflow ? overflow.pages : 1,
       warnings: part.warnings.map(({ kind }) => kind),
+      unresolved: part.unresolved.map(({ box, classes, reason }) => ({ box, classes, reason })),
     });
   }
   return result;
