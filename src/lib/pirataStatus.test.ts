@@ -27,13 +27,13 @@ describe("pirataStatus", () => {
     expect(pirataStatus({}, items)).toEqual({ kind: "pending", converted: false, titles: ["Marcha", "Samba", "Frevo"] });
   });
 
-  it("counts conversions as done, marked or recognized by their old trumpet, and skips deleted songs", () => {
+  it("counts conversions as done, and the songs a new run would convert again, marked or recognized by their old trumpet, and skips deleted songs", () => {
     const items = [
       song("Marcha", pinned(["trompete pirata"], { positionConversion: true })),
       song("Samba", pinned(["tuba"], { parts: [{ name: "Trompete", instrument: "trompete pirata", svg: [], midi: "", legacyTrumpet }] })),
       song("Removida", pinned(["tuba"]), true),
     ];
-    expect(pirataStatus({ fingeringBaseRevisionId: "v1" }, items)).toEqual({ kind: "converted" });
+    expect(pirataStatus({ fingeringBaseRevisionId: "v1" }, items)).toEqual({ kind: "converted", songs: 2 });
   });
 
   it("reports songs added after a conversion", () => {

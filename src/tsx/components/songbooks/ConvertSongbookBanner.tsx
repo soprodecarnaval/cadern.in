@@ -4,6 +4,7 @@ import type { ConversionProgress, ConversionResult } from "../../../lib/convertS
 import { VALVE_POSITIONS } from "../../../lib/instruments/fingerings";
 import type { PirataStatus } from "../../../lib/pirataStatus";
 import { articlePath } from "../../../lib/routes";
+import { Badge } from "../../atoms/Badge";
 import { Button } from "../../atoms/Button";
 import "./ConvertSongbookBanner.css";
 
@@ -22,26 +23,29 @@ type Run =
   | { kind: "done"; result: ConversionResult };
 
 export type ConvertSongbookBannerProps = {
-  status: Extract<PirataStatus, { kind: "pending" }>;
+  /** `converted`: an administrator opened it from the badge to convert every song again. */
+  status: Extract<PirataStatus, { kind: "pending" | "converted" }>;
   revisionNumber: number;
   isPublished: boolean;
   /** Without it (editors), the banner explains and points to an administrator. */
   onConvert?: (onProgress: (progress: ConversionProgress) => void, signal: AbortSignal) => Promise<ConversionResult>;
   /** After a run that created a version: show it. */
   onDone: () => void;
+  /** Closes the banner opened from the badge. */
+  onClose?: () => void;
 };
 
 /**
  * The move to position piratas on a songbook's manage page (029): explains it, converts the songs
  * still on the old pirata with the progress, cancel and result in place, and tells editors who can.
  */
-export function ConvertSongbookBanner({ status, revisionNumber, isPublished, onConvert, onDone }: ConvertSongbookBannerProps) {
+export function ConvertSongbookBanner({ status, revisionNumber, isPublished, onConvert, onDone, onClose }: ConvertSongbookBannerProps) {
   const detailsId = useId();
   const [run, setRun] = useState<Run>({ kind: "idle" });
   const [open, setOpen] = useState(false);
   const active = useRef<AbortController>();
   useEffect(() => () => {active.current?.abort();}, []);
-  const count = status.titles.length;
+  const count = status.kind === "pending" ? status.titles.length : status.songs;
 
   const start = async () => {
     if (!onConvert || active.current) {return;}
@@ -114,6 +118,30 @@ export function ConvertSongbookBanner({ status, revisionNumber, isPublished, onC
     );
   }
 
+  const outcome = <>
+    {run.cancelled && <p className="convert-banner-note mt-2" role="status">Conversão cancelada. Nenhuma versão do caderninho foi criada.</p>}
+    {run.error && <div className="convert-banner-error" role="alert">{run.error.split("\n").map((line, i) => <div key={i}>{line}</div>)}</div>}
+  </>;
+  const newVersion = `Cria a versão #${revisionNumber + 1}${isPublished ? ", que fica pública assim que a conversão terminar" : ""}.`;
+
+  if (status.kind === "converted") {
+    return (
+      <section className="convert-banner is-calm" aria-label="Pirata novo">
+        <span className="convert-banner-icon" aria-hidden>🏴‍☠️</span>
+        <div className="convert-banner-body">
+          <p><strong>Este caderninho já usa o pirata novo.</strong><br />
+            Reconverter refaz {count === 1 ? "a música" : `todas as ${songs(count)}`} a partir do pirata antigo, por exemplo
+            depois de uma melhoria na formatação. {newVersion} Leva cerca de {minutes(count)}.</p>
+          <div className="convert-banner-actions">
+            {onConvert && <Button size="sm" onClick={() => void start()}>Reconverter {count === 1 ? "a música" : "todas as músicas"}</Button>}
+            {onClose && <Button size="sm" variant="text" onClick={onClose}>Fechar</Button>}
+          </div>
+          {outcome}
+        </div>
+      </section>
+    );
+  }
+
   const added = status.converted;
   return (
     <section className={`convert-banner ${added ? "is-calm" : ""}`} aria-label="Pirata novo">
@@ -134,8 +162,7 @@ export function ConvertSongbookBanner({ status, revisionNumber, isPublished, onC
             )}
           </div>
         )}
-        {run.cancelled && <p className="convert-banner-note mt-2" role="status">Conversão cancelada. Nenhuma versão do caderninho foi criada.</p>}
-        {run.error && <div className="convert-banner-error" role="alert">{run.error.split("\n").map((line, i) => <div key={i}>{line}</div>)}</div>}
+        {outcome}
         {!added && (
           <div id={detailsId} className="convert-banner-details" hidden={!open}>
             <p><strong>Cada combinação de pistos vira um número de posição, de 1 a 7.</strong> É o mesmo número para trompete, tuba, bombardino e trombone.</p>
@@ -159,5 +186,15 @@ export function ConvertSongbookBanner({ status, revisionNumber, isPublished, onC
         )}
       </div>
     </section>
+  );
+}
+
+/** The mark of a converted songbook; for administrators, it opens the banner to convert again. */
+export function PirataBadge({ expanded, onToggle }: { expanded?: boolean; onToggle?: () => void }) {
+  if (!onToggle) {return <Badge variant="accent">🏴‍☠️ pirata novo</Badge>;}
+  return (
+    <button type="button" className="pirata-badge-toggle" aria-expanded={!!expanded} onClick={onToggle}>
+      <Badge variant="accent">🏴‍☠️ pirata novo <span aria-hidden>{expanded ? "▴" : "▾"}</span></Badge>
+    </button>
   );
 }

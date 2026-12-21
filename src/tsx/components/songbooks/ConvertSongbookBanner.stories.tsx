@@ -88,3 +88,17 @@ export const Editor: Story = {
     await expect(canvas.getByRole("button", { name: "O que muda?" })).toBeInTheDocument();
   },
 };
+
+/** Opened from the badge of a converted songbook: an administrator converts every song again. */
+export const Reconvert: Story = {
+  args: { status: { kind: "converted", songs: 119 }, onClose: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/Reconverter refaz todas as 119 músicas a partir do pirata antigo/)).toHaveTextContent(
+      "Cria a versão #15, que fica pública assim que a conversão terminar.");
+    await userEvent.click(canvas.getByRole("button", { name: "Fechar" }));
+    await expect(args.onClose).toHaveBeenCalledTimes(1);
+    await userEvent.click(canvas.getByRole("button", { name: "Reconverter todas as músicas" }));
+    await expect(await canvas.findByRole("status")).toHaveTextContent("Pronto! Versão #15 criada com o pirata novo.");
+  },
+};

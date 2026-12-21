@@ -116,8 +116,12 @@ Imprimir teste                          Configurações de PDF e impressão
   músicas forem adicionadas depois, o banner volta listando as que ainda estão
   com o pirata antigo.
 - Uma nova rodada converte só as músicas pendentes (sem `positionConversion`
-  nem parte com `legacyTrumpet`). Reconverter tudo continua possível pela opção
-  `redo` de `convertSongbook`, sem interface.
+  nem parte com `legacyTrumpet`).
+- Para administradores, o selo é um botão que reabre o banner com
+  **Reconverter todas as músicas** (opção `redo` de `convertSongbook`): refaz
+  todas a partir do pirata antigo, por exemplo depois de uma melhoria na
+  formatação, com o mesmo progresso e resultado. Para editores, o selo é só
+  texto.
 - Músicas com pistos sem marca de digitação verificada (falso positivo) ficam
   fora desta etapa.
 - O artigo passou a citar tuba e bombardino; o título continua o mesmo.

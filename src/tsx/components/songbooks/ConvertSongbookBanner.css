@@ -24,6 +24,10 @@
 .convert-banner-body p {
   margin: 0;
 }
+/* The page's body text is light, which leaves a plain `bolder` at regular weight. */
+.convert-banner strong {
+  font-weight: var(--ds-weight-heading);
+}
 .convert-banner-actions {
   display: flex;
   flex-wrap: wrap;
@@ -86,4 +90,14 @@
   margin-top: var(--ds-space-2);
   color: var(--ds-invalid);
   font-weight: var(--ds-weight-action);
+}
+/* The badge that reopens the banner: a black border marks it as a control. */
+.pirata-badge-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 6px;
+}
+.pirata-badge-toggle .ds-badge {
+  border-color: var(--ds-ink);
 }
