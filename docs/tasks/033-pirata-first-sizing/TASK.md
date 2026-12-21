@@ -115,9 +115,27 @@ código (máquina mais carregada); só valem comparados entre si.
 Andança (tuba) e Descobridos dos Sete Mares (pete pirata) continuam com 3
 linhas: a quarta só caberia com pauta menor.
 
-## Próximos passos
+## Pendente: notas apertadas
 
-- Conferir as páginas da amostra e gerar localmente.
+Avaliação das páginas com as regras: Descobridos dos Sete Mares e Andança
+ficariam melhores com 4 linhas em vez de 3. Na tuba de Descobridos dos Sete
+Mares, a segunda linha tem 9 compassos muito apertados e a última só 3.
+
+Por que ficou assim (leitura do código, ainda sem medição):
+
+- A busca escolhe pauta e escala pelo maior número que cabe em uma página.
+  O número de linhas é consequência da pauta: nada mede o quanto as notas
+  ficam apertadas. Uma linha a mais exige pauta menor, e a regra da linha a
+  mais não aceita custo de tamanho.
+- O renderizador distribui os compassos por igual entre as linhas
+  (`balancedStarts`, pelas larguras estimadas). Quando a versão distribuída
+  não cabe em uma página, ele volta às quebras automáticas do Verovio, que
+  enchem as primeiras linhas e deixam a última curta: é o caso provável da
+  tuba de Descobridos dos Sete Mares.
+
+Próximo passo: combinar uma métrica que privilegie notas menos apertadas
+(densidade por linha) e como ela pesa contra o tamanho dos números e da
+pauta, antes de mexer na busca.
 
 ## Validação
 
