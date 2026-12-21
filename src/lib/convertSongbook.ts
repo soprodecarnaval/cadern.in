@@ -123,25 +123,53 @@ export async function convertSongbook<Prepared>(
   const ready: Candidate[] = [];
   const missing: string[] = [];
   const outsideBase: string[] = [];
+  type Original = { score: WithId<ScoreDoc>; revision: WithId<ScoreRevisionDoc> };
+  const revisionOn = async (scoreId: string, revisionId: string, known?: WithId<ScoreDoc>): Promise<Original | null> => {
+    const [score, revision] = await Promise.all([
+      known ?? services.getScore(scoreId), services.getScoreRevision(scoreId, revisionId),
+    ]);
+    if (!score || score.deletedAt || !revision) {return null;}
+    return { score, revision };
+  };
+  /**
+   * The version to convert: a conversion's own source, so a rerun never converts its output, or
+   * the pinned version itself. Songs added after the first run convert like any other.
+   */
+  const originalOf = async (id: string, score: WithId<ScoreDoc>, pinned: WithId<ScoreRevisionDoc>): Promise<Original | "outsideBase"> => {
+    const fork = score.forkedFrom?.scoreId;
+    const marker = pinned.positionConversion;
+    if (marker) {
+      const original = await revisionOn(id, marker.sourceRevisionId, score) ??
+        (fork ? await revisionOn(fork, marker.sourceRevisionId) : null);
+      if (!original) {throw new Error("Versão original indisponível.");}
+      return original;
+    }
+    // Conversions saved before the marker existed only know their book's base.
+    if (pinned.parts.some(({ legacyTrumpet }) => legacyTrumpet)) {
+      const sourceId = base.pins[id] ? id : fork && base.pins[fork] ? fork : null;
+      if (!sourceId) {return "outsideBase";}
+      const original = await revisionOn(sourceId, base.pins[sourceId], sourceId === id ? score : undefined);
+      if (!original) {throw new Error("Versão fixada indisponível.");}
+      return original;
+    }
+    return { score, revision: pinned };
+  };
   const lookUp = async (id: string): Promise<Lookup> => {
     signal?.throwIfAborted();
     const score = await services.getScore(id);
     const title = score ? resolveScoreMetadata(score).title : id;
     if (score?.deletedAt) {return { kind: "deleted", title };}
-    const origin = score?.forkedFrom?.scoreId;
-    const sourceId = base.pins[id] ? id : origin && base.pins[origin] ? origin : null;
-    if (!sourceId) {return { kind: "outsideBase", title };}
     try {
-      const [sourceScore, source] = await Promise.all([
-        sourceId === id ? score : services.getScore(sourceId),
-        services.getScoreRevision(sourceId, base.pins[sourceId]),
-      ]);
-      if (!sourceScore || sourceScore.deletedAt || !source) {throw new Error("Versão fixada indisponível.");}
+      const pinned = score && current.pins[id] ? await services.getScoreRevision(id, current.pins[id]) : null;
+      if (!score || !pinned) {throw new Error("Versão fixada indisponível.");}
+      const original = await originalOf(id, score, pinned);
+      if (original === "outsideBase") {return { kind: "outsideBase", title };}
       return {
         kind: "candidate",
         title,
         candidate: {
-          currentId: id, score: sourceScore, source, origin: { songbookId: book.id, baseRevisionId: baseId }, currentPin: current.pins[id],
+          currentId: id, score: original.score, source: original.revision,
+          origin: { songbookId: book.id, baseRevisionId: baseId }, currentPin: current.pins[id],
         },
       };
     } catch (error) {
