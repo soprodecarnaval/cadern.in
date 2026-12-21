@@ -162,11 +162,12 @@ Imprimir teste                          Configurações de PDF e impressão
 ### Impressão sem verso verificável
 
 Partituras antigas podem não ter informação suficiente para identificar
-o trecho de cada página. Permitir o PDF frente e verso quando
-cada par é verificável (incluindo partes inteiras de uma página); se uma
-parte não tiver verso correspondente ou as quebras de página não puderem
-ser verificadas, listar as partes que impedem a impressão e não gerar o
-PDF especial. A conversão, o leitor e o PDF normal continuam disponíveis.
+o trecho de cada página. O pirata antigo vai no verso quando o par é
+verificável (partes inteiras de uma página dos dois lados). Se uma parte não
+tiver verso correspondente (música não convertida ou parte de várias páginas),
+ela sai com o verso em branco, e a próxima parte continua começando numa
+frente. **Imprimir teste** lista essas partes antes de gerar o PDF. Antes, a
+impressão era bloqueada inteira.
 
 ### Execução
 

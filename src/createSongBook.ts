@@ -1,5 +1,5 @@
 import { partInstrumentLabel } from "./lib/preferredInstrument";
-import { needsTrumpetDuplexBlank, trumpetBack, unverifiedTrumpetParts } from "./lib/trumpetDuplex";
+import { needsTrumpetDuplexBlank, trumpetBack } from "./lib/trumpetDuplex";
 import type { FingeringOrigin } from "../types/docs";
 import { safeFilename } from "./lib/partFiles";
 import SVGtoPDF from "svg-to-pdfkit";
@@ -94,8 +94,6 @@ const debugRect = (
 export const createSongBook = async (opts: CreateSongBookOptions) => {
   if (opts.trumpetDuplex) {
     if (opts.instrument !== "trompete") {throw new Error("O verso de transição é exclusivo do trompete.");}
-    const unverified = unverifiedTrumpetParts(opts.sections, opts.trumpetDuplex);
-    if (unverified.length) {throw new Error(`Sem verso verificável: ${unverified.join("; ")}.`);}
   }
   const doc = createDoc();
   await loadFonts(doc);
@@ -765,6 +763,12 @@ const addSongPage = async (
         number: displayNumber,
       }, !!trumpetDuplex),
     );
+  }
+
+  // Without a paired old pirata the back stays blank, so the next part starts on a recto.
+  if (trumpetDuplex && !back && pages.length % 2 === 1) {
+    doc.addPage();
+    currentPage++;
   }
 
   return [currentPage - initialPage, promises];

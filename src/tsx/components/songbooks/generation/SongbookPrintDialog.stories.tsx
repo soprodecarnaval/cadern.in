@@ -30,8 +30,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof SongbookPrintDialog>;
 
-/** The saved choice of the old pirata on the trumpet's back (029); a two-page part has no verifiable back. */
-export const UnverifiedDuplex: Story = {
+/** The saved choice of the old pirata on the trumpet's back (029); a two-page part gets a blank back. */
+export const BlankBack: Story = {
   args: {
     source: {
       revision: {
@@ -45,10 +45,10 @@ export const UnverifiedDuplex: Story = {
     const dialog = within(await within(document.body).findByRole("dialog"));
     await expect(dialog.queryByRole("checkbox", { name: "Pirata antigo no verso" })).toBeNull();
     await userEvent.click(await dialog.findByRole("checkbox", { name: "Trompete" }));
-    await expect(dialog.getByText("O trompete sai em frente e verso, com o pirata antigo no verso.")).toBeInTheDocument();
+    await expect(dialog.getByText(/O trompete sai em frente e verso, com o pirata antigo no verso\./))
+      .toHaveTextContent("Sem pirata antigo para parear, com o verso em branco: Marcha — ");
     await expect(dialog.queryByRole("checkbox", { name: "Trompete (pirata antigo)" })).toBeNull();
-    await userEvent.click(dialog.getByRole("button", { name: "Baixar PDFs" }));
-    await expect(await dialog.findByRole("alert")).toHaveTextContent("Verso não verificável: Marcha");
+    await expect(dialog.getByRole("button", { name: "Baixar PDFs" })).toBeEnabled();
   },
 };
 
