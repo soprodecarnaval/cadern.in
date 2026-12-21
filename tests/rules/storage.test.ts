@@ -105,19 +105,33 @@ for (const [kind, path, allowed, denied] of [
 }
 
 describe("published songbook PDFs", () => {
-  it("lets only the owner create a PDF and keeps the link publicly readable and immutable", async () => {
+  it("lets admins create a PDF and keeps the link publicly readable and immutable", async () => {
     await seedProject(testEnv());
     const path = `projects/${PROJECT}/songbookPdfs/${SB}/r2/publication/trompete.pdf`;
     const metadata = { contentType: "application/pdf" };
-    for (const uid of [ADMIN, EDITOR, REVIEWER, OUTSIDER, null]) {
+    for (const uid of [EDITOR, REVIEWER, OUTSIDER, null]) {
       await assertFails(uploadBytes(ref(as(uid), path), BYTES, metadata));
     }
-    const pdf = ref(as(OWNER), path);
+    await assertSucceeds(uploadBytes(
+      ref(as(OWNER), `projects/${PROJECT}/songbookPdfs/${SB}/r2/publication/tuba.pdf`), BYTES, metadata));
+    const pdf = ref(as(ADMIN), path);
     await assertFails(uploadBytes(pdf, BYTES, { contentType: "text/html" }));
     await assertSucceeds(uploadBytes(pdf, BYTES, metadata));
     await assertFails(uploadBytes(pdf, BYTES, metadata));
     await assertFails(deleteObject(pdf));
     await assertSucceeds(getBytes(ref(as(null), path)));
+  });
+
+  it("denies PDFs in a deleted project", async () => {
+    await seedProject(testEnv());
+    await testEnv().withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore() as unknown as Firestore;
+      await updateDoc(doc(db, "projects", PROJECT), { deletedAt: new Date() });
+    });
+    const path = `projects/${PROJECT}/songbookPdfs/${SB}/r2/publication/trompete.pdf`;
+    for (const uid of [OWNER, ADMIN]) {
+      await assertFails(uploadBytes(ref(as(uid), path), BYTES, { contentType: "application/pdf" }));
+    }
   });
 });
 
