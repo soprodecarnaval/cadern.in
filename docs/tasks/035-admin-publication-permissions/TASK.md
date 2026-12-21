@@ -1,6 +1,6 @@
 ---
 title: Admins publicam caderninhos e partituras
-status: in-progress
+status: completed
 type: feature
 milestone: collab-flow
 ---
@@ -95,6 +95,10 @@ Sem mudanças em Functions nem migração: `syncPublishedScores*` e
   sem mudar o slug; publicou e retirou a publicação direta de "Olha pro Céu",
   com o marcador `published.direct` atualizado pela função e sem
   **Excluir partitura**.
+
+## Aceite
+
+Aceito em 2026-12-21 sobre `8eafd222`, com as validações acima.
 
 ## Implantação
 
