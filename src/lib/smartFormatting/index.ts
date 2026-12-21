@@ -5,9 +5,11 @@
 import { SMART_FORMATTING_VERSION } from "./constants";
 import type { FormattingProfile, PartFormatting } from "../../../types/formattingProfile";
 import type { Part, ScoreSession } from "../browserScore/types";
-import { partKey, partOverride } from "../scoreRender/profile";
+import { partKey, partOverride, resolvePartFormatting } from "../scoreRender/profile";
+import { applyManualOffsets, manualOffsetsFromMoves } from "../scoreRender/collisionSvg";
 import type {
-  PageRect, RunSmartFormatting, SmartFormattingPage, SmartFormattingPartResult, SmartFormattingReason, TrimSide, UnresolvedCollision,
+  PageRect, RunSmartFormatting, SmartFormattingPage, SmartFormattingPartResult, SmartFormattingReason, SmartFormattingResult,
+  TrimSide, UnresolvedCollision,
 } from "./types";
 import { searchSheetSizes, spacingsFor, type ParseSvg, type SheetSpacing } from "./sheetSizes";
 import { fits, staffMm, type SizingResult } from "./sizing";
@@ -100,6 +102,48 @@ export function withPartFormatting(profile: FormattingProfile, part: Pick<Part, 
       },
     },
   };
+}
+
+/**
+ * The profile with a run applied, as the upload screen applies it on import, without the screen's
+ * undo and review state: each part's sizes as its own settings, its page-1 moves as manual offsets
+ * (offsets for later pages kept when the part overflows), and the run recorded. A run that changed
+ * nothing returns the profile as it was.
+ */
+export function profileWithSmartFormatting(
+  profile: FormattingProfile, result: SmartFormattingResult, parts: readonly Pick<Part, "ordinal" | "name">[],
+): FormattingProfile {
+  let next = profile;
+  const adjusted: number[] = [];
+  for (const part of result.parts) {
+    const target = parts.find((candidate) => candidate.ordinal === part.ordinal);
+    if (!target) {continue;}
+    const { staffSize, fingering, spacing } = part.formatting;
+    const change: PartFormatting = {
+      ...(staffSize !== undefined ? { staffSize } : {}),
+      ...(fingering?.size !== undefined ? { fingering: { size: fingering.size } } : {}),
+      ...(spacing ? { spacing: { ...spacing } } : {}),
+    };
+    if (Object.keys(change).length) {
+      const changed = withPartFormatting(next, target, change);
+      if (JSON.stringify(resolvePartFormatting(changed, target)) !== JSON.stringify(resolvePartFormatting(next, target))) {
+        next = changed;
+        adjusted.push(part.ordinal);
+      }
+    }
+    const page = part.pages.find((candidate) => candidate.page === 1);
+    if (!page) {continue;}
+    const previous = next.manualOffsets?.[part.ordinal];
+    const onOtherPages = previous?.length && part.warnings.some((warning) => warning.kind === "overflow")
+      ? applyManualOffsets(page.svg, previous, false).unmatched
+      : [];
+    const offsets = [...manualOffsetsFromMoves(page.svg, page.moves), ...onOtherPages];
+    if (JSON.stringify(offsets) !== JSON.stringify(previous ?? [])) {
+      next = { ...next, manualOffsets: { ...next.manualOffsets, [part.ordinal]: offsets } };
+      if (!adjusted.includes(part.ordinal)) {adjusted.push(part.ordinal);}
+    }
+  }
+  return adjusted.length ? { ...next, smartFormatting: { version: result.version, parts: adjusted } } : profile;
 }
 
 const rect = ({ x, y, w, h }: Box): PageRect => ({ x, y, w, h });

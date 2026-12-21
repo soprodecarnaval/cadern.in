@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Part, ScoreSession, SheetLayout, SheetMeasure } from "../browserScore/types";
 import { DEFAULT_FORMATTING_PROFILE, type FormattingProfile } from "../../../types/formattingProfile";
 import { SIZING_CONSTANTS } from "./sizingConstants";
-import { SMART_FORMATTING_VERSION, escalationSizes, partResult, runSmartFormatting, withPartFormatting, type SmartFormattingProgress } from ".";
+import { SMART_FORMATTING_VERSION, escalationSizes, partResult, profileWithSmartFormatting, runSmartFormatting, withPartFormatting, type SmartFormattingProgress } from ".";
 
 const part = (ordinal: number, name: string) => ({ part: { id: `p${ordinal}`, ordinal, name } as Part, instrument: "tuba" as const });
 // A page with nothing on it: nothing crosses any side.
@@ -194,5 +194,36 @@ describe("withPartFormatting", () => {
       "#3": { staffSize: 2 },
       "#2": { staffSize: 1.7, fingering: { enabled: true, size: 1.1 } },
     });
+  });
+});
+
+describe("profileWithSmartFormatting", () => {
+  beforeEach(() => {
+    vi.stubGlobal("DOMParser", DOMParser);
+    vi.stubGlobal("XMLSerializer", XMLSerializer);
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const part = { ordinal: 1, name: "Trompete" };
+  const page = '<svg xmlns="http://www.w3.org/2000/svg"><g id="a" class="reh"><text>A</text></g></svg>';
+  const result = (warnings: { kind: "overflow"; pages: number }[] = []) => ({
+    version: SMART_FORMATTING_VERSION,
+    parts: [{ ordinal: 1, formatting: { staffSize: 1.8 }, pages: [{ page: 1, svg: page, moves: [{ id: "a", x: 0, y: -3 }] }], unresolved: [], warnings }],
+  });
+  const laterPage = { target: { id: "b" }, identity: "page 2", x: 0, y: -1 };
+
+  it("writes the sizes and page-1 moves and records the run", () => {
+    const profile = profileWithSmartFormatting(DEFAULT_FORMATTING_PROFILE, result(), [part]);
+    expect(profile.parts?.["#1"]?.staffSize).toBe(1.8);
+    expect(profile.manualOffsets?.["1"]).toEqual([expect.objectContaining({ target: { id: "a" }, x: 0, y: -3 })]);
+    expect(profile.smartFormatting).toEqual({ version: SMART_FORMATTING_VERSION, parts: [1] });
+  });
+
+  it("keeps the offsets of later pages only when the part takes more than one page", () => {
+    const stored: FormattingProfile = { ...DEFAULT_FORMATTING_PROFILE, manualOffsets: { 1: [laterPage] } };
+    expect(profileWithSmartFormatting(stored, result([{ kind: "overflow", pages: 2 }]), [part]).manualOffsets?.["1"])
+      .toEqual([expect.objectContaining({ target: { id: "a" } }), laterPage]);
+    expect(profileWithSmartFormatting(stored, result(), [part]).manualOffsets?.["1"])
+      .toEqual([expect.objectContaining({ target: { id: "a" } })]);
   });
 });

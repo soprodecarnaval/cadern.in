@@ -271,7 +271,10 @@ export function pageGeometry(document: Document, fingerings: readonly FingeringP
       if (![x, y, w, h].every(Number.isFinite) || (w <= 0 && h <= 0)) {continue;}
       let area: Rect = { x, y, w, h };
       const text = ancestor(rect, (element) => nameOf(element) === "text");
-      const tx = Number(text?.getAttribute("x") ?? x), ty = Number(text?.getAttribute("y") ?? y);
+      // A line after a line break (D.C. al Fine) has its own baseline on its <tspan>.
+      const line = text && ancestor(rect, (element) => element === text || (nameOf(element) === "tspan" && element.hasAttribute("y")));
+      const anchor = line && line !== text ? line : text;
+      const tx = Number(anchor?.getAttribute("x") ?? x), ty = Number(anchor?.getAttribute("y") ?? y);
       // Verovio leaves the box of a system's label where the system was before vertical
       // justification: hang a text box that misses its own baseline from that baseline.
       if (text && Number.isFinite(ty) && (ty < y || ty > y + h)) {area = { ...area, y: Math.round(ty - h * TEXT_ASCENT) };}
