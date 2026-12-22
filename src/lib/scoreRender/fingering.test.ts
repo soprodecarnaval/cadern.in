@@ -150,6 +150,11 @@ describe("transformPartMusicXml", () => {
     expect(fingeringsOf(codec.parse(fluteRes.musicXml))).toEqual(["Sib", "Fá#", "Solb", "Dó", null]);
     expect(fluteRes.report.fingerings[0]).toEqual({ partId: "P1", fingered: 4, unfingered: 0 });
 
+    // Bb soprano sax: written C4 (sounding Bb3) -> Dó.
+    const soprano = { ordinal: 5, name: "Sax Soprano", instruments: [{ id: "soprano-saxophone", soundId: "wind.reed.saxophone.soprano", longName: "Sax Soprano", shortName: "S. Sax" }] };
+    const sopranoXml = woodwindScore("<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>", noteAlter("C", null, 4));
+    expect(fingeringsOf(codec.parse(transformPartMusicXml(sopranoXml, soprano, notesProfile, codec).musicXml))).toEqual(["Dó"]);
+
     // Bb tenor sax: written C4 (sounding Bb2) -> Dó.
     const tenor = { ordinal: 3, name: "Sax Tenor", instruments: [{ id: "tenor-saxophone", soundId: "wind.reed.saxophone.tenor", longName: "Sax Tenor", shortName: "T. Sax" }] };
     const tenorXml = woodwindScore("<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic><octave-change>-1</octave-change></transpose>", noteAlter("C", null, 4));

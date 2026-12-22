@@ -15,7 +15,24 @@ import {
   valveText,
 } from "./fingerings";
 import type { Instrument } from "../../../types/instrument";
-import { isWoodwindNoteInstrument, type InstrumentSettings } from "./index";
+import type { InstrumentSettings } from "./index";
+
+export const WOODWIND_NOTE_INSTRUMENTS: readonly Instrument[] = Object.freeze([
+  "flauta",
+  "clarinete",
+  "sax soprano",
+  "sax alto",
+  "sax tenor",
+  "sax baritono",
+]);
+
+const WOODWIND_NOTE_SET = new Set<Instrument>(WOODWIND_NOTE_INSTRUMENTS);
+
+/** Whether `instrument` supports opt-in Portuguese written note names. */
+export const isWoodwindNoteInstrument = (
+  instrument: Instrument | null | undefined,
+): instrument is Instrument =>
+  !!instrument && WOODWIND_NOTE_SET.has(instrument.replace(/ pirata$/, "") as Instrument);
 
 export type FingeringNotation = {
   notation: "positions" | "valves" | "notes";
@@ -73,7 +90,7 @@ export function fingeringFunction(
 /**
  * A function from written note (`step` + `alter`) to Portuguese solfège text
  * ("" when invalid), or null unless `notation === "notes"` for a supported
- * woodwind (`flauta`, `clarinete`, `sax alto`, `sax tenor`, `sax baritono`).
+ * woodwind (`flauta`, `clarinete`, `sax soprano`, `sax alto`, `sax tenor`, `sax baritono`).
  */
 export function woodwindNoteFunction(
   instrument: Instrument | null | undefined,

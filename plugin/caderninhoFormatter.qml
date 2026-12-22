@@ -563,16 +563,15 @@ MuseScore {
             for (var j = 0; j < (endTrack - startTrack) / 4; j++) {
                 var staffIdx = startTrack / 4 + j;
                 var fn = MsInstruments.getGriffFn(instrumentId, part, useValveFingerings, breakLine, dynamicTromboneCheckbox.checked);
-                var noteFn = MsInstruments.getNoteNameFn(instrumentId, woodwindNotesCheckbox.checked);
-                if (!fn && !noteFn)
+                var noteFn = fn ? null : MsInstruments.getNoteNameFn(instrumentId, woodwindNotesCheckbox.checked);
+                var labelFn = fn ? function(note) { return fn(note.pitch); } : noteFn;
+                if (!labelFn)
                     continue;
-                if (fn) {
+                if (fn)
                     log("instrumentId: " + instrumentId + "; useValveFingerings: " + useValveFingerings);
-                    griffStaff(score, staffIdx, fn, false);
-                } else {
+                else
                     log("instrumentId: " + instrumentId + "; woodwindNotes: true");
-                    griffStaff(score, staffIdx, noteFn, true);
-                }
+                griffStaff(score, staffIdx, labelFn);
             }
         }
     }
@@ -599,7 +598,7 @@ MuseScore {
         return minOffset + (cursor.element.notes.length - 1) * multiNoteOffset + rangeOffset;
     }
 
-    function griffStaff(score, staffIdx, griffFn, passNote) {
+    function griffStaff(score, staffIdx, griffFn) {
         var cursor = score.newCursor();
         var staff = staffIdx != null ? staffIdx : cursor.score.selection.startStaff;
         var extremes = scoreExtremes(score, staffIdx);
@@ -618,7 +617,7 @@ MuseScore {
                 if (note.tieBack == null) {
                     var fingering = newElement(Element.FINGERING);
                     var pitchOffset = getNotePitchOffset(cursor, note.pitch, minPitch, maxPitch);
-                    fingering.text = griffFn(passNote ? note : note.pitch);
+                    fingering.text = griffFn(note);
                     fingering.offsetY = pitchOffset;
                     if (fingering.text != "")
                         cursor.add(fingering);

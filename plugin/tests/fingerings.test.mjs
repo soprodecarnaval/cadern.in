@@ -151,7 +151,7 @@ test('woodwind Portuguese note names are opt-in and prefer written tpc2 over tpc
   const altoFn = instruments.getNoteNameFn('alto-saxophone', true);
   assert.equal(altoFn({ tpc2: 15, tpc: 12 }), 'Sol'); // Eb alto written G (15) vs sounding Bb (12)
 
-  for (const id of ['bb-clarinet', 'baritone-saxophone']) {
+  for (const id of ['bb-clarinet', 'soprano-saxophone', 'baritone-saxophone']) {
     const fn = instruments.getNoteNameFn(id, true);
     assert.equal(fn(14), 'Dó');
   }

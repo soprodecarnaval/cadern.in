@@ -93,6 +93,10 @@ function isWoodwindNoteInstrument(instrumentId) {
     case "clarinet.bflat":
     case "wind.reed.clarinet":
     case "wind.reed.clarinet.bflat":
+    case "soprano-saxophone":
+    case "soprano-sax":
+    case "saxophone.soprano":
+    case "wind.reed.saxophone.soprano":
     case "alto-saxophone":
     case "alto-sax":
     case "saxophone.alto":

@@ -31,7 +31,7 @@ test('real formatter traversal skips tied continuations/rests and keeps singleto
     minOffset: -1, multiNoteOffset: -2.3, pitchOffsetScale: -5,
   });
   const pitches = [];
-  formatter.griffStaff(score, 0, pitch => { pitches.push(pitch); return '0'; });
+  formatter.griffStaff(score, 0, note => { pitches.push(note.pitch); return '0'; });
   assert.deepEqual(pitches, [34]);
   assert.deepEqual(fingerings, [{ type: 3, text: '0', offsetY: -1 }]);
   assert.equal(events[0].stem.stemDirection, 2);
