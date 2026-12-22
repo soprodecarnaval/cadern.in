@@ -118,3 +118,40 @@ test('adjustment loops terminate within bounds when npages never crosses 1', () 
   formatter.adjustLeadingSpace(singlePage);
   assert.ok(singlePage.leadingSpace <= 3.0);
 });
+
+test('setStyle applies bold-stroke values only when boldStrokeCheckbox is checked', () => {
+  for (const checked of [false, true]) {
+    const values = {};
+    const score = {
+      startCmd() {},
+      endCmd() {},
+      style: {
+        setValue(key, value) {
+          values[key] = value;
+        },
+      },
+    };
+    const formatter = functions(['setStyle'], {
+      Element: {},
+      fraction: () => {},
+      newElement: () => {},
+      log: () => {},
+      TubaNotation: { apply: () => {} },
+      boldStrokeCheckbox: { checked },
+    });
+    formatter.setStyle(score);
+    if (checked) {
+      assert.equal(values.staffLineWidth, 0.135);
+      assert.equal(values.stemWidth, 0.125);
+      assert.equal(values.beamWidth, 0.54);
+      assert.equal(values.ledgerLineWidth, 0.20);
+      assert.equal(values.showFooter, 0);
+    } else {
+      assert.equal('staffLineWidth' in values, false);
+      assert.equal('stemWidth' in values, false);
+      assert.equal('beamWidth' in values, false);
+      assert.equal('ledgerLineWidth' in values, false);
+      assert.equal('showFooter' in values, false);
+    }
+  }
+});

@@ -309,6 +309,18 @@ MuseScore {
         }
 
         CheckBox {
+            id: boldStrokeCheckbox
+            checked: false
+
+            Text {
+                text: t("boldStroke")
+                color: textColor
+                anchors.left: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+
+        CheckBox {
             id: debugModeCheckbox
             checked: debugMode
             onCheckedChanged: {
@@ -393,6 +405,13 @@ MuseScore {
             style.setValue("clefKeyRightMargin", 0.8);
             style.setValue("pageEvenBottomMargin", 0);
             style.setValue("enableIndentationOnFirstSystem", 0);
+            if (boldStrokeCheckbox.checked) {
+                style.setValue("staffLineWidth", 0.135);
+                style.setValue("stemWidth", 0.125);
+                style.setValue("beamWidth", 0.54);
+                style.setValue("ledgerLineWidth", 0.20);
+                style.setValue("showFooter", 0);
+            }
             TubaNotation.apply(score, {
                 ClefType: typeof ClefType !== "undefined" ? ClefType : null,
                 Element: Element,
