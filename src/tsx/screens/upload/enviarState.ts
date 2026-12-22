@@ -3,7 +3,7 @@
 import type { FormattingProfile, PartFormatting } from "../../../../types/formattingProfile";
 import type { Instrument } from "../../../../types/instrument";
 import type { Part, PlaybackFrame } from "../../../lib/browserScore/types";
-import { chosenFamily, detectPartInstrument, pirataInstrument } from "../../../lib/instruments";
+import { chosenFamily, detectPartInstrument, isWoodwindNoteInstrument, pirataInstrument } from "../../../lib/instruments";
 import type { SheetLayoutResult, Warning } from "../../../lib/browserScore/types";
 import type { RenderProgress } from "../../../lib/scoreRender/renderForUpload";
 import type { PartChoice } from "../../../lib/scoreRender/renderForUpload";
@@ -88,9 +88,39 @@ export function partRows(parts: readonly Pick<Part, "ordinal" | "name" | "instru
   });
 }
 
+export type PirataChoice = "off" | "positions" | "valves" | "notes" | "file";
+
+export const PIRATA_NOTATION_OPTIONS: readonly (readonly [PirataChoice, string])[] = [
+  ["positions", "Posições (1–7)"],
+  ["valves", "Pistos"],
+  ["notes", "Nome da nota (Dó, Ré, Mi…)"],
+  ["file", "Do arquivo"],
+  ["off", "Desligado"],
+];
+
+/** Whether a part row accepts a given Piratas option. */
+export function acceptsPirataNotation(
+  row: Pick<PartRow, "fingeringsAvailable" | "family" | "instrument">,
+  value: PirataChoice,
+): boolean {
+  const isWoodwind = isWoodwindNoteInstrument(row.instrument);
+  if (value === "off" || value === "file") {return row.fingeringsAvailable || isWoodwind;}
+  if (value === "notes") {return isWoodwind;}
+  // Trombones read positions, never valves.
+  if (value === "valves") {return row.fingeringsAvailable && row.family !== "trombone";}
+  return row.fingeringsAvailable;
+}
+
+/** Piratas radio options shown for a part row. */
+export function pirataOptionsFor(
+  row: Pick<PartRow, "fingeringsAvailable" | "family" | "instrument">,
+): (readonly [PirataChoice, string])[] {
+  return PIRATA_NOTATION_OPTIONS.filter(([value]) => acceptsPirataNotation(row, value));
+}
+
 /** Turning fingerings on or off files a trumpet or trombone part as a pirata, or back (008). */
 export function withFingerings(row: PartRow, fingerings: boolean): PartRow {
-  const on = fingerings && row.fingeringsAvailable;
+  const on = fingerings && (row.fingeringsAvailable || isWoodwindNoteInstrument(row.instrument));
   return { ...row, fingerings: on, instrument: row.instrument ? pirataInstrument(row.instrument, on) : null };
 }
 
@@ -292,9 +322,10 @@ export function rowsFromStored(rows: readonly PartRow[], stored: readonly Stored
     const part = stored.find((candidate) => candidate.name === row.name);
     if (!part) {return { ...row, include: false };}
     const enabled = partOverride(profile, row).fingering?.enabled ?? profile.fingering?.enabled;
-    // Trumpet and trombone say it in the instrument; tuba and bombardino only in the profile.
+    // Trumpet and trombone say it in the instrument; tuba, bombardino and woodwinds only in the profile.
+    const canToggle = row.fingeringsAvailable || isWoodwindNoteInstrument(part.instrument);
     const piratas = part.instrument === "trompete" || part.instrument === "trombone" || part.instrument.endsWith(" pirata");
-    const fingerings = row.fingeringsAvailable && (piratas ? part.instrument.endsWith(" pirata") : (enabled ?? row.fingerings));
+    const fingerings = canToggle && (piratas ? part.instrument.endsWith(" pirata") : (enabled ?? row.fingerings));
     return { ...row, instrument: pirataInstrument(part.instrument, fingerings), fingerings, include: true, guessed: false };
   });
 }

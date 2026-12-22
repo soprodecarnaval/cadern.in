@@ -122,4 +122,68 @@ describe("transformPartMusicXml", () => {
     const pitches = (xml: string) => [...xml.matchAll(/<step>(\w)<\/step>/g)].map((m) => m[1]);
     expect(pitches(asTrumpet.musicXml)).toEqual(pitches(PART));
   });
+
+  it("injects written Portuguese note names for woodwinds only when notation is notes, respecting ties and enharmonics", () => {
+    const woodwindScore = (transposeXml: string, notesXml: string) =>
+      `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Woodwind</part-name></score-part></part-list>
+<part id="P1"><measure number="1"><attributes><divisions>1</divisions>${transposeXml}</attributes>${notesXml}</measure></part></score-partwise>`;
+
+    const noteAlter = (step: string, alter: number | null, octave: number, extra = "") =>
+      `<note><pitch><step>${step}</step>${alter === null ? "" : `<alter>${alter}</alter>`}<octave>${octave}</octave></pitch><duration>1</duration>${extra}<type>quarter</type><stem>up</stem></note>`;
+
+    const notesProfile = zFormattingProfile.parse({ profileVersion: 1, fingering: { notation: "notes" } });
+
+    // Concert flute: written Bb4 -> Sib; F#4 -> Fá#; Gb4 -> Solb; tied C5 -> Dó then null.
+    const fluteXml = woodwindScore(
+      "",
+      noteAlter("B", -1, 4) +
+        noteAlter("F", 1, 4) +
+        noteAlter("G", -1, 4) +
+        noteAlter("C", null, 5, '<tie type="start"/>') +
+        noteAlter("C", null, 5, '<tie type="stop"/>'),
+    );
+    // Opt-in: default profile leaves flute untouched.
+    expect(fingeringsOf(codec.parse(transformPartMusicXml(fluteXml, flute, DEFAULT_FORMATTING_PROFILE, codec).musicXml)))
+      .toEqual([null, null, null, null, null]);
+
+    const fluteRes = transformPartMusicXml(fluteXml, flute, notesProfile, codec);
+    expect(fingeringsOf(codec.parse(fluteRes.musicXml))).toEqual(["Sib", "Fá#", "Solb", "Dó", null]);
+    expect(fluteRes.report.fingerings[0]).toEqual({ partId: "P1", fingered: 4, unfingered: 0 });
+
+    // Bb soprano sax: written C4 (sounding Bb3) -> Dó.
+    const soprano = { ordinal: 5, name: "Sax Soprano", instruments: [{ id: "soprano-saxophone", soundId: "wind.reed.saxophone.soprano", longName: "Sax Soprano", shortName: "S. Sax" }] };
+    const sopranoXml = woodwindScore("<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>", noteAlter("C", null, 4));
+    expect(fingeringsOf(codec.parse(transformPartMusicXml(sopranoXml, soprano, notesProfile, codec).musicXml))).toEqual(["Dó"]);
+
+    // Bb tenor sax: written C4 (sounding Bb2) -> Dó.
+    const tenor = { ordinal: 3, name: "Sax Tenor", instruments: [{ id: "tenor-saxophone", soundId: "wind.reed.saxophone.tenor", longName: "Sax Tenor", shortName: "T. Sax" }] };
+    const tenorXml = woodwindScore("<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic><octave-change>-1</octave-change></transpose>", noteAlter("C", null, 4));
+    expect(fingeringsOf(codec.parse(transformPartMusicXml(tenorXml, tenor, notesProfile, codec).musicXml))).toEqual(["Dó"]);
+
+    // Eb alto sax: written G4 (sounding Bb3) -> Sol.
+    const alto = { ordinal: 4, name: "Sax Alto", instruments: [{ id: "alto-saxophone", soundId: "wind.reed.saxophone.alto", longName: "Sax Alto", shortName: "A. Sax" }] };
+    const altoXml = woodwindScore("<transpose><diatonic>-5</diatonic><chromatic>-9</chromatic></transpose>", noteAlter("G", null, 4));
+    expect(fingeringsOf(codec.parse(transformPartMusicXml(altoXml, alto, notesProfile, codec).musicXml))).toEqual(["Sol"]);
+
+    // Brass part with notation: "notes" gets nothing.
+    expect(transformPartMusicXml(PART, trumpet, notesProfile, codec).report.fingerings).toEqual([]);
+
+    // Per-part enabled: false suppresses woodwind notes.
+    const disabledProfile = zFormattingProfile.parse({
+      profileVersion: 1,
+      fingering: { notation: "notes" },
+      parts: { "#2": { fingering: { enabled: false } } },
+    });
+    expect(transformPartMusicXml(fluteXml, flute, disabledProfile, codec).report.fingerings).toEqual([]);
+
+    // Dedup: existing <fingering> when cleanup.fingerings is false is not duplicated.
+    const noCleanProfile = zFormattingProfile.parse({
+      profileVersion: 1,
+      fingering: { notation: "notes" },
+      cleanup: { fingerings: false },
+    });
+    const preAnnotated = woodwindScore("", noteAlter("B", -1, 4, "<notations><technical><fingering>Sib</fingering></technical></notations>"));
+    const dedupDoc = codec.parse(transformPartMusicXml(preAnnotated, flute, noCleanProfile, codec).musicXml);
+    expect(dedupDoc.getElementsByTagName("fingering")).toHaveLength(1);
+  });
 });
