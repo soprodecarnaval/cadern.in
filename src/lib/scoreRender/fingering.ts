@@ -49,7 +49,19 @@ function setStemDown(note: Element) {
   if (stem && stem.textContent?.trim() !== "none") {stem.textContent = "down";}
 }
 
-function addFingering(note: Element, text: string) {
+export type FingeringOptions = {
+  /** When true, omit forced stem="down" so natural stems and collision-aware placement apply. */
+  autoplace?: boolean;
+  /** Placement attribute written on <fingering> ("above" or "below"). Default: "above". */
+  placement?: "above" | "below";
+  /** When true, skip duplicate fingerings on consecutive identical pitches within a measure/voice. */
+  dedupRepeatedInMeasure?: boolean;
+};
+
+const voiceKey = (note: Element) =>
+  `${child(note, "staff")?.textContent?.trim() ?? "1"}:${child(note, "voice")?.textContent?.trim() ?? "1"}`;
+
+function addFingering(note: Element, text: string, placement: "above" | "below") {
   const document = note.ownerDocument;
   let notations = child(note, "notations");
   if (!notations) {
@@ -62,7 +74,7 @@ function addFingering(note: Element, text: string) {
     notations.appendChild(technical);
   }
   const fingering = document.createElement("fingering");
-  fingering.setAttribute("placement", "above");
+  fingering.setAttribute("placement", placement);
   fingering.textContent = text;
   technical.appendChild(fingering);
 }
@@ -72,23 +84,38 @@ function addFingering(note: Element, text: string) {
  * ("" for none); make a new one per part (the dynamic trombone picker keeps
  * state).
  */
-export function fingerPart(part: Element, fingeringFor: (sounding: number) => string): FingeringReport {
+export function fingerPart(
+  part: Element,
+  fingeringFor: (sounding: number) => string,
+  options: FingeringOptions = {},
+): FingeringReport {
+  const { autoplace = false, placement = "above", dedupRepeatedInMeasure = false } = options;
   const report: FingeringReport = { partId: part.getAttribute("id") ?? "", fingered: 0, unfingered: 0 };
   let transpose = 0;
   for (const measure of elements(part).filter((element) => element.localName === "measure")) {
+    const lastPitchByVoice = new Map<string, number>();
     let chord: Element[] = [];
     const flush = () => {
-      const pitched = chord
+      const current = chord;
+      chord = [];
+      if (dedupRepeatedInMeasure) {
+        const restNote = current.find((note) => child(note, "rest"));
+        if (restNote) {lastPitchByVoice.delete(voiceKey(restNote));}
+      }
+      const pitched = current
         .map((note) => ({ note, written: writtenMidi(note) }))
         .filter((entry): entry is { note: Element; written: number } => entry.written !== null);
-      chord = [];
       if (!pitched.length || pitched.some(({ note }) => child(note, "grace") || child(note, "cue"))) {return;}
-      pitched.forEach(({ note }) => setStemDown(note));
+      if (!autoplace) {pitched.forEach(({ note }) => setStemDown(note));}
       const lowest = pitched.reduce((low, entry) => (entry.written < low.written ? entry : low));
       if (elements(lowest.note).some((element) => element.localName === "tie" && element.getAttribute("type") === "stop")) {return;}
-      const text = fingeringFor(lowest.written + transpose);
+      const sounding = lowest.written + transpose;
+      const key = voiceKey(lowest.note);
+      if (dedupRepeatedInMeasure && lastPitchByVoice.get(key) === sounding) {return;}
+      if (dedupRepeatedInMeasure) {lastPitchByVoice.set(key, sounding);}
+      const text = fingeringFor(sounding);
       if (text) {
-        addFingering(lowest.note, text);
+        addFingering(lowest.note, text, placement);
         report.fingered++;
       } else {
         report.unfingered++;

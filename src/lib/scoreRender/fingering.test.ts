@@ -65,6 +65,46 @@ describe("fingerPart", () => {
     expect(notations.getElementsByTagName("staccato")).toHaveLength(1);
     expect(notations.getElementsByTagName("fingering")[0].getAttribute("placement")).toBe("above");
   });
+
+  it("supports autoplace (natural stems) and configurable placement", () => {
+    const document = codec.parse(PART);
+    fingerPart(document.getElementsByTagName("part")[0], () => "1", {
+      autoplace: true,
+      placement: "below",
+    });
+    const stems = Array.from(document.getElementsByTagName("stem"), (stem) => stem.textContent);
+    expect(stems.every((s) => s === "up")).toBe(true);
+    const placements = Array.from(document.getElementsByTagName("fingering"), (f) => f.getAttribute("placement"));
+    expect(placements).toEqual(["below", "below", "below", "below", "below"]);
+  });
+
+  it("deduplicates consecutive identical pitches within a measure and resets on measure/rest boundaries while preserving tied continuations", () => {
+    const xml = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Trompete</part-name></score-part></part-list>
+<part id="P1">
+  <measure number="1">
+    ${note("C", 4)}
+    ${note("C", 4)}
+    ${note("D", 4, '<tie type="start"/>')}
+    ${note("D", 4, '<tie type="stop"/>')}
+    ${note("D", 4)}
+    <note><rest/><duration>1</duration><type>quarter</type></note>
+    ${note("D", 4)}
+  </measure>
+  <measure number="2">
+    ${note("D", 4)}
+    ${note("C", 4, "", "<voice>2</voice>")}
+    ${note("C", 4, "", "<voice>2</voice>")}
+  </measure>
+</part></score-partwise>`;
+    const document = codec.parse(xml);
+    const report = fingerPart(document.getElementsByTagName("part")[0], (sounding) => `p${sounding}`, {
+      dedupRepeatedInMeasure: true,
+    });
+    // m1: C4 (p60), C4 (dup -> null), D4 tie-start (p62), D4 tie-stop (null), D4 (dup -> null), rest (null), D4 (after rest -> p62)
+    // m2: D4 (new measure -> p62), C4 v2 (p60), C4 v2 (dup -> null)
+    expect(fingeringsOf(document)).toEqual(["p60", null, "p62", null, null, null, "p62", "p62", "p60", null]);
+    expect(report).toEqual({ partId: "P1", fingered: 5, unfingered: 0 });
+  });
 });
 
 describe("transformPartMusicXml", () => {
@@ -121,5 +161,24 @@ describe("transformPartMusicXml", () => {
     // The written notes are left as they are.
     const pitches = (xml: string) => [...xml.matchAll(/<step>(\w)<\/step>/g)].map((m) => m[1]);
     expect(pitches(asTrumpet.musicXml)).toEqual(pitches(PART));
+  });
+
+  it("applies autoplace, placement, and dedupRepeatedInMeasure from FormattingProfile while keeping legacy defaults", () => {
+    const profile = zFormattingProfile.parse({
+      profileVersion: 1,
+      fingering: { autoplace: true, placement: "below", dedupRepeatedInMeasure: true },
+    });
+    const { musicXml, report } = transformPartMusicXml(PART, trumpet, profile, codec);
+    const parsed = codec.parse(musicXml);
+    // In measure 1: C4 ("1"), E4+C4 (lowest C4 -> deduplicated -> null), D4 tie-start ("6"), D4 tie-stop (null).
+    // In measure 2: grace G4 (null), rest (null), C7 (unfingered -> null), F4 ("3").
+    expect(fingeringsOf(parsed)).toEqual(["1", null, null, "6", null, null, null, null, "3"]);
+    expect(report.fingerings[0].fingered).toBe(3);
+    expect(Array.from(parsed.getElementsByTagName("stem"), (s) => s.textContent).every((s) => s === "up")).toBe(true);
+    expect(Array.from(parsed.getElementsByTagName("fingering"), (f) => f.getAttribute("placement"))).toEqual([
+      "below",
+      "below",
+      "below",
+    ]);
   });
 });

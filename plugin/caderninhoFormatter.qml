@@ -265,7 +265,7 @@ MuseScore {
                 from: 1
                 to: 100
                 value: curScore.style.value("fingeringFontSize")
-                onValueChanged: setFingeringFontSize(curScore, fingeringFontSizeVal.value)
+                onValueModified: setFingeringFontSize(curScore, fingeringFontSizeVal.value)
             }
 
             Text {
@@ -306,6 +306,15 @@ MuseScore {
                 anchors.left: parent.right
                 anchors.verticalCenter: parent.verticalCenter
             }
+        }
+
+        CheckBox {
+            id: ms4AutoplaceCheckbox
+            checked: false
+            text: t("ms4Autoplace")
+            ToolTip.visible: hovered
+            ToolTip.text: t("ms4AutoplaceTooltip")
+            ToolTip.delay: 1000
         }
 
         CheckBox {
@@ -587,29 +596,48 @@ MuseScore {
     function griffStaff(score, staffIdx, griffFn) {
         var cursor = score.newCursor();
         var staff = staffIdx != null ? staffIdx : cursor.score.selection.startStaff;
-        var extremes = scoreExtremes(score, staffIdx);
+        var useAutoplace = typeof ms4AutoplaceCheckbox !== "undefined" && ms4AutoplaceCheckbox.checked;
+        var extremes = useAutoplace ? [0, 0] : scoreExtremes(score, staffIdx);
         var minPitch = extremes[0];
         var maxPitch = extremes[1];
-        log("Adding fingering for staff " + staff + ". Pitch min/max: " + minPitch + "/" + maxPitch);
+        log("Adding fingering for staff " + staff + (useAutoplace ? " (MS4 autoplace + dedup, 7.5pt)" : ". Pitch min/max: " + minPitch + "/" + maxPitch));
+        if (useAutoplace && score.style && score.style.setValue) {
+            score.style.setValue("fingeringFontSize", 7.5);
+        }
         cursor.staffIdx = staff;
         cleanFingering(score, staff);
         cursor.rewind(0);
+        var lastMeasure = null;
+        var lastPitch = null;
         while (cursor.segment) {
+            var measure = cursor.measure || (cursor.segment ? cursor.segment.parent : null);
+            if (measure !== lastMeasure) {
+                lastMeasure = measure;
+                lastPitch = null;
+            }
             if (cursor.element && cursor.element.type == Element.CHORD) {
                 var note = cursor.element.notes[0];
                 // A note with tieBack is the continuation of a tie started on
                 // a previous note. It produces no new sound, so it must not
                 // get its own fingering — only the note starting the tie does.
                 if (note.tieBack == null) {
-                    var fingering = newElement(Element.FINGERING);
-                    var pitchOffset = getNotePitchOffset(cursor, note.pitch, minPitch, maxPitch);
-                    fingering.text = griffFn(note.pitch);
-                    fingering.offsetY = pitchOffset;
-                    if (fingering.text != "")
-                        cursor.add(fingering);
+                    if (!useAutoplace || lastPitch !== note.pitch) {
+                        lastPitch = note.pitch;
+                        var fingering = newElement(Element.FINGERING);
+                        fingering.text = griffFn(note.pitch);
+                        if (useAutoplace) {
+                            fingering.autoplace = true;
+                        } else {
+                            fingering.offsetY = getNotePitchOffset(cursor, note.pitch, minPitch, maxPitch);
+                        }
+                        if (fingering.text != "")
+                            cursor.add(fingering);
+                    }
                 }
-                if (cursor.element.stem)
+                if (!useAutoplace && cursor.element.stem)
                     cursor.element.stem.stemDirection = 2;
+            } else if (cursor.element && (typeof Element.REST === "undefined" ? cursor.element.type !== Element.CHORD : cursor.element.type == Element.REST)) {
+                lastPitch = null;
             }
             cursor.next();
         }

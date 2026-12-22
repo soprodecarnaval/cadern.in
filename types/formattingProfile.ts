@@ -24,6 +24,12 @@ export const zFingering = z.object({
   dynamicTrombone: z.boolean().optional(),
   /** Fingering text size: "auto" fits with the staff, or a Verovio fingering scale. */
   size: z.union([zAuto, z.number().min(0.3).max(2)]).optional(),
+  /** When true, omit forced stem-down overrides so natural stems and collision-aware placement apply. */
+  autoplace: z.boolean().optional(),
+  /** Fingering placement relative to the staff ("above" or "below"). */
+  placement: z.enum(["above", "below"]).optional(),
+  /** When true, skip duplicate fingerings on consecutive identical pitches within a measure/voice. */
+  dedupRepeatedInMeasure: z.boolean().optional(),
 });
 
 export const zCleanup = z.object({

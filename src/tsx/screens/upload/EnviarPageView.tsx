@@ -59,6 +59,7 @@ import "./EnviarPage.css";
 import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
 
 type FingeringNotation = NonNullable<FingeringSettings["notation"]>;
+type FingeringPlacement = NonNullable<FingeringSettings["placement"]>;
 
 export type EnviarPageViewProps = {
   state: EnviarState;
@@ -593,7 +594,8 @@ function PartControls({ state, onProfile, onRows, row, label, automaticStaff, au
         </Choice>
       )}
       <FingeringAndCleanupControls settings={settings} onChange={change}
-        showTrombone={row.fingerings && notation === "positions" && row.family === "trombone"} />
+        showTrombone={row.fingerings && notation === "positions" && row.family === "trombone"}
+        showFingeringOptions={row.fingerings && notation !== "file"} />
       {hasOverride(state.profile, row) && (
         <Button variant="text" onClick={() => onProfile(withoutOverride(state.profile, row))}>
           Voltar {label} ao padrão
@@ -603,16 +605,30 @@ function PartControls({ state, onProfile, onRows, row, label, automaticStaff, au
   );
 }
 
-function FingeringAndCleanupControls({ settings, onChange, showTrombone }: {
+function FingeringAndCleanupControls({ settings, onChange, showTrombone, showFingeringOptions }: {
   settings: PartFormatting;
   onChange: (patch: PartFormatting) => void;
   showTrombone: boolean;
+  showFingeringOptions: boolean;
 }) {
   return (
     <>
       {showTrombone && (
         <Checkbox className="is-block" label="Trombone dinâmico (posições alternativas)" checked={settings.fingering?.dynamicTrombone ?? false}
           onChange={(event) => onChange({ fingering: { dynamicTrombone: event.target.checked } })} />
+      )}
+      {showFingeringOptions && (
+        <>
+          <Choice label="Posição dos piratas" name="fingering-placement" value={settings.fingering?.placement ?? "above"}
+            options={[["above", "Acima"], ["below", "Abaixo"]]}
+            onChange={(placement) => onChange({ fingering: { placement: placement as FingeringPlacement } })} />
+          <Checkbox className="is-block" label="Não repetir piratas na mesma nota no compasso"
+            checked={settings.fingering?.dedupRepeatedInMeasure ?? false}
+            onChange={(event) => onChange({ fingering: { dedupRepeatedInMeasure: event.target.checked } })} />
+          <Checkbox className="is-block" label="Hastes naturais (posicionamento automático)"
+            checked={settings.fingering?.autoplace ?? false}
+            onChange={(event) => onChange({ fingering: { autoplace: event.target.checked } })} />
+        </>
       )}
       <fieldset className="enviar-choice">
         <legend>Limpeza</legend>
