@@ -367,6 +367,10 @@ export const FileFingerings: Story = {
     await expect(removeStaffText).not.toBeChecked();
     await userEvent.click(removeStaffText);
     await expect(removeStaffText).toBeChecked();
+    const removeFingeringText = cleanup.getByRole("checkbox", { name: "Tirar piratas de texto na pauta" });
+    await expect(removeFingeringText).not.toBeChecked();
+    await userEvent.click(removeFingeringText);
+    await expect(removeFingeringText).toBeChecked();
   },
 };
 
