@@ -10,6 +10,7 @@ import {
 import { copyMsczWithMeta, type MetadataTags } from "./msczMeta";
 import { assertSupportedMscz } from "./msczArchive";
 import { readMsczIdentity } from "./msczIdentity";
+import { sanitizePartMsczFile } from "./sanitizeMscz";
 import { buildPartBasenames, safeFilename } from "../../src/lib/partFiles";
 import { ExportError } from "./exportError";
 import {
@@ -34,6 +35,8 @@ export interface RunExportOptions {
   destinationDirectory: string;
   /** Replace files already in the destination instead of refusing. */
   overwrite?: boolean;
+  /** Sanitize staged part .mscz files before rendering. Defaults to true. */
+  sanitize?: boolean;
 }
 
 export interface ExportResult {
@@ -234,10 +237,11 @@ export const exportScoreFolder = (options: RunExportOptions): ExportResult => {
         stagingDirectory,
         `part-${part.scoreIndex}.mscz`,
       );
-      fs.writeFileSync(
-        partPath,
-        Buffer.from(split.partsBin[part.scoreIndex], "base64"),
-      );
+      const partBuffer = Buffer.from(split.partsBin[part.scoreIndex], "base64");
+      fs.writeFileSync(partPath, partBuffer);
+      if (options.sanitize !== false && partBuffer.length > 0) {
+        sanitizePartMsczFile(partPath);
+      }
       const basename = basenames.get(part.id)!;
       job.push({
         in: partPath,
