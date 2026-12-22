@@ -64,6 +64,9 @@ export interface CreateSongBookOptions {
   debugBoundingBoxes?: boolean;
 }
 
+export const sanitizeFontText = (text: string): string =>
+  text.replace(/♭/g, "b").replace(/♯/g, "#");
+
 const fitText = (
   doc: PDFKit.PDFDocument,
   text: string,
@@ -157,7 +160,7 @@ export const createSongBook = async (
   const { outline } = doc;
 
   for (const { title, scores } of sections) {
-    const topItem = outline.addItem(title.toUpperCase());
+    const topItem = outline.addItem(sanitizeFontText(title.toUpperCase()));
     sectionTitleOutlines.set(title, topItem);
 
     for (const { score, revision, deleted, index: songPageIndex } of scores) {
@@ -214,14 +217,17 @@ function drawCoverPage(doc: PDFKit.PDFDocument, opts: CreateSongBookOptions) {
   const { title, instrument, coverImageUrl, carnivalMode } = opts;
   const promises: Promise<void>[] = [];
 
+  const safeTitle = sanitizeFontText(title.toUpperCase());
+  const safeInstrument = sanitizeFontText(instrument.toUpperCase());
+
   if (coverImageUrl != "") {
     // A cover in another proportion fills the page, cropped at the edges.
     promises.push(drawImage(doc, coverImageUrl, 0, "fill"));
     doc
       .fontSize(COVER_LAYOUT.titleFontSize)
-      .text(title.toUpperCase(), COVER_LAYOUT.textX, COVER_LAYOUT.titleY)
+      .text(safeTitle, COVER_LAYOUT.textX, COVER_LAYOUT.titleY)
       .fontSize(COVER_LAYOUT.instrumentFontSize)
-      .text(instrument.toUpperCase(), COVER_LAYOUT.textX, COVER_LAYOUT.instrumentY);
+      .text(safeInstrument, COVER_LAYOUT.textX, COVER_LAYOUT.instrumentY);
   } else if (carnivalMode) {
     promises.push(
       drawImage(
@@ -233,9 +239,9 @@ function drawCoverPage(doc: PDFKit.PDFDocument, opts: CreateSongBookOptions) {
   } else {
     doc
       .fontSize(COVER_LAYOUT.titleFontSize)
-      .text(title.toUpperCase(), COVER_LAYOUT.textX, COVER_LAYOUT.titleY)
+      .text(safeTitle, COVER_LAYOUT.textX, COVER_LAYOUT.titleY)
       .fontSize(COVER_LAYOUT.instrumentFontSize)
-      .text(instrument.toUpperCase(), COVER_LAYOUT.textX, COVER_LAYOUT.instrumentY);
+      .text(safeInstrument, COVER_LAYOUT.textX, COVER_LAYOUT.instrumentY);
   }
 
   return promises;
@@ -301,21 +307,24 @@ const drawFooter = (doc: PDFKit.PDFDocument, footer: SongFooter, legend: LegendE
       { font: "Roboto-Bold", text: `${index ? "  " : ""}${position}` },
       { font: "Roboto-Medium", text: `(${valves})` },
     ])
-    : [{ font: "Roboto-Medium", text: footer.section.toUpperCase() }];
+    : [{ font: "Roboto-Medium", text: sanitizeFontText(footer.section.toUpperCase()) }];
   const besideSize = legend.length >= LONG_LEGEND_ENTRIES ? LONG_LEGEND_FONT_SIZE : FOOTER_FONT_SIZE;
   const besideX = numberX - FOOTER_GAP - widthOf(beside, besideSize);
   draw(beside, besideSize, besideX);
 
+  const safeTitle = sanitizeFontText(footer.title);
+  const safeInstrument = sanitizeFontText(footer.instrument.toUpperCase());
+  const safePageLabel = sanitizeFontText(footer.pageLabel);
   const available = besideX - FOOTER_GAP - FOOTER_X;
   const left = (title: string): FooterRun[] => [
-    { font: "Roboto-Bold", text: footer.instrument.toUpperCase() },
-    { font: "Roboto-Medium", text: `  |  ${title}${footer.pageLabel}` },
+    { font: "Roboto-Bold", text: safeInstrument },
+    { font: "Roboto-Medium", text: `  |  ${title}${safePageLabel}` },
   ];
   let size = FOOTER_FONT_SIZE;
-  while (size > FOOTER_MIN_FONT_SIZE && widthOf(left(footer.title), size) > available) {size -= 0.5;}
-  let title = footer.title;
+  while (size > FOOTER_MIN_FONT_SIZE && widthOf(left(safeTitle), size) > available) {size -= 0.5;}
+  let title = safeTitle;
   for (let end = title.length - 1; end > 0 && widthOf(left(title), size) > available; end--) {
-    title = `${footer.title.slice(0, end).trimEnd()}…`;
+    title = `${safeTitle.slice(0, end).trimEnd()}…`;
   }
   draw(left(title), size, FOOTER_X);
   doc.restore();
@@ -546,9 +555,11 @@ const addSongPage = async (
   const promises: Promise<void>[] = [];
 
   // Title with optional part label
-  const displayTitle = partLabel
-    ? `${score.title}: ${partLabel}`.toUpperCase()
-    : score.title.toUpperCase();
+  const rawTitle = score.title.toUpperCase();
+  const safeScoreTitle = sanitizeFontText(rawTitle);
+  const displayTitle = sanitizeFontText(
+    (partLabel ? `${score.title}: ${partLabel}` : score.title).toUpperCase(),
+  );
 
   const hasSponsor = true;
 
@@ -584,7 +595,7 @@ const addSongPage = async (
       doc
         .font("Roboto-Medium")
         .fontSize(1 * cm2pt)
-        .text(score.title.toUpperCase(), columnX + (columnWidth - titleBoxWidth) / 2, titleY, {
+        .text(safeScoreTitle, columnX + (columnWidth - titleBoxWidth) / 2, titleY, {
           align: "center",
           width: titleBoxWidth,
           // Stop well above the footer.
@@ -602,7 +613,7 @@ const addSongPage = async (
       doc
         .font("Roboto-Medium")
         .fontSize(1 * cm2pt)
-        .text(score.title.toUpperCase(), columnX, 4 * cm2pt + titleSpacing, {
+        .text(safeScoreTitle, columnX, 4 * cm2pt + titleSpacing, {
           align: "center",
           width: columnWidth,
           height: 9 * cm2pt,
@@ -690,6 +701,18 @@ const addSongPage = async (
       width: totalWidth,
     }); // Número topo página
 
+    const backLinkText = "‹ Índice";
+    const backLinkFontSize = 7.5;
+    const backLinkY = 0.38 * cm2pt;
+    doc.save().font("Roboto-Medium").fontSize(backLinkFontSize).fillColor("#555555");
+    const backLinkWidth = doc.widthOfString(backLinkText);
+    doc.text(backLinkText, 0.44 * cm2pt + totalWidth - backLinkWidth, backLinkY, {
+      width: backLinkWidth + 1,
+      lineBreak: false,
+      goTo: "toc_page_1",
+    });
+    doc.restore();
+
     doc
       .rect(0.44 * cm2pt, 2.14 * cm2pt, 17.17 * cm2pt, 0.41 * cm2pt)
       .fillAndStroke(); // Retângulo do trecho da letra
@@ -703,7 +726,7 @@ const addSongPage = async (
       totalWidth * 0.7 - subPadding - (subX - 0.44 * cm2pt);
 
     // Fit composer to max 30%
-    const composerText = score.composer.toUpperCase();
+    const composerText = sanitizeFontText(score.composer.toUpperCase());
     const composerFontSize = fitText(
       doc,
       composerText,
@@ -717,7 +740,7 @@ const addSongPage = async (
     const composerHeight = doc.currentLineHeight();
 
     // Fit sub to available space
-    const subText = score.sub.toUpperCase();
+    const subText = sanitizeFontText(score.sub.toUpperCase());
     const subFontSize = fitText(
       doc,
       subText,
@@ -863,6 +886,8 @@ const addIndexPage = (
 
   doc.addPage();
   pageCount++;
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-explicit-any
+  (doc as any).addNamedDestination("toc_page_1");
 
   // .fontSize(25)
   // .font("Roboto-Bold")
@@ -905,7 +930,7 @@ const addIndexPage = (
           doc
             .font("Roboto-Bold")
             .fontSize(fontSize - 2)
-            .text(`${title.toUpperCase()}`, currentX + 0.3 * cm2pt, currentY);
+            .text(sanitizeFontText(title.toUpperCase()), currentX + 0.3 * cm2pt, currentY);
           [currentX, currentY] = nextCursorPosition();
         }
       }
@@ -934,7 +959,7 @@ const addIndexPage = (
           .font("Roboto-Medium")
           .fillColor("black")
           .text(
-            `${score.title.toUpperCase()}`,
+            sanitizeFontText(score.title.toUpperCase()),
             currentX + 0.3 * cm2pt,
             currentY,
             {
@@ -949,7 +974,7 @@ const addIndexPage = (
           .font("Roboto-Medium")
           .fillColor("gray")
           .text(
-            `${score.title.toUpperCase()}`,
+            sanitizeFontText(score.title.toUpperCase()),
             currentX + 0.3 * cm2pt,
             currentY,
             {
