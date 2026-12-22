@@ -2,13 +2,16 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import AdmZip from "adm-zip";
+import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
+import type { Element as XmlElement, Node as XmlNode } from "@xmldom/xmldom";
 import type { Instrument } from "../../types/instrument";
 import {
   isMscoreMutexCrash,
   withIsolatedMscoreEnvironment,
 } from "./mscoreEnvironment";
 import { copyMsczWithMeta, type MetadataTags } from "./msczMeta";
-import { assertSupportedMscz } from "./msczArchive";
+import { assertSupportedMscz, readScoreXml } from "./msczArchive";
 import { readMsczIdentity } from "./msczIdentity";
 import { buildPartBasenames, safeFilename } from "../../src/lib/partFiles";
 import { ExportError } from "./exportError";
@@ -34,6 +37,10 @@ export interface RunExportOptions {
   destinationDirectory: string;
   /** Replace files already in the destination instead of refusing. */
   overwrite?: boolean;
+  /** Apply pocket-songbook `<Style>` overrides to staged part `.mscz` files. Defaults to false. */
+  pocketStyle?: boolean;
+  /** Minimum MuseScore `<spatium>` (in mm) to enforce on staged part `.mscz` files when set. */
+  minSpatium?: number;
 }
 
 export interface ExportResult {
@@ -164,6 +171,112 @@ export const collectPartFiles = (
   midi: `${basename}.midi`,
 });
 
+const POCKET_STYLE_TAGS: ReadonlyArray<readonly [string, string]> = [
+  ["showFooter", "0"],
+  ["measureSpacing", "1.45"],
+  ["staffUpperBorder", "1.5"],
+  ["staffLowerBorder", "2.5"],
+  ["minSystemDistance", "8.5"],
+  ["minSystemSpread", "8.5"],
+];
+
+const isElementNode = (node: XmlNode): node is XmlElement =>
+  node.nodeType === 1;
+
+const directStyleChildren = (node: XmlNode, tagName: string): XmlElement[] => {
+  const children: XmlElement[] = [];
+  for (let i = 0; i < node.childNodes.length; i++) {
+    const child = node.childNodes.item(i);
+    if (child && isElementNode(child) && child.nodeName === tagName) {
+      children.push(child);
+    }
+  }
+  return children;
+};
+
+const upsertStyleTag = (
+  styleNode: XmlElement,
+  tagName: string,
+  value: string,
+): boolean => {
+  const existing = directStyleChildren(styleNode, tagName);
+  if (existing.length === 0) {
+    const element = styleNode.ownerDocument!.createElement(tagName);
+    element.appendChild(styleNode.ownerDocument!.createTextNode(value));
+    styleNode.appendChild(element);
+    return true;
+  }
+  let changed = false;
+  for (const node of existing) {
+    if ((node.textContent ?? "").trim() !== value) {
+      while (node.firstChild) {
+        node.removeChild(node.firstChild);
+      }
+      node.appendChild(styleNode.ownerDocument!.createTextNode(value));
+      changed = true;
+    }
+  }
+  return changed;
+};
+
+const applyPartStyleHooks = (
+  msczPath: string,
+  options: { pocketStyle?: boolean; minSpatium?: number },
+): void => {
+  if (!options.pocketStyle && options.minSpatium === undefined) {
+    return;
+  }
+  if (
+    options.minSpatium !== undefined &&
+    (!Number.isFinite(options.minSpatium) || options.minSpatium <= 0)
+  ) {
+    throw new Error("minSpatium must be a positive finite number");
+  }
+  const zip = new AdmZip(msczPath);
+  const score = readScoreXml(zip);
+  const document = new DOMParser().parseFromString(score.xml, "application/xml");
+  if (document.getElementsByTagName("parsererror").length > 0) {
+    throw new Error("Invalid .mscx XML");
+  }
+  let changed = false;
+  for (const styleNode of Array.from(document.getElementsByTagName("Style"))) {
+    if (options.pocketStyle) {
+      for (const [tag, value] of POCKET_STYLE_TAGS) {
+        if (upsertStyleTag(styleNode, tag, value)) {
+          changed = true;
+        }
+      }
+    }
+    if (options.minSpatium !== undefined) {
+      const existingSpatium = directStyleChildren(styleNode, "spatium");
+      const current = existingSpatium.length > 0
+        ? Number.parseFloat((existingSpatium[0].textContent ?? "").trim())
+        : Number.NaN;
+      if (!Number.isFinite(current) || current < options.minSpatium) {
+        if (upsertStyleTag(styleNode, "spatium", String(options.minSpatium))) {
+          changed = true;
+        }
+      }
+    }
+  }
+  if (changed) {
+    const serialized = new XMLSerializer().serializeToString(document);
+    zip.updateFile(score.name, Buffer.from(serialized, "utf8"));
+    const temporaryPath = path.join(
+      path.dirname(msczPath),
+      `.${path.basename(msczPath)}.${process.pid}.${Date.now()}.style.tmp`,
+    );
+    try {
+      zip.writeZip(temporaryPath);
+      fs.copyFileSync(temporaryPath, msczPath);
+    } finally {
+      if (fs.existsSync(temporaryPath)) {
+        fs.unlinkSync(temporaryPath);
+      }
+    }
+  }
+};
+
 export const exportScoreFolder = (options: RunExportOptions): ExportResult => {
   if (options.selectedParts.length === 0) {
     throw new ExportError(
@@ -234,10 +347,17 @@ export const exportScoreFolder = (options: RunExportOptions): ExportResult => {
         stagingDirectory,
         `part-${part.scoreIndex}.mscz`,
       );
-      fs.writeFileSync(
-        partPath,
-        Buffer.from(split.partsBin[part.scoreIndex], "base64"),
-      );
+      const partBuffer = Buffer.from(split.partsBin[part.scoreIndex], "base64");
+      fs.writeFileSync(partPath, partBuffer);
+      if (
+        partBuffer.length > 0 &&
+        (options.pocketStyle || options.minSpatium !== undefined)
+      ) {
+        applyPartStyleHooks(partPath, {
+          pocketStyle: options.pocketStyle,
+          minSpatium: options.minSpatium,
+        });
+      }
       const basename = basenames.get(part.id)!;
       job.push({
         in: partPath,
