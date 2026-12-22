@@ -616,7 +616,11 @@ function FingeringAndCleanupControls({ settings, onChange, showTrombone }: {
       )}
       <fieldset className="enviar-choice">
         <legend>Limpeza</legend>
-        {([["credits", "Tirar título e textos de cabeçalho"], ["staffText", "Tirar textos de pauta"]] as const).map(([key, text]) => (
+        {([
+          ["credits", "Tirar título e textos de cabeçalho"],
+          ["staffText", "Tirar textos de pauta"],
+          ["fingeringText", "Tirar piratas de texto na pauta"],
+        ] as const).map(([key, text]) => (
           <Checkbox key={key} className="is-block mb-2" label={text} checked={settings.cleanup?.[key] ?? DEFAULT_CLEANUP[key]}
             onChange={(event) => onChange({ cleanup: { [key]: event.target.checked } })} />
         ))}
