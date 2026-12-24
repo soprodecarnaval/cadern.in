@@ -6,7 +6,8 @@ import {
   type ScoreIdentity,
 } from "../../types/metajson";
 import type { Warning } from "../result";
-import type { PartData, StorageFile } from "../../types/docs";
+import type { PartData, PositionConversion, StorageFile } from "../../types/docs";
+import { detectNotations } from "./fingeringNotation";
 
 export type ParsedPlayback = { midi: string; timing: string };
 export type ParsedArrangement = { svg: string[]; playback?: ParsedPlayback };
@@ -23,6 +24,7 @@ export interface ParsedPart {
   svg: string[];
   midi: string;
   playback?: ParsedPlayback;
+  fingeringNotation?: PartData["fingeringNotation"];
   legacyTrumpet?: PartData["legacyTrumpet"];
 }
 
@@ -41,6 +43,10 @@ export interface ParsedScore {
   warnings: Warning[];
   /** The score and version the exported .mscz came from, if it says. */
   source?: ScoreIdentity;
+  /** The version this is a reformat of. */
+  reformatOf?: string;
+  /** The conversion the reformatted version came from (029). */
+  positionConversion?: PositionConversion;
 }
 
 interface MetajsonFields {
@@ -134,7 +140,17 @@ export async function parseUploadedFiles(files: File[]): Promise<ParsedScore> {
   }
 
   if (manifest) {
-    return buildFromManifest(files, manifest, meta, title, fileMap, warnings);
+    const parsed = buildFromManifest(files, manifest, meta, title, fileMap, warnings);
+    if (!msczFile) {return parsed;}
+    const archive = msczFile;
+    const notations = await detectNotations(parsed.parts, {
+      formatting: manifest.formatting ?? null,
+      readArchive: async () => new Uint8Array(await archive.arrayBuffer()),
+    });
+    return { ...parsed, parts: parsed.parts.map((part, index) => {
+      const fingeringNotation = notations[index];
+      return fingeringNotation ? { ...part, fingeringNotation } : part;
+    }) };
   }
   warnings.push({ code: "METAJSON_LEGACY", meta: {} });
 

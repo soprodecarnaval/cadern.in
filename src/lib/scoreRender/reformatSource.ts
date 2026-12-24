@@ -36,6 +36,8 @@ export async function loadReformatSource(
   const map = musicXml && readPartMap(musicXml);
   return {
     profile: manifest?.formatting ?? DEFAULT_FORMATTING_PROFILE,
+    /** The saved formatting, or null for uploads not formatted in the browser. */
+    formatting: manifest?.formatting ?? null,
     parts: manifest?.parts ?? [],
     partPages: firstPartPages(revision),
     musicXml: map && musicXml ? { bytes: new TextEncoder().encode(musicXml), map } : undefined,

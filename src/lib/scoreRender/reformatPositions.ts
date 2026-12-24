@@ -1,5 +1,6 @@
-import type { FingeringOrigin, ScoreMetadata, ScoreRevisionDoc } from "../../../types/docs";
+import type { FingeringOrigin, PartData, ScoreMetadata, ScoreRevisionDoc } from "../../../types/docs";
 import type { Instrument } from "../../../types/instrument";
+import { detectNotations } from "../fingeringNotation";
 import { chosenFamily } from "../instruments";
 import { loadScoreLibrary } from "../scoreEngine";
 import { caderninhoPartTransform } from "./partTransform";
@@ -31,6 +32,18 @@ export type ReformatJob = {
    */
   smartFormatting?: RunSmartFormatting;
 };
+
+/** Versions saved before parts recorded their notation (029) get it from their formatting or file. */
+async function withNotations(parts: readonly PartData[], source: DownloadedSource): Promise<readonly PartData[]> {
+  if (parts.every(({ instrument, fingeringNotation }) => fingeringNotation || !chosenFamily(instrument))) {return parts;}
+  const notations = await detectNotations(parts, {
+    formatting: source.formatting, map: source.musicXml?.map, readArchive: () => Promise.resolve(source.archive),
+  });
+  return parts.map((part, index) => {
+    const fingeringNotation = part.fingeringNotation ?? notations[index];
+    return fingeringNotation ? { ...part, fingeringNotation } : part;
+  });
+}
 
 /** Validate one score without uploads; a second pass builds one bundle at a time. */
 export async function reformatPositions(
@@ -66,7 +79,7 @@ export async function reformatPositions(
       profile = next;
     };
     try {
-      const plan = positionConversionParts(revision.parts, catalog.parts, profile);
+      const plan = positionConversionParts(await withNotations(revision.parts, source), catalog.parts, profile);
       if (plan.choices.length === plan.untouched.size) {return { kind: "unchanged" };}
       if (mode === "check") {return { kind: "ready" };}
       instruments = new Map(plan.choices.map(({ ordinal, instrument }) => [ordinal, instrument]));

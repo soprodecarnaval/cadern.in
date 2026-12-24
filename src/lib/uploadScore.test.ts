@@ -88,6 +88,17 @@ describe("project-scoped score uploads", () => {
     expect(revision.midi).toEqual(midi);
   });
 
+  it("saves what a reformat keeps from its base version", async () => {
+    const file = { path: "old", url: "https://example.com/old" };
+    const legacyTrumpet = { svg: [file], midi: file, origin: { songbookId: "book", baseRevisionId: "b1" } };
+    const positionConversion = { songbookId: "book", baseRevisionId: "b1", sourceRevisionId: "v3" };
+    await uploadScore({ ...parsed, parts: [{ ...parsed.parts[0], legacyTrumpet }], reformatOf: "v4", positionConversion },
+      "destination", { kind: "version", scoreId: "abre", title: "Abre Alas" }, user, { kind: "reformat" });
+    const revision = vi.mocked(commitScoreRevision).mock.calls[0][2];
+    expect(revision).toMatchObject({ kind: "reformat", reformatOf: "v4", positionConversion });
+    expect(revision.parts[0].legacyTrumpet).toEqual(legacyTrumpet);
+  });
+
   it.each<UploadTarget>([
     { kind: "new", scoreId: "new-score" },
     { kind: "version", scoreId: "legacy-score-id", title: "Abre Alas" },

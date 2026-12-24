@@ -45,6 +45,7 @@ export const Empty: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Arraste o arquivo .mscz para cá")).toBeVisible();
     await expect(canvas.getByText(/até 32 MB/)).toBeVisible();
+    await expect(canvas.queryByRole("group", { name: "Dados da partitura" })).toBeNull();
   },
 };
 
@@ -59,12 +60,21 @@ export const Parts: Story = {
   args: { state: state({ step: "partes" }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(canvas.getByRole("group", { name: "Dados da partitura" })).toHaveTextContent("CILADA");
     // Piratas are chosen in Formatação: here only plain instruments, and no pirata column.
     await expect(canvas.getByLabelText("Instrumento de Pete")).toHaveValue("trompete");
     await expect(canvas.queryByRole("columnheader", { name: "Piratas" })).toBeNull();
     await expect(canvas.queryByRole("option", { name: "trompete pirata" })).toBeNull();
     await expect(canvas.getByLabelText("Enviar Órgão")).toBeDisabled();
     await expect(canvas.getByRole("button", { name: "Continuar" })).toBeEnabled();
+  },
+};
+
+export const WithoutComposer: Story = {
+  args: { state: state({ step: "partes", metadata: { ...base.metadata, composer: " " } }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("group", { name: "Dados da partitura" })).toHaveTextContent(/^CILADA$/);
   },
 };
 
@@ -76,7 +86,10 @@ export const Data: Story = {
   },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
+    const identity = canvas.getByRole("group", { name: "Dados da partitura" });
     await expect(canvas.getByRole("listitem", { current: "step" })).toHaveTextContent("Dados");
+    await expect(within(identity).getByText("CILADA", { exact: true })).toBeVisible();
+    await expect(within(identity).getByText("Tim Maia", { exact: true })).toBeVisible();
     await expect(canvas.getByLabelText("Título")).toHaveValue("CILADA");
     await expect(canvas.getByLabelText("Compositor")).toHaveValue("Tim Maia");
     await expect(canvas.getByLabelText("Tags")).toHaveValue("marcha");
@@ -84,9 +97,14 @@ export const Data: Story = {
     await expect(canvas.getByLabelText("Tags")).toHaveValue("marcha, frevo,");
     await expect(args.onMetadata).toHaveBeenLastCalledWith(expect.objectContaining({ tags: ["marcha", "frevo"] }));
     await userEvent.clear(canvas.getByLabelText("Título"));
+    await expect(identity).toHaveTextContent("Título não informado");
     await expect(canvas.getByRole("alert")).toHaveTextContent("Dê um título à partitura.");
     await expect(canvas.getByRole("button", { name: "Formatar 3 partes" })).toBeDisabled();
     await userEvent.type(canvas.getByLabelText("Título"), "Cilada");
+    await userEvent.clear(canvas.getByLabelText("Compositor"));
+    await userEvent.type(canvas.getByLabelText("Compositor"), "Compositor de exemplo");
+    await expect(within(identity).getByText("Cilada", { exact: true })).toBeVisible();
+    await expect(within(identity).getByText("Compositor de exemplo", { exact: true })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Formatar 3 partes" }));
     await expect(args.onStep).toHaveBeenLastCalledWith("formatacao");
   },
@@ -397,6 +415,12 @@ export const Uploading: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const identity = canvas.getByRole("group", { name: "Dados da partitura" });
+    const steps = canvas.getByRole("list", { name: "Etapas do envio" });
+    await expect(identity.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(within(identity).getByText("CILADA", { exact: true })).toBeVisible();
+    await expect(within(identity).getByText("Tim Maia", { exact: true })).toBeVisible();
+    await expect(within(identity).queryByText("Partitura", { exact: true })).toBeNull();
     await expect(canvas.getByText("Nova versão de “Cilada”")).toBeVisible();
     await expect(canvas.getByRole("status")).toHaveTextContent("Enviando arquivos (4 de 9)");
     await expect(canvas.getByRole("button", { name: "Enviando…" })).toBeDisabled();

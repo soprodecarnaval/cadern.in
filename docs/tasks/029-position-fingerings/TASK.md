@@ -68,15 +68,26 @@ v1 do caderninho: base registrada na primeira conversão
   piratas no `.mscz` baixável. Para partituras de outro projeto, seguir o fluxo
   de reformatação existente, que usa a cópia da partitura no projeto de destino.
 - **Trompete:** a parte por posição fica em **Trompete**, o instrumento padrão.
-  **Trompete (pirata antigo)** aparece como opção adicional no leitor do
-  caderninho convertido e usa a parte da base exatamente como estava, inclusive
-  se não contiver digitação de pistos. Não é um instrumento selecionável no
-  envio comum. **Duplicar** conserva as partes padrão e não leva a variante
-  antiga nem a base de conversão.
+  **Trompete (pirata antigo)** aparece como opção adicional no leitor e como
+  aba nas páginas da partitura e usa a parte da base exatamente como estava.
+  Não é um instrumento
+  selecionável no envio comum. Vale para qualquer caderninho que fixe a versão
+  convertida, mesmo se a conversão foi feita em outro. **Duplicar** mantém a
+  variante antiga, que vem com as versões fixadas, mas não leva a base de
+  conversão. (Decisão de 2026-12-24; antes, só o caderninho que fez a conversão
+  mostrava a variante.)
+- **Versões seguintes:** **Reformatar** uma versão convertida leva adiante o
+  pirata antigo de cada trompete (pareado pelo nome da parte) e
+  `positionConversion`, também em reformatações sucessivas e na cópia de uma
+  partitura de outro projeto. A versão grava `reformatOf`, para uma nova
+  conversão não a confundir com a saída de uma execução interrompida. Se a
+  reformatação volta para pistos ou para a digitação do arquivo, nada é levado:
+  a música volta a contar como não convertida. **Enviar nova versão** não leva
+  o pirata antigo, porque a música pode ter mudado.
 - **Impressão:** para Trompete, escolher o **Verso das páginas** em
   **Configurações de PDF e impressão**: **Página de número** ou **Pirata
-  antigo**. A escolha fica salva na versão do caderninho e só vale depois da
-  conversão. **Pirata antigo** gera um PDF de frente e verso mesmo se a página
+  antigo**. A escolha fica salva na versão do caderninho e só vale quando
+  alguma música fixada tem o pirata antigo. **Pirata antigo** gera um PDF de frente e verso mesmo se a página
   de número no verso estiver desativada: partitura por posição na frente, parte
   correspondente da base atrás, no lugar da página de número. Vale para o PDF
   do leitor e para **Imprimir teste**. Não oferecer um PDF avulso de
@@ -115,8 +126,10 @@ Imprimir teste                          Configurações de PDF e impressão
 - Depois da conversão, o cabeçalho mostra o selo **🏴‍☠️ pirata novo**. Se
   músicas forem adicionadas depois, o banner volta listando as que ainda estão
   com o pirata antigo.
-- Uma nova rodada converte só as músicas pendentes (sem `positionConversion`
-  nem parte com `legacyTrumpet`).
+- Uma nova rodada converte só as músicas pendentes: sem `positionConversion`
+  nem parte com `legacyTrumpet`, e com alguma parte de trompete, tuba ou
+  bombardino em pistos ou sem pirata identificado (ver **Pirata de cada
+  parte**).
 - Para administradores, o selo é um botão que reabre o banner com
   **Reconverter todas as músicas** (opção `redo` de `convertSongbook`): refaz
   todas a partir do pirata antigo, por exemplo depois de uma melhoria na
@@ -150,8 +163,8 @@ Imprimir teste                          Configurações de PDF e impressão
    da conversão, fora do catálogo global de instrumentos. O leitor público não
    pode depender da leitura do documento de uma versão histórica privada:
    disponibilizar a referência aos artefatos antigos junto ao resultado
-   publicado. Só o caderninho convertido habilita a variante; uma duplicação
-   que reutiliza as mesmas fixações não a habilita. Guardar o verso junto da
+   publicado. A versão fixada habilita a variante, em qualquer caderninho.
+   Guardar o verso junto da
    parte convertida, com o ID do caderninho e da base que o originaram. Não
    parear frente e verso pelo nome visível nem pela posição na lista. Se a
    origem antiga não identificar uma parte sem ambiguidade, relatar no
@@ -198,8 +211,8 @@ ambíguo. A suíte Vitest completa passou: 856 testes em 107 arquivos.
 A ação na administração, a gravação, o leitor e o PDF de transição estão
 integrados. O carregamento de uma nova versão preserva a publicação e a
 base da conversão; o envio reaproveita, sem renderizar de novo, os arquivos
-das partes fora do escopo e do arranjo. A duplicação comum não leva a base e
-o leitor e a impressão só mostram o pirata antigo do próprio caderninho.
+das partes fora do escopo e do arranjo. A duplicação comum não leva a base
+(na época, o leitor e a impressão só mostravam o pirata antigo do próprio caderninho).
 
 - Em um ensaio Chromium com Firebase isolado (`demo-cadernin`), uma conversão
   e uma repetição a partir da mesma base confirmaram publicação, preservação
@@ -460,6 +473,41 @@ Limites conhecidos, para depois:
 - O ajuste priorizava o maior tamanho de pauta: resolvido na tarefa
   [033](../033-pirata-first-sizing/TASK.md) (#544).
 
+### Pirata de cada parte
+
+Cada parte de metal guarda `fingeringNotation`: `valves`, `positions` ou
+`none` (sem pirata). O campo falta quando não dá para saber.
+
+```text
+antes                                  depois
+envio ─► partes                        envio ─► partes + fingeringNotation
+                                         ├─ web: configurações de formatação
+                                         └─ plugin/Exportador: digitação do .mscz
+banner: metal sem conversão            banner: metal em pistos ou não identificado
+conversão: guarda toda parte de        conversão: guarda só a parte em pistos
+trompete como pirata antigo            ou não identificada
+```
+
+- **Leitura do `.mscz`:** 0, 13, 23 e 123 só existem em pistos; 4 a 7, só em
+  posições. Digitação que serve para os dois (só 1, 2 e 3) fica sem o campo, a
+  menos que o plugin tenha carimbado a partitura com `cadernin-pirata`. Os
+  números valem mais que o carimbo. Arquivos com trompete com e sem pirata são
+  pareados pelo nome da parte.
+- **Sem pirata** (`none`) não é convertido, mesmo no trompete. Antes, a
+  conversão acrescentava posições a todo trompete do arquivo. Para acrescentar
+  o pirata a uma dessas partes, usar **Reformatar**.
+- **Não identificado** se comporta como antes do campo: conta como pendente e a
+  conversão guarda a parte antiga.
+- **Versões já salvas:** `npm run backfill:notation` lista o que faria e
+  `npm run backfill:notation -- --execute` grava só esse campo. Não é uma
+  migração, porque as migrações rodam sozinhas no deploy; rodar à mão, depois
+  de revisar a simulação. A conversão e **Reformatar** leem o campo que falta
+  na hora, então não dependem dele.
+- **Simulação de leitura (2026-12-24, última versão de cada partitura pública de
+  produção, sem gravar):** ~1.846 partes de metal, 54 não identificadas (~3%).
+  As 58 partes de trompete lidas como sem pirata não têm digitação nas páginas
+  SVG salvas.
+
 ### Próximos passos (adiados)
 
 Por ganho esperado; decidimos fazer depois:
@@ -494,8 +542,8 @@ Por ganho esperado; decidimos fazer depois:
   conversão (convertida no lugar da origem). Cobrir partes fora do escopo, pirata explicitamente desativado,
   falha de envio e edição concorrente. Verificar regras e publicação nos
   emuladores; testar confirmação, progresso e falha no Storybook.
-- Leitura e cópia: verificar que só o caderninho convertido expõe o pirata
-  antigo, mesmo quando o duplicado fixa a mesma versão da partitura.
+- Leitura e cópia: verificar que todo caderninho que fixa a versão convertida
+  expõe o pirata antigo, inclusive o duplicado.
 - Impressão: abrir e imprimir em frente e verso um exemplo com índice dividido,
   duas partes de trompete na mesma música e uma parte com várias páginas.
   Conferir pares de páginas, links do índice, opção de frente e verso com a

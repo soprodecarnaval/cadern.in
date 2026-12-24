@@ -229,6 +229,12 @@ describe("isConversionOf", () => {
     expect(isConversionOf({ ...saved, kind: undefined }, candidate, user.uid)).toBe(false);
   });
 
+  it("does not take someone's reformat of a conversion for the run's output", () => {
+    const reformat = { id: "same-v4", reformatOf: "same-v3", kind: "reformat" as const, uploadedBy: "admin" };
+    expect(isConversionOf({ ...reformat, positionConversion: marker, parts: [] }, candidate, user.uid)).toBe(false);
+    expect(isConversionOf({ ...reformat, parts: [trumpet(candidate.origin)] }, candidate, user.uid)).toBe(false);
+  });
+
   it("renders again when the book already pins the conversion from a finished run", () => {
     const saved = { id: "same-v3", positionConversion: marker, parts: [], uploadedBy: "admin" };
     expect(isConversionOf(saved, { ...candidate, currentPin: "same-v3" }, user.uid)).toBe(false);
