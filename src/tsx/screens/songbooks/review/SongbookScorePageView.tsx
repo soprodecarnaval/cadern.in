@@ -19,6 +19,7 @@ import { Link as ButtonLink } from "../../../atoms/Link";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
 import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 import { EditCopyButton, type EditCopyButtonServices } from "../../../components/scores/EditCopyButton";
+import { ScoreRevisionListView, type ScoreRevisionListServices } from "../../../components/scores/detail/ScoreRevisionListView";
 
 import type { ScoreDisplayArrangement, ScoreDisplayPart, ScorePin } from "../../../components/scores/detail/ScoreDisplay";
 
@@ -41,6 +42,7 @@ interface LoadedScoreThread {
   scorePublished: boolean;
   // The revision this songbook pins, which may be older than the latest.
   revisionId: string;
+  revisionNumber: number;
   // The score's latest revision: what an upload or a reformat from here
   // expects to replace, so a pin to an older version doesn't read as stale.
   latestRevisionId: string;
@@ -91,6 +93,7 @@ async function load(
     scoreProjectId: score.projectId,
     scorePublished: !!score.published,
     revisionId,
+    revisionNumber: scoreRevision.revisionNumber,
     latestRevisionId: score.latestRevisionId,
     ...resolveScoreMetadata(score),
     arrangementMidiUrl: scoreRevision.midi.url || null,
@@ -117,7 +120,7 @@ export type SongbookScorePageServices = Pick<
   typeof import("../../../../lib/db"),
   "getSongbook" | "getSongbookRevision" | "getScore" | "getScoreRevision"
   | "getProjectBySlug" | "getMemberRole" | "getComments" | "addComment" | "editComment" | "softDeleteComment"
-> & EditCopyButtonServices;
+> & EditCopyButtonServices & ScoreRevisionListServices;
 
 export function SongbookScorePageView({
   services,
@@ -295,7 +298,7 @@ export function SongbookScorePageView({
         </div>
       </div>
       <p className="text-muted mb-3">
-        Fixada em{" "}
+        Versão #{loaded.revisionNumber} fixada em{" "}
         <Link to={songbookPath(projectId, songbookSlug)}>
           {loaded.songbookTitle}
         </Link>
@@ -307,7 +310,7 @@ export function SongbookScorePageView({
         )}
       </p>
       <Row>
-        <Col lg={8}>
+        <Col as="section" aria-label="Prévia da partitura" lg={canReadThread && currentUser ? 8 : 12}>
           <components.ScoreDisplay
             title={loaded.title}
             composer={loaded.composer}
@@ -349,6 +352,18 @@ export function SongbookScorePageView({
           </Col>
         )}
       </Row>
+      <section className="mt-4 pt-3 border-top" aria-labelledby="songbook-score-history">
+        <h3 id="songbook-score-history" className="h5">Histórico de versões</h3>
+        <p className="text-muted small">Abrir outra versão não muda a que está fixada no caderninho.</p>
+        <ScoreRevisionListView
+          key={scoreId}
+          services={services}
+          scoreId={scoreId}
+          projectId={loaded.scoreProjectId}
+          pinnedRevisionId={loaded.revisionId}
+          latestRevisionId={loaded.latestRevisionId}
+        />
+      </section>
     </Page>
   );
 }
