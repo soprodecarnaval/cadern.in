@@ -8,9 +8,9 @@ import { getScoreRevision, isSongbookSection } from "./songbook";
  * - `none`: no song has a part the conversion changes; no banner;
  * - `pending`: songs whose valve parts may still use the old pirata, before (`converted` false) or
  *   after a first conversion;
- * - `converted`: converted, and nothing pending; `songs` a new run would convert again.
- * A valve part's pirata can be turned off in its formatting, which the page doesn't load, so such
- * a part counts as pending until a conversion leaves it as it was.
+ * - `converted`: converted, here or before the songs were added, and nothing pending; `songs` a new run would convert again.
+ * Parts say which pirata they were saved with; one that doesn't (its notation couldn't be told)
+ * counts as pending until a conversion leaves it as it was.
  */
 export type PirataStatus =
   | { kind: "none" }
@@ -26,14 +26,17 @@ export function pirataStatus(
   const converted = !!revision.fingeringBaseRevisionId;
   const titles: string[] = [];
   let songs = 0;
+  let positions = false;
   for (const item of items) {
     if (isSongbookSection(item) || item.deleted) {continue;}
     const pinned = getScoreRevision(item);
     const done = pinned.positionConversion || pinned.parts.some(({ legacyTrumpet }) => legacyTrumpet);
-    const valved = pinned.parts.some(({ instrument }) => VALVE_FAMILIES.has(chosenFamily(instrument) ?? ""));
-    if (done || valved) {songs++;}
-    if (valved && !done) {titles.push(item.score.title);}
+    const valved = pinned.parts.filter(({ instrument }) => VALVE_FAMILIES.has(chosenFamily(instrument) ?? ""));
+    const old = valved.some(({ fingeringNotation }) => !fingeringNotation || fingeringNotation === "valves");
+    positions ||= !!done || valved.some(({ fingeringNotation }) => fingeringNotation === "positions");
+    if (done || old) {songs++;}
+    if (old && !done) {titles.push(item.score.title);}
   }
   if (titles.length) {return { kind: "pending", converted, titles };}
-  return converted ? { kind: "converted", songs } : { kind: "none" };
+  return converted || positions ? { kind: "converted", songs } : { kind: "none" };
 }

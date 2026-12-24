@@ -35,7 +35,7 @@ const revision = {
   parts: [{ name: "Trompete", instrument: "trompete pirata", svg: [file("t.svg")], midi: file("t.midi") }],
 } as unknown as ScoreRevisionDoc;
 const source = {
-  profile: DEFAULT_FORMATTING_PROFILE, parts: [], partPages: new Map(), musicXml: undefined,
+  profile: DEFAULT_FORMATTING_PROFILE, formatting: null, parts: [], partPages: new Map(), musicXml: undefined,
   readArchive: () => Promise.resolve(new Uint8Array()), archive: new Uint8Array([1, 2, 3]),
 } as DownloadedSource;
 const trumpet = { id: "p1", ordinal: 1, name: "Trompete" };

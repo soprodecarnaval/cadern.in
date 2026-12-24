@@ -490,7 +490,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
         ...state.profile,
         manualOffsets: { ...Object.fromEntries(recoveredOffsets.current), ...state.profile.manualOffsets },
       } : state.profile;
-      const rendering = await renderForUpload(bytes.current, fileName, profile, choicesFrom(state.rows), {
+      const { parsed: drawn } = await renderForUpload(bytes.current, fileName, profile, choicesFrom(state.rows), {
         signal,
         metadata: state.metadata,
         arrangementRows: state.rows,
@@ -506,7 +506,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
       });
       signal.throwIfAborted();
       update({ status: { kind: "uploading" } });
-      const parsed = reformatBase.current ? withBaseConversion(rendering, reformatBase.current) : rendering.parsed;
+      const parsed = reformatBase.current ? withBaseConversion(drawn, reformatBase.current) : drawn;
       const result = await commitUpload(context, parsed, state.target, user, {
         services,
         upload,
