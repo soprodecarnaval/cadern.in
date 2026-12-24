@@ -26,7 +26,7 @@ Medido em produção em 2026-12-24, com leitura pública:
 | Projetos + partituras + versões publicadas | 55 + 1.065 + 418 |
 | **Leituras por carga de página** | **1.538** |
 | Partituras excluídas lidas à toa | 397 |
-| Mesmo conteúdo num JSON com URLs completas | 1,6 MB; 221 KB com gzip |
+| Arquivo gerado com esses dados | 2,3 MB; 276 KB com gzip |
 
 ## Fluxo
 
@@ -58,8 +58,7 @@ Depois:
    restaurada em Montar ficam iguais aos de hoje.
 2. **Só conteúdo público.** O arquivo não inclui títulos nem arquivos de
    partituras não publicadas, excluídas ou de projetos excluídos. Delas entram
-   só `id`, `projectId`, `createdAt` e origem da derivação, e só quando o
-   agrupamento precisa.
+   só o `id` e o `id` de origem da derivação, e só quando o agrupamento precisa.
 3. **Atualização em até 2 minutos** após publicar ou despublicar, somando
    reconstrução e cache. Hoje são alguns segundos.
 4. **Muitas mudanças, poucas reconstruções.** Publicar um caderninho com 119
@@ -69,19 +68,22 @@ Depois:
 
 ## Desenho
 
-- **Formato.** `{ version, builtAt, projects, scores, revisions, lineage }`,
-  com datas em milissegundos. Esquema zod e montagem em `functions/src/`, sem
-  SDK do Firebase no módulo compartilhado, como `siteIdentity.ts`. O cliente
-  valida o arquivo e o passa a `buildPublishedCollection`; o agrupamento
-  continua num lugar só. O número no nome permite mudar o formato sem quebrar
+- **Formato.** `{ version, builtAt, projects, scores, parents }`, com datas em
+  milissegundos; cada partitura traz sua versão publicada, com os campos como
+  estão no Firestore. O contrato fica em `functions/src/catalogFormat.ts`, sem
+  SDK do Firebase, como `siteIdentity.ts`. O cliente valida com zod
+  (`src/lib/publishedCatalog.ts`); view models e agrupamento continuam num
+  lugar só. O número no nome permite mudar o formato sem quebrar
   abas abertas.
 - **Gatilhos.** Escrita em `scores/{id}` quando a partitura está ou estava
   publicada e muda um campo usado no arquivo. Escrita em `projects/{id}` quando
   muda título ou exclusão. Envios e rascunhos não publicados não disparam.
-- **Agrupar eventos.** Uma instância, uma execução por vez, com novas
-  tentativas. A função espera alguns segundos, lê tudo num só instante e grava
-  esse instante em `builtAt`. Um evento anterior ao `builtAt` do arquivo atual
-  termina sem ler o Firestore. A gravação exige a geração do arquivo que foi
+- **Agrupar eventos.** Uma instância por gatilho recebe os eventos juntos: os
+  que chegam em até 10 s dividem uma reconstrução. Ela lê tudo num só instante
+  e grava esse instante em `builtAt`. Se o documento foi gravado antes do
+  `builtAt` do arquivo atual, o evento termina sem ler o Firestore. A
+  comparação usa o `updateTime` do documento: o horário do evento pode vir
+  cortado no segundo e esconder uma mudança. Falhas são repetidas por até 1 h. A gravação exige a geração do arquivo que foi
   lida, para uma execução atrasada não sobrescrever outra mais nova.
 - **Reaproveitar versões.** Revisões são imutáveis; só as que não estão no
   arquivo anterior são lidas. Migrações que alteram revisões no lugar precisam
@@ -130,3 +132,18 @@ ficar no bucket.
 - Outras leituras: capas, biblioteca, leitor e o seletor de partituras em
   **Gerenciar**, que lê todas as partituras e só aparece para membros.
 - O caminho com `FEATURE_FLAG_COLLAB_FLOW` desligada.
+
+## Situação
+
+Passos 1 a 5 implementados em 2026-12-24; aguardam revisão. Nada foi publicado
+nem implantado.
+
+- **Dados reais:** com os documentos públicos de produção, o arquivo e o
+  caminho pelo Firestore deram o mesmo resultado, nas mesmas 418 partituras e
+  na mesma ordem.
+- **Emuladores, com Functions e navegador:** 60 publicações seguidas geraram
+  uma reconstrução e apareceram em 13 s; despublicar e renomear projeto, em
+  cerca de 10 s. Montar encontrou a partitura sem consultar `scores`; com o
+  arquivo bloqueado, usou o Firestore.
+- **Falta em staging:** permissão da conta de execução no bucket, comportamento
+  dos gatilhos e do cache fora do emulador, e o passo novo do deploy.
