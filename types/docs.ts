@@ -251,7 +251,7 @@ export const zSongbookPrintSettings = z.object({
   fallbacks: z.array(zInstrument),
   backSheetPageNumber: z.boolean(),
   antiAssedioPages: z.boolean(),
-  // The trumpet's back page in a converted songbook (029): the number page,
+  // The trumpet's back page, where a song has an old pirata (029): the number page,
   // or the old pirata of the same song. Absent = the number page.
   trumpetBack: z.enum(["number", "legacy"]).optional(),
 });
