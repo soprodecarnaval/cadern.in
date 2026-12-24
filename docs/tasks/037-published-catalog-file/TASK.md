@@ -135,8 +135,9 @@ ficar no bucket.
 
 ## Situação
 
-Passos 1 a 5 implementados em 2026-12-24; aguardam revisão. Nada foi publicado
-nem implantado.
+Passos 1 a 5 implementados e integrados em 2026-12-24
+([#559](https://github.com/soprodecarnaval/cadern.in/pull/559)). Implantado em
+staging; produção pendente.
 
 - **Dados reais:** com os documentos públicos de produção, o arquivo e o
   caminho pelo Firestore deram o mesmo resultado, nas mesmas 418 partituras e
@@ -145,5 +146,9 @@ nem implantado.
   uma reconstrução e apareceram em 13 s; despublicar e renomear projeto, em
   cerca de 10 s. Montar encontrou a partitura sem consultar `scores`; com o
   arquivo bloqueado, usou o Firestore.
-- **Falta em staging:** permissão da conta de execução no bucket, comportamento
-  dos gatilhos e do cache fora do emulador, e o passo novo do deploy.
+- **Staging:** o deploy criou o arquivo (662 partituras, 438 KB). Montar buscou
+  por ele, sem ler `scores`. O primeiro deploy falhou até as duas funções serem
+  publicadas uma vez com `--force`, por causa dos retries; produção precisa do
+  mesmo passo ([checklist](../../PROD_DEPLOY_CHECKLIST.md#arquivo-do-acervo-publicado)).
+- **Falta em staging:** publicar ou despublicar e conferir que as funções, com a
+  conta delas, atualizam o arquivo.
