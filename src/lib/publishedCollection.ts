@@ -1,7 +1,7 @@
 import type { ProjectDoc, ScoreDoc, ScoreRevisionDoc } from "../../types/docs";
 import type { ScoreViewModel } from "../../types/viewModels";
 import type { WithId } from "./db";
-import { groupScoreVersions } from "./scorePicker";
+import { groupScoreVersions, type LineageScore } from "./scorePicker";
 import { toScoreViewModel } from "./viewModels";
 
 export interface LoadedCollection {
@@ -20,7 +20,14 @@ export async function buildPublishedCollection(
     const revision = await getRevision(doc.id, doc.published!.revisionId);
     return revision ? { doc, score: toScoreViewModel(doc, revision, titles.get(doc.projectId)!) } : null;
   }));
-  const available = loaded.filter((s): s is NonNullable<typeof s> => s !== null);
+  return collectionOf(loaded.filter((s): s is NonNullable<typeof s> => s !== null), lineage);
+}
+
+/** Search shows one version per project; every published one stays restorable. */
+export function collectionOf(
+  available: { doc: LineageScore & Pick<ScoreDoc, "projectId" | "createdAt">; score: ScoreViewModel }[],
+  lineage: LineageScore[],
+): LoadedCollection {
   return {
     allScores: available.map((s) => s.score),
     searchScores: groupScoreVersions(available, lineage).map((group) => group[0].score),
