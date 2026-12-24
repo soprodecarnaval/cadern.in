@@ -170,7 +170,9 @@ export const zScoreRevisionData = z.object({
   origin: zScoreRevisionOrigin.optional(),
   /** "reformat": the same .mscz as the revision before, formatted again in the browser (ticket 013). */
   kind: z.enum(["upload", "reformat"]).optional(),
-  /** A songbook conversion's output, so an interrupted run reuses it (029). */
+  /** The version someone reformatted into this one; a songbook conversion's own output has none (029). */
+  reformatOf: z.string().optional(),
+  /** The songbook conversion the parts came from, kept by later reformats (029). */
   positionConversion: zPositionConversion.optional(),
 });
 export const zScoreRevisionDoc = zScoreRevisionData.extend({

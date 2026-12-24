@@ -6,7 +6,7 @@ import {
   type ScoreIdentity,
 } from "../../types/metajson";
 import type { Warning } from "../result";
-import type { PartData, StorageFile } from "../../types/docs";
+import type { PartData, PositionConversion, StorageFile } from "../../types/docs";
 
 export type ParsedPlayback = { midi: string; timing: string };
 export type ParsedArrangement = { svg: string[]; playback?: ParsedPlayback };
@@ -41,6 +41,10 @@ export interface ParsedScore {
   warnings: Warning[];
   /** The score and version the exported .mscz came from, if it says. */
   source?: ScoreIdentity;
+  /** The version this is a reformat of. */
+  reformatOf?: string;
+  /** The conversion the reformatted version came from (029). */
+  positionConversion?: PositionConversion;
 }
 
 interface MetajsonFields {

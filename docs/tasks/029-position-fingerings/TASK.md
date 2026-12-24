@@ -76,6 +76,14 @@ v1 do caderninho: base registrada na primeira conversão
   variante antiga, que vem com as versões fixadas, mas não leva a base de
   conversão. (Decisão de 2026-12-24; antes, só o caderninho que fez a conversão
   mostrava a variante.)
+- **Versões seguintes:** **Reformatar** uma versão convertida leva adiante o
+  pirata antigo de cada trompete (pareado pelo nome da parte) e
+  `positionConversion`, também em reformatações sucessivas e na cópia de uma
+  partitura de outro projeto. A versão grava `reformatOf`, para uma nova
+  conversão não a confundir com a saída de uma execução interrompida. Se a
+  reformatação volta para pistos ou para a digitação do arquivo, nada é levado:
+  a música volta a contar como não convertida. **Enviar nova versão** não leva
+  o pirata antigo, porque a música pode ter mudado.
 - **Impressão:** para Trompete, escolher o **Verso das páginas** em
   **Configurações de PDF e impressão**: **Página de número** ou **Pirata
   antigo**. A escolha fica salva na versão do caderninho e só vale quando
