@@ -7,6 +7,7 @@ import { Link, useParams } from "react-router-dom";
 import type { CommentAnchor, ReviewCommentDoc } from "../../../../../types/docs";
 import type { WithId } from "../../../../lib/db";
 import { commentThreads } from "../../../../lib/comments";
+import { toDisplayParts } from "../../../../lib/displayParts";
 import { canEditSongbook, isEditor, isReviewer } from "../../../../lib/roles";
 import { useMemberRoleValue } from "../../../../lib/useMemberRoleValue";
 import { resolveScoreMetadata } from "../../../../lib/scoreMetadata";
@@ -100,16 +101,7 @@ async function load(
         timingUrl: scoreRevision.arrangement.playback.timing.url,
       },
     },
-    parts: scoreRevision.parts.map((part) => ({
-      name: part.name,
-      instrument: part.instrument,
-      svgUrls: part.svg.map((f) => f.url),
-      midiUrl: part.midi.url || null,
-      playback: part.playback && {
-        midiUrl: part.playback.midi.url,
-        timingUrl: part.playback.timing.url,
-      },
-    })),
+    parts: toDisplayParts(scoreRevision.parts),
   };
 }
 

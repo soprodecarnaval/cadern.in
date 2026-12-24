@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, within } from "@storybook/test";
+import { expect, userEvent, within } from "@storybook/test";
 import { ScoreDisplayView, type ScoreDisplayPart } from "./ScoreDisplayView";
 import { cursorFixtureFrames, cursorFixturePages } from "../playbackCursor.fixture";
 import { fakePlayer } from "../fakeMidiPlayer.fixture";
@@ -51,6 +51,30 @@ export const WithArrangerAndLyrics: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Arranjador:").parentElement).toHaveTextContent("Arranjador de exemplo");
     await expect(canvas.getByText("Letra:").parentElement).toHaveTextContent("Ô abre alas");
+  },
+};
+
+// A converted trumpet's old pirata has its own tab beside it (029), and its own comment pins.
+export const OldPirata: Story = {
+  args: {
+    parts: [
+      part,
+      { ...part, name: "Trumpet", instrument: "trompete pirata" },
+      { ...part, name: "Trumpet (pirata antigo)", label: "Trompete (pirata antigo)", instrument: "trompete pirata" },
+    ],
+    pinsProps: {
+      pins: [{ id: "new", number: 1, anchor: { partName: "Trumpet", page: 1, x: 0.5, y: 0.5 } }],
+      selectedPinId: null, onPinClick: () => undefined, picking: false, onPick: () => undefined,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole("tab").map((tab) => tab.textContent))
+      .toEqual(["Trompete", "Trompete (pirata antigo)", "Flauta"]);
+    await expect(await canvas.findByTitle("Comentário 1")).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole("tab", { name: "Trompete (pirata antigo)" }));
+    await expect(await canvas.findByAltText("Trompete (pirata antigo) · Página 1")).toBeInTheDocument();
+    await expect(canvas.queryByTitle("Comentário 1")).toBeNull();
   },
 };
 
