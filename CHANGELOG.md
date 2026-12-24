@@ -2,6 +2,14 @@
 
 Mudanças do cadern.in publicadas em produção, da mais recente para a mais antiga.
 
+## Próxima versão
+
+### Acervo
+
+- A busca da página inicial e do **Montar** carrega o acervo de um arquivo
+  único, em vez de mais de mil consultas ao banco por página. Publicar ou
+  despublicar pode levar até 2 minutos para aparecer na busca.
+
 ## 2026-12-21
 
 ### Caderninhos
