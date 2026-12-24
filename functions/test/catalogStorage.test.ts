@@ -43,10 +43,16 @@ describe("rebuildCatalog", () => {
   });
 
   it("knows which writes it includes", async () => {
-    expect(await catalogIncludes(bucket(), 0)).toBe(false);
-    const { catalog } = await rebuildCatalog(db(), bucket());
-    expect(await catalogIncludes(bucket(), catalog.builtAt - 1)).toBe(true);
-    expect(await catalogIncludes(bucket(), catalog.builtAt)).toBe(false);
+    const ref = db().doc("scores/a1");
+    const before = await ref.get();
+    expect(await catalogIncludes(bucket(), before)).toBe(false);
+    await rebuildCatalog(db(), bucket());
+    expect(await catalogIncludes(bucket(), before)).toBe(true);
+    // Right after the read, in the same second.
+    await ref.update({ published: null });
+    expect(await catalogIncludes(bucket(), await ref.get())).toBe(false);
+    await ref.delete();
+    expect(await catalogIncludes(bucket(), await ref.get())).toBe(false);
   });
 
   it("reuses stored revisions unless a full rebuild is asked", async () => {

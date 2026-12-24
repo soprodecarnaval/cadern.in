@@ -1,5 +1,5 @@
 import { gzipSync } from "node:zlib";
-import type { Firestore } from "firebase-admin/firestore";
+import type { DocumentSnapshot, Firestore } from "firebase-admin/firestore";
 import type { getStorage } from "firebase-admin/storage";
 import { CATALOG_PATH, CATALOG_VERSION, type Catalog } from "./catalogFormat";
 import { buildCatalog, type StoredDoc } from "./publishedCatalog";
@@ -34,17 +34,21 @@ async function currentCatalog(
 }
 
 /**
- * Whether the stored catalog was read after a write, and so includes it.
+ * Whether the stored catalog was read after a write, and so includes it. Takes
+ * the document because an event's own time may be cut to the second, hiding a
+ * write made just after the read. A deletion has no exact time: assume not.
  * @param {Bucket} bucket The app's bucket.
- * @param {number} writtenAt When the write happened, in milliseconds.
+ * @param {DocumentSnapshot | undefined} after The document as written.
  * @return {Promise<boolean>} Whether a rebuild would change nothing.
  */
 export async function catalogIncludes(
   bucket: Bucket,
-  writtenAt: number,
+  after: DocumentSnapshot | undefined,
 ): Promise<boolean> {
+  const writtenAt = after?.updateTime?.toMillis();
   // Strictly after: the same millisecond may be either side of the read.
-  return (await currentCatalog(bucket)).builtAt > writtenAt;
+  return writtenAt !== undefined &&
+    (await currentCatalog(bucket)).builtAt > writtenAt;
 }
 
 /**

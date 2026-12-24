@@ -1,5 +1,6 @@
 import { initializeApp } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, type DocumentSnapshot } from
+  "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { setGlobalOptions } from "firebase-functions";
 import { error, info } from "firebase-functions/logger";
@@ -134,13 +135,15 @@ const joinedRebuild = joinCalls(CATALOG_JOIN_MS, async () => {
   info("Published catalog rebuilt", { scores: catalog.scores.length, bytes });
 });
 
-const updateCatalog = async (time: string) => {
-  const writtenAt = Date.parse(time);
-  if (Date.now() - writtenAt > CATALOG_RETRY_MS) {
+const updateCatalog = async (
+  time: string,
+  after: DocumentSnapshot | undefined,
+) => {
+  if (Date.now() - Date.parse(time) > CATALOG_RETRY_MS) {
     error("Published catalog is out of date; run rebuild:catalog", { time });
     return;
   }
-  if (!await catalogIncludes(getStorage().bucket(), writtenAt)) {
+  if (!await catalogIncludes(getStorage().bucket(), after)) {
     await joinedRebuild();
   }
 };
@@ -149,7 +152,7 @@ export const updateCatalogOnScore = onDocumentWritten(
   { ...catalogTrigger, document: "scores/{scoreId}" },
   async ({ data, time }) => {
     if (scoreChangesCatalog(data?.before.data(), data?.after.data())) {
-      await updateCatalog(time);
+      await updateCatalog(time, data?.after);
     }
   },
 );
@@ -158,7 +161,7 @@ export const updateCatalogOnProject = onDocumentWritten(
   { ...catalogTrigger, document: "projects/{projectId}" },
   async ({ data, time }) => {
     if (projectChangesCatalog(data?.before.data(), data?.after.data())) {
-      await updateCatalog(time);
+      await updateCatalog(time, data?.after);
     }
   },
 );
