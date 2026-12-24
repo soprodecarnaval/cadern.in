@@ -74,6 +74,27 @@ test('cleanFingering removes only FINGERING elements and preserves STAFF_TEXT an
   assert.deepEqual(removed, [fingeringEl]);
 });
 
+test('adding fingerings stamps the pirata in use and cleaning them clears it', () => {
+  const tags = {};
+  const score = {
+    parts: [{ startTrack: 0, endTrack: 4, instrumentId: 'bb-trumpet' }],
+    newCursor: () => ({ score }),
+    setMetaTag: (name, value) => { tags[name] = value; },
+  };
+  const valveFingeringsCheckbox = { checked: false };
+  const formatter = functions(['stampPirata', 'griffScore', 'cleanAllFingering'], {
+    valveFingeringsCheckbox, dynamicTromboneCheckbox: { checked: false }, breakLine: false, log: () => {},
+    MsInstruments: { getGriffFn: () => () => '1' }, griffStaff: () => {}, cleanFingering: () => {},
+  });
+  formatter.griffScore(score);
+  assert.deepEqual(tags, { 'cadernin-pirata': 'positions' });
+  valveFingeringsCheckbox.checked = true;
+  formatter.griffScore(score);
+  assert.deepEqual(tags, { 'cadernin-pirata': 'valves' });
+  formatter.cleanAllFingering(score);
+  assert.deepEqual(tags, { 'cadernin-pirata': '' });
+});
+
 test('adjustment loops terminate within bounds when npages never crosses 1', () => {
   function makeScore(npages, initialFontSize, initialSpatium) {
     let fontSize = initialFontSize;
