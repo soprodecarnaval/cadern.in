@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, within } from "@storybook/test";
+import { expect, fn, userEvent, within } from "@storybook/test";
+import { Timestamp } from "firebase/firestore";
 import { ReviewCommentsPanelView } from "../../../components/review/ReviewCommentsPanelView";
 import { SongbookScorePageView } from "./SongbookScorePageView";
 import {
   bookRevision,
   comment,
+  pending,
+  revisionDoc,
   scoreDoc,
   scoreComponents,
   services,
@@ -43,6 +46,104 @@ export const OwnProject: Story = {
       await canvas.findByText(comment.body),
     ).toBeVisible();
     await expect(canvas.queryByText("de outro projeto")).toBeNull();
+  },
+};
+
+const pinned = {
+  ...revisionDoc,
+  parts: [
+    ...revisionDoc.parts,
+    {
+      name: "Trompete",
+      instrument: "trompete" as const,
+      svg: [{
+        path: "fixture-trompete.svg",
+        url: `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="180"><rect width="400" height="180" fill="white"/><text x="20" y="80">Partitura de exemplo — Trompete</text></svg>')}`,
+      }],
+      midi: revisionDoc.midi,
+    },
+  ],
+};
+const latest = {
+  ...pinned,
+  id: "revision-3",
+  revisionNumber: 3,
+  uploadedAt: Timestamp.fromDate(new Date("2026-02-08T12:00:00Z")),
+  uploadedBy: "reviewer",
+  kind: "reformat" as const,
+};
+const first = {
+  ...revisionDoc,
+  id: "revision-1",
+  revisionNumber: 1,
+  uploadedAt: Timestamp.fromDate(new Date("2026-01-25T12:00:00Z")),
+};
+
+export const VersionHistory: Story = {
+  args: {
+    services: {
+      ...services,
+      getScore: () => Promise.resolve({ ...scoreDoc, latestRevisionId: latest.id }),
+      getScoreRevision: () => Promise.resolve(pinned),
+      getScoreRevisions: () => Promise.resolve([latest, pinned, first]),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const preview = await canvas.findByRole("region", { name: "Prévia da partitura" });
+    const history = await canvas.findByRole("region", { name: "Histórico de versões" });
+    const comments = await canvas.findByRole("heading", { name: /Comentários/ });
+    await expect(preview.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(comments.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(canvas.getByText(/Versão #2 fixada em/)).toBeVisible();
+    await userEvent.click(within(preview).getByRole("tab", { name: /Flauta/ }));
+    await expect(within(preview).getByRole("tab", { name: /Flauta/ })).toHaveAttribute("aria-selected", "true");
+
+    const [newest, pinnedRow, oldest] = await within(history).findAllByRole("link");
+    await expect(newest).toHaveTextContent(/Versão #3.*08\/02\/2026.*Bruno Santos.*Mais recente/);
+    await expect(pinnedRow).toHaveTextContent(/Versão #2.*Fixada neste caderninho/);
+    await expect(pinnedRow).not.toHaveTextContent("Mais recente");
+    await expect(oldest).toHaveTextContent("Versão #1");
+    await userEvent.click(oldest);
+    await expect(await canvas.findByText("/partituras/fixture-score/versoes/revision-1")).toBeVisible();
+    await userEvent.click(canvas.getByRole("link", { name: "Voltar à história" }));
+    await expect(await canvas.findByText(/Versão #2 fixada em/)).toBeVisible();
+  },
+};
+
+export const NoVersionHistory: Story = {
+  args: {
+    services: { ...services, getScoreRevisions: () => Promise.resolve([revisionDoc]) },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Ainda não há versões anteriores.")).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "Prévia da partitura" })).toBeVisible();
+  },
+};
+
+export const HistoryLoading: Story = {
+  args: {
+    services: { ...services, getScoreRevisions: () => pending() },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("status", { name: "Carregando versões" })).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "Prévia da partitura" })).toBeVisible();
+  },
+};
+
+export const HistoryUnavailable: Story = {
+  args: {
+    services: {
+      ...services,
+      getScoreRevisions: () => Promise.reject(new Error("Indisponível")),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("Não foi possível carregar o histórico de versões.");
+    await expect(canvas.getByRole("region", { name: "Prévia da partitura" })).toBeVisible();
   },
 };
 
@@ -95,12 +196,14 @@ export const MissingEntry: Story = {
 };
 
 export const AccessDenied: Story = {
-  args: { role: undefined, currentUser: null },
-  play: async ({ canvasElement }) => {
+  args: { role: undefined, currentUser: null, services: { ...services, getScoreRevisions: fn(services.getScoreRevisions) } },
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(
       await canvas.findByText(/não é membro deste projeto/),
     ).toBeVisible();
+    await expect(canvas.queryByRole("region", { name: "Histórico de versões" })).toBeNull();
+    await expect(args.services.getScoreRevisions).not.toHaveBeenCalled();
   },
 };
 

@@ -903,15 +903,24 @@ export function EnviarPageView(props: EnviarPageViewProps) {
   }, [state.step]);
   const status = statusText(state);
   const reformat = props.context.mode === "reformat";
-  useDocumentTitle(reformat ? "Reformatar" : "Enviar partitura", state.checks?.resolved.projectTitle);
+  const pageTitle = reformat ? "Reformatar" : "Enviar partitura";
+  const scoreTitle = state.metadata.title.trim();
+  const composer = state.metadata.composer.trim();
+  useDocumentTitle(pageTitle, state.checks?.resolved.projectTitle);
   return (
     <Page className="enviar-page">
       <ProjectBreadcrumb
         member={signedIn}
         project={{ id: props.context.projectId, title: state.checks?.resolved.projectTitle }}
-        current={reformat ? "Reformatar" : "Enviar partitura"}
+        current={pageTitle}
       />
-      <h1>{reformat ? `Reformatar ${state.metadata.title || "partitura"}` : "Enviar partitura"}</h1>
+      <h1>{pageTitle}</h1>
+      {state.step !== "arquivo" && (
+        <div className="enviar-score-identity" role="group" aria-label="Dados da partitura">
+          <strong>{scoreTitle || "Título não informado"}</strong>
+          {composer && <p>{composer}</p>}
+        </div>
+      )}
       {reformat && (
         <p>As correções manuais são reaplicadas quando as indicações são reconhecidas na nova versão.</p>
       )}
