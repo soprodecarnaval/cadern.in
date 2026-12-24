@@ -19,7 +19,7 @@ export function toDisplayParts(parts: readonly PartData[]): ScoreDisplayPart[] {
     if (!part.legacyTrumpet?.svg.length) {return [shown];}
     return [shown, {
       name: `${part.name} (pirata antigo)`,
-      label: `${labels.get(part)} (pirata antigo)`,
+      label: `${labels.get(part) ?? part.name} (pirata antigo)`,
       instrument: part.instrument,
       ...displayFiles(part.legacyTrumpet),
     }];
