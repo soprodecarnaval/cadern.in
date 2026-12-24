@@ -23,10 +23,11 @@ export function toScoreRevisionViewModel(
     mscz: revision.mscz.url,
     metajson: revision.metajson.url,
     midi: revision.midi.url,
-    parts: revision.parts.map(({ name, instrument, legacyTrumpet, ...files }) => ({
+    parts: revision.parts.map(({ name, instrument, fingeringNotation, legacyTrumpet, ...files }) => ({
       name,
       instrument,
       ...partFiles(files),
+      ...(fingeringNotation ? { fingeringNotation } : {}),
       ...(legacyTrumpet ? { legacyTrumpet: { ...partFiles(legacyTrumpet), origin: legacyTrumpet.origin } } : {}),
     })),
     ...(revision.arrangement ? { arrangementSvg: revision.arrangement.svg.map(({ url }) => url) } : {}),
