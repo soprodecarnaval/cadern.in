@@ -1,10 +1,12 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { setGlobalOptions } from "firebase-functions";
-import { error } from "firebase-functions/logger";
+import { error, info } from "firebase-functions/logger";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { sendAuthActionEmail } from "./authEmail";
+import { catalogIncludes, joinCalls, rebuildCatalog } from "./catalogStorage";
 import { deliverInvitationEmail } from "./invitationEmail";
 import { transferProjectOwnershipHandler } from "./projectAdministration";
 import {
@@ -12,6 +14,10 @@ import {
   inviteProjectMemberHandler,
 } from "./projectInvitations";
 import { transactionalMailer, transactionalSmtp } from "./transactionalSmtp";
+import {
+  projectChangesCatalog,
+  scoreChangesCatalog,
+} from "./publishedCatalog";
 import {
   onProjectWritten,
   onScoreWritten,
@@ -104,5 +110,55 @@ export const syncPublishedScoresOnProject = onDocumentWritten(
   async (event) => {
     await onProjectWritten(getFirestore(), event.params.projectId,
       event.data?.before.data(), event.data?.after.data());
+  },
+);
+
+// The published catalog the web app downloads (task 037). Publishing one
+// songbook writes a marker on each of its scores, so one instance takes all
+// the events and joins those that arrive together into one rebuild.
+const catalogTrigger = {
+  maxInstances: 1,
+  concurrency: 80,
+  memory: "512MiB",
+  timeoutSeconds: 120,
+  retry: true,
+} as const;
+const CATALOG_JOIN_MS = 10_000;
+// Every retry rereads the scores: stop when failures persist. The next change
+// or deploy rebuilds everything anyway.
+const CATALOG_RETRY_MS = 60 * 60 * 1000;
+
+const joinedRebuild = joinCalls(CATALOG_JOIN_MS, async () => {
+  const { catalog, bytes } = await rebuildCatalog(
+    getFirestore(), getStorage().bucket());
+  info("Published catalog rebuilt", { scores: catalog.scores.length, bytes });
+});
+
+const updateCatalog = async (time: string) => {
+  const writtenAt = Date.parse(time);
+  if (Date.now() - writtenAt > CATALOG_RETRY_MS) {
+    error("Published catalog is out of date; run rebuild:catalog", { time });
+    return;
+  }
+  if (!await catalogIncludes(getStorage().bucket(), writtenAt)) {
+    await joinedRebuild();
+  }
+};
+
+export const updateCatalogOnScore = onDocumentWritten(
+  { ...catalogTrigger, document: "scores/{scoreId}" },
+  async ({ data, time }) => {
+    if (scoreChangesCatalog(data?.before.data(), data?.after.data())) {
+      await updateCatalog(time);
+    }
+  },
+);
+
+export const updateCatalogOnProject = onDocumentWritten(
+  { ...catalogTrigger, document: "projects/{projectId}" },
+  async ({ data, time }) => {
+    if (projectChangesCatalog(data?.before.data(), data?.after.data())) {
+      await updateCatalog(time);
+    }
   },
 );
