@@ -68,15 +68,26 @@ v1 do caderninho: base registrada na primeira conversão
   piratas no `.mscz` baixável. Para partituras de outro projeto, seguir o fluxo
   de reformatação existente, que usa a cópia da partitura no projeto de destino.
 - **Trompete:** a parte por posição fica em **Trompete**, o instrumento padrão.
-  **Trompete (pirata antigo)** aparece como opção adicional no leitor do
-  caderninho convertido e usa a parte da base exatamente como estava, inclusive
-  se não contiver digitação de pistos. Não é um instrumento selecionável no
-  envio comum. **Duplicar** conserva as partes padrão e não leva a variante
-  antiga nem a base de conversão.
+  **Trompete (pirata antigo)** aparece como opção adicional no leitor e como
+  aba nas páginas da partitura e usa a parte da base exatamente como estava,
+  inclusive se não contiver digitação de pistos. Não é um instrumento
+  selecionável no envio comum. Vale para qualquer caderninho que fixe a versão
+  convertida, mesmo se a conversão foi feita em outro. **Duplicar** mantém a
+  variante antiga, que vem com as versões fixadas, mas não leva a base de
+  conversão. (Decisão de 2026-12-24; antes, só o caderninho que fez a conversão
+  mostrava a variante.)
+- **Versões seguintes:** **Reformatar** uma versão convertida leva adiante o
+  pirata antigo de cada trompete (pareado pelo nome da parte) e
+  `positionConversion`, também em reformatações sucessivas e na cópia de uma
+  partitura de outro projeto. A versão grava `reformatOf`, para uma nova
+  conversão não a confundir com a saída de uma execução interrompida. Se a
+  reformatação volta para pistos ou para a digitação do arquivo, nada é levado:
+  a música volta a contar como não convertida. **Enviar nova versão** não leva
+  o pirata antigo, porque a música pode ter mudado.
 - **Impressão:** para Trompete, escolher o **Verso das páginas** em
   **Configurações de PDF e impressão**: **Página de número** ou **Pirata
-  antigo**. A escolha fica salva na versão do caderninho e só vale depois da
-  conversão. **Pirata antigo** gera um PDF de frente e verso mesmo se a página
+  antigo**. A escolha fica salva na versão do caderninho e só vale quando
+  alguma música fixada tem o pirata antigo. **Pirata antigo** gera um PDF de frente e verso mesmo se a página
   de número no verso estiver desativada: partitura por posição na frente, parte
   correspondente da base atrás, no lugar da página de número. Vale para o PDF
   do leitor e para **Imprimir teste**. Não oferecer um PDF avulso de
@@ -150,8 +161,8 @@ Imprimir teste                          Configurações de PDF e impressão
    da conversão, fora do catálogo global de instrumentos. O leitor público não
    pode depender da leitura do documento de uma versão histórica privada:
    disponibilizar a referência aos artefatos antigos junto ao resultado
-   publicado. Só o caderninho convertido habilita a variante; uma duplicação
-   que reutiliza as mesmas fixações não a habilita. Guardar o verso junto da
+   publicado. A versão fixada habilita a variante, em qualquer caderninho.
+   Guardar o verso junto da
    parte convertida, com o ID do caderninho e da base que o originaram. Não
    parear frente e verso pelo nome visível nem pela posição na lista. Se a
    origem antiga não identificar uma parte sem ambiguidade, relatar no
@@ -198,8 +209,8 @@ ambíguo. A suíte Vitest completa passou: 856 testes em 107 arquivos.
 A ação na administração, a gravação, o leitor e o PDF de transição estão
 integrados. O carregamento de uma nova versão preserva a publicação e a
 base da conversão; o envio reaproveita, sem renderizar de novo, os arquivos
-das partes fora do escopo e do arranjo. A duplicação comum não leva a base e
-o leitor e a impressão só mostram o pirata antigo do próprio caderninho.
+das partes fora do escopo e do arranjo. A duplicação comum não leva a base
+(na época, o leitor e a impressão só mostravam o pirata antigo do próprio caderninho).
 
 - Em um ensaio Chromium com Firebase isolado (`demo-cadernin`), uma conversão
   e uma repetição a partir da mesma base confirmaram publicação, preservação

@@ -4,7 +4,7 @@ import { songbook } from "../../../../../.storybook/fixtures/screens";
 import { songbookItems } from "../../../../../.storybook/fixtures/components";
 import { SongbookPrintDialog } from "./SongbookPrintDialog";
 
-const origin = { songbookId: songbook.id, baseRevisionId: "v1" };
+const origin = { songbookId: "another-book", baseRevisionId: "v1" };
 const items = songbookItems([{ title: "Marcha", instruments: ["trompete"], pages: 2 }]).map((item) => {
   if (item.type !== "score") {return item;}
   const revision = item.score.latestRevision;
@@ -20,7 +20,7 @@ const meta = {
     onHide: fn(),
     source: {
       revision: {
-        covers: {}, fingeringBaseRevisionId: origin.baseRevisionId,
+        covers: {},
         print: { fallbacks: [], backSheetPageNumber: false, antiAssedioPages: false },
       },
       items,
@@ -35,7 +35,7 @@ export const BlankBack: Story = {
   args: {
     source: {
       revision: {
-        covers: {}, fingeringBaseRevisionId: origin.baseRevisionId,
+        covers: {},
         print: { fallbacks: [], backSheetPageNumber: false, antiAssedioPages: false, trumpetBack: "legacy" },
       },
       items,
@@ -61,11 +61,17 @@ export const NumberPageBack: Story = {
   },
 };
 
-export const OrdinaryDuplicate: Story = {
-  args: { source: { revision: { covers: {} }, items } },
+/** Set to the old pirata, but no song has one: the trumpet prints as usual. */
+export const NoOldPirata: Story = {
+  args: {
+    source: {
+      revision: { covers: {}, print: { fallbacks: [], backSheetPageNumber: false, antiAssedioPages: false, trumpetBack: "legacy" } },
+      items: songbookItems([{ title: "Marcha", instruments: ["trompete"] }]),
+    },
+  },
   play: async () => {
     const dialog = within(await within(document.body).findByRole("dialog"));
-    await expect(await dialog.findByRole("checkbox", { name: "Trompete" })).toBeInTheDocument();
-    await expect(dialog.queryByRole("checkbox", { name: "Pirata antigo no verso" })).toBeNull();
+    await userEvent.click(await dialog.findByRole("checkbox", { name: "Trompete" }));
+    await expect(dialog.queryByText(/pirata antigo no verso/)).toBeNull();
   },
 };

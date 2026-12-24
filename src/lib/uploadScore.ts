@@ -38,7 +38,7 @@ export async function uploadScore(
     compressText?: boolean;
   } = {},
 ): Promise<ScoreIdentity> {
-  const { onProgress, stampMscz, kind, positionConversion, compressText } = options;
+  const { onProgress, stampMscz, kind, positionConversion = parsed.positionConversion, compressText } = options;
   const scoreId = target.scoreId;
   const metadata = {
     title: parsed.title,
@@ -159,6 +159,7 @@ export async function uploadScore(
       } : {}),
       notes: "",
       ...(kind === "reformat" ? { kind } : {}),
+      ...(parsed.reformatOf ? { reformatOf: parsed.reformatOf } : {}),
       ...(positionConversion ? { positionConversion } : {}),
     });
   } catch (error) {
