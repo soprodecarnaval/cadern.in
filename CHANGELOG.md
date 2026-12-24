@@ -2,13 +2,37 @@
 
 Mudanças do cadern.in publicadas em produção, da mais recente para a mais antiga.
 
-## Próxima versão
+## 2026-12-24
 
 ### Acervo
 
 - A busca da página inicial e do **Montar** carrega o acervo de um arquivo
   único, em vez de mais de mil consultas ao banco por página. Publicar ou
   despublicar pode levar até 2 minutos para aparecer na busca.
+  ([#559](https://github.com/soprodecarnaval/cadern.in/pull/559))
+
+### Novo pirata por posição
+
+- Partituras convertidas mostram a aba **Trompete (pirata antigo)** também na
+  página da partitura. O leitor e o PDF frente e verso aceitam o pirata antigo
+  em qualquer caderninho que use a versão convertida.
+  ([#561](https://github.com/soprodecarnaval/cadern.in/pull/561))
+- Reformatar uma partitura convertida mantém o pirata antigo.
+  ([#561](https://github.com/soprodecarnaval/cadern.in/pull/561))
+- Cada parte de metal guarda qual pirata usa. O banner e a conversão
+  consideram só as partes no pirata antigo ou não identificadas, e trompetes
+  sem pirata não são mais convertidos: para acrescentar posições, use
+  **Reformatar**. ([#562](https://github.com/soprodecarnaval/cadern.in/pull/562))
+
+### Partituras
+
+- Em um caderninho, a página da partitura mostra o **Histórico de versões**,
+  com etiquetas para a mais recente e a fixada no caderninho. Abrir outra
+  versão não muda a que está fixada.
+  ([#563](https://github.com/soprodecarnaval/cadern.in/pull/563))
+- No envio, o título e o compositor aparecem acima das etapas e acompanham as
+  mudanças feitas em **Dados**.
+  ([#563](https://github.com/soprodecarnaval/cadern.in/pull/563))
 
 ## 2026-12-21
 
