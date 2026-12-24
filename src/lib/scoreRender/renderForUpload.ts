@@ -10,7 +10,9 @@ import type { Instrument } from "../../../types/instrument";
 import { METAJSON_VERSION, type Metajson } from "../../../types/metajson";
 import type { Warning as AppWarning } from "../../result";
 import type { MusicXmlExport, Part, PartCatalog, RendererInfo, PartPlayback, ScoreLibrary, ScoreSession, SheetLayoutResult, Warning } from "../browserScore/types";
-import { guessInstrument, pirataInstrument } from "../instruments";
+import { chosenFamily, guessInstrument, pirataInstrument } from "../instruments";
+import { readFingerings } from "../fingeringNotation";
+import { fileNotation } from "../msczFingerings";
 import { packageMscx, readMsczIdentityBytes } from "../msczIdentity";
 import { buildPartBasenames, safeFilename } from "../partFiles";
 import type { ParsedArrangement, ParsedPart, ParsedPlayback, ParsedScore } from "../parseUploadedFiles";
@@ -81,6 +83,8 @@ export function correctedMusicXml(
   }
   return codec.serialize(document);
 }
+
+const savedNotation = ({ fingeringNotation }: PartData) => fingeringNotation ? { fingeringNotation } : {};
 
 /** What the user chose for one part of the score; parts not listed are not uploaded. */
 export type PartChoice = {
@@ -246,7 +250,7 @@ export async function renderForUpload(
           const fingered =
             !!settings?.fingering &&
             (formatting.fingering.enabled === "byInstrument" || formatting.fingering.enabled);
-          return { part, choice, instrument: pirataInstrument(choice.instrument, fingered) };
+          return { part, choice, instrument: pirataInstrument(choice.instrument, fingered), notation: fingered ? formatting.fingering.notation : "none" as const };
         })
         .sort(comparePartsByInstrument);
 
@@ -264,7 +268,11 @@ export async function renderForUpload(
       const reportParts: PartRenderReport[] = [];
       const metajsonParts: Metajson["parts"] = [];
 
-      for (const [index, { part, choice, instrument }] of chosen.entries()) {
+      // Pages that keep the file's own fingerings have whatever notation the arranger wrote.
+      const fileFingerings = chosen.some(({ notation }) => notation === "file")
+        ? readFingerings(fileName.toLowerCase().endsWith(".mscx") ? packageMscx(bytes) : bytes) : [];
+
+      for (const [index, { part, choice, instrument, notation }] of chosen.entries()) {
         const name = choice.name?.trim() || part.name;
         onProgress?.({ step: "render", done: index, total: chosen.length, part: name });
         const basename = basenames.get(part.id)!;
@@ -275,7 +283,7 @@ export async function renderForUpload(
           : undefined;
         if (untouched) {
           const copied = linkPart(linked, basename, untouched);
-          parts.push({ name, basename, instrument: untouched.instrument, ...copied.part, ...(legacyTrumpet ? { legacyTrumpet } : {}) });
+          parts.push({ name, basename, instrument: untouched.instrument, ...copied.part, ...savedNotation(untouched), ...(legacyTrumpet ? { legacyTrumpet } : {}) });
           metajsonParts.push({ name, instrument: untouched.instrument, ...copied.metajson });
           continue;
         }
@@ -323,6 +331,8 @@ export async function renderForUpload(
         if (savedMidi) {linkFile(linked, savedMidi, midiKey);} else {fileMap.set(midiKey, new File([midi.midi!], `${basename}.midi`, { type: "audio/midi" }));}
         const uploadedPart: ParsedPart = { name, basename, instrument, svg, midi: midiKey };
         uploadedPart.playback = savePlayback(fileMap, basename, playback);
+        const fingeringNotation = notation === "file" ? fileNotation({ name: part.name, instrument }, fileFingerings) : notation;
+        if (fingeringNotation && chosenFamily(instrument)) {uploadedPart.fingeringNotation = fingeringNotation;}
         if (legacyTrumpet) {uploadedPart.legacyTrumpet = legacyTrumpet;}
         parts.push(uploadedPart);
         metajsonParts.push({ name, instrument, svg: svgNames, midi: savedMidi?.path ?? `${basename}.midi` });
@@ -341,7 +351,7 @@ export async function renderForUpload(
       for (const { id, original } of kept) {
         const basename = basenames.get(id)!;
         const copied = linkPart(linked, basename, original);
-        parts.push({ name: original.name, basename, instrument: original.instrument, ...copied.part });
+        parts.push({ name: original.name, basename, instrument: original.instrument, ...copied.part, ...savedNotation(original) });
         metajsonParts.push({ name: original.name, instrument: original.instrument, ...copied.metajson });
       }
       if (kept.length) {

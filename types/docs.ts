@@ -21,9 +21,13 @@ const zFingeringOrigin = z.object({ songbookId: z.string(), baseRevisionId: z.st
 export type FingeringOrigin = z.infer<typeof zFingeringOrigin>;
 const zPositionConversion = zFingeringOrigin.extend({ sourceRevisionId: z.string() });
 export type PositionConversion = z.infer<typeof zPositionConversion>;
+const zFingeringNotation = z.enum(["valves", "positions", "none"]);
+export type FingeringNotation = z.infer<typeof zFingeringNotation>;
 export const zPartData = zPartFiles.extend({
   name: z.string(),
   instrument: zInstrument,
+  /** The pirata on a brass part's pages: valves is the old one (029). Absent when it isn't known. */
+  fingeringNotation: zFingeringNotation.optional(),
   /** Original trumpet pages from a songbook's first conversion base. */
   legacyTrumpet: zPartFiles.extend({ origin: zFingeringOrigin }).optional(),
 });

@@ -44,6 +44,16 @@ describe("pirataStatus", () => {
     expect(pirataStatus({ fingeringBaseRevisionId: "v1" }, items)).toEqual({ kind: "pending", converted: true, titles: ["Nova"] });
   });
 
+  it("goes by the pirata each part was saved with", () => {
+    const saved = (fingeringNotation?: "valves" | "positions" | "none") =>
+      pinned(["trompete pirata"], { parts: [{ name: "Trompete", instrument: "trompete pirata", svg: [], midi: "", fingeringNotation }] });
+    const uploaded = song("Nova", saved("positions"));
+    expect(pirataStatus({}, [uploaded, song("Antiga", saved("valves")), song("Sem marca", saved())]))
+      .toEqual({ kind: "pending", converted: false, titles: ["Antiga", "Sem marca"] });
+    expect(pirataStatus({}, [uploaded])).toEqual({ kind: "converted", songs: 0 });
+    expect(pirataStatus({}, [song("Lisa", saved("none"))])).toEqual({ kind: "none" });
+  });
+
   it("has nothing to show for a songbook without valve parts", () => {
     expect(pirataStatus({}, [song("Choro", pinned(["sax alto", "trombone pirata"]))])).toEqual({ kind: "none" });
   });

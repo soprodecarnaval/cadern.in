@@ -2,24 +2,14 @@ import type { ScoreRevisionDoc } from "../../types/docs";
 import type { WithId } from "./db";
 import { chosenFamily } from "./instruments";
 import type { ParsedScore } from "./parseUploadedFiles";
-import { resolvePartFormatting } from "./scoreRender/profile";
-import type { RenderReport } from "./scoreRender/renderForUpload";
 
-type Rendered = {
-  parsed: ParsedScore;
-  report: Pick<RenderReport, "profile"> & { parts: Pick<RenderReport["parts"][number], "ordinal" | "name" | "instrument">[] };
-};
-
-/** Whether the valve fingerings, if any, are all drawn in another notation than positions. */
-function leftPositions({ profile, parts }: Rendered["report"]): boolean {
-  const notations = parts.flatMap(({ ordinal, name, instrument }) => {
+/** Whether the valve parts that have a pirata are all on another than the new one. */
+function leftPositions(parts: ParsedScore["parts"]): boolean {
+  const fingered = parts.filter(({ instrument, fingeringNotation }) => {
     const family = chosenFamily(instrument);
-    if (!family || family === "trombone") {return [];}
-    const { fingering } = resolvePartFormatting(profile, { ordinal, name });
-    const fingered = fingering.enabled === true || (fingering.enabled === "byInstrument" && instrument !== "trompete");
-    return fingered ? [fingering.notation] : [];
+    return family && family !== "trombone" && fingeringNotation !== "none";
   });
-  return notations.length > 0 && notations.every((notation) => notation !== "positions");
+  return fingered.length > 0 && fingered.every(({ fingeringNotation }) => fingeringNotation !== "positions");
 }
 
 /**
@@ -27,9 +17,9 @@ function leftPositions({ profile, parts }: Rendered["report"]): boolean {
  * pages and the marker. Without them the song would read as unconverted, and converting it again
  * would save the new pirata as the old one. A reformat back to valve fingerings is unconverted.
  */
-export function withBaseConversion({ parsed, report }: Rendered, base: Pick<WithId<ScoreRevisionDoc>, "id" | "parts" | "positionConversion">): ParsedScore {
+export function withBaseConversion(parsed: ParsedScore, base: Pick<WithId<ScoreRevisionDoc>, "id" | "parts" | "positionConversion">): ParsedScore {
   const reformat = { ...parsed, reformatOf: base.id };
-  if (leftPositions(report)) {return reformat;}
+  if (leftPositions(parsed.parts)) {return reformat;}
   return {
     ...reformat,
     parts: parsed.parts.map((part) => {

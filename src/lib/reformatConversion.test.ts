@@ -11,14 +11,9 @@ const saved = (name: string, instrument: PartData["instrument"], extra: Partial<
   ({ name, instrument, svg: [file("page.svg")], midi: file("part.midi"), ...extra });
 const base = (parts: PartData[], extra: Partial<ScoreRevisionDoc> = {}) =>
   ({ id: "v4", parts, positionConversion, ...extra }) as WithId<ScoreRevisionDoc>;
-const drawn = (name: string, instrument: ParsedPart["instrument"]): ParsedPart => ({ name, instrument, basename: name, svg: ["new.svg"], midi: "new.midi" });
-const rendered = (parts: ParsedPart[], notation?: "positions" | "valves" | "file") => ({
-  parsed: { parts } as ParsedScore,
-  report: {
-    profile: { profileVersion: 1 as const, ...(notation ? { fingering: { notation } } : {}) },
-    parts: parts.map(({ name, instrument }, index) => ({ name, instrument, ordinal: index + 1 })),
-  },
-});
+const drawn = (name: string, instrument: ParsedPart["instrument"], fingeringNotation: ParsedPart["fingeringNotation"] = "positions"): ParsedPart =>
+  ({ name, instrument, basename: name, svg: ["new.svg"], midi: "new.midi", fingeringNotation });
+const rendered = (parts: ParsedPart[]) => ({ parts }) as ParsedScore;
 
 describe("withBaseConversion", () => {
   it("keeps the old trumpet page and the conversion marker on a reformat", () => {
@@ -39,9 +34,9 @@ describe("withBaseConversion", () => {
     expect(plain).not.toHaveProperty("positionConversion");
   });
 
-  it.each(["valves", "file"] as const)("carries nothing when the reformat goes back to %s fingerings", (notation) => {
+  it.each(["valves", undefined] as const)("carries nothing when the reformat goes back to other fingerings (%s)", (notation) => {
     const result = withBaseConversion(
-      rendered([drawn("Trompete", "trompete pirata")], notation), base([saved("Trompete", "trompete pirata", { legacyTrumpet })]));
+      rendered([{ ...drawn("Trompete", "trompete pirata"), fingeringNotation: notation }]), base([saved("Trompete", "trompete pirata", { legacyTrumpet })]));
     expect(result).not.toHaveProperty("positionConversion");
     expect(result.parts[0].legacyTrumpet).toBeUndefined();
   });

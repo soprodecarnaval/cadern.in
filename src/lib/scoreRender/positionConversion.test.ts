@@ -36,6 +36,18 @@ describe("positionConversionParts", () => {
     expect(resolvePartFormatting(result.profile, { name: "Bombardino", ordinal: 4 }).fingering.enabled).toBe(false);
   });
 
+  it("keeps parts already on positions or without a pirata, and never saves them as the old one", () => {
+    const parts = [
+      { ...part("Trompete 1", "trompete pirata"), fingeringNotation: "positions" as const },
+      { ...part("Trompete 2", "trompete"), fingeringNotation: "none" as const },
+      { ...part("Trompete 3", "trompete pirata"), fingeringNotation: "valves" as const },
+    ];
+    const catalog = parts.map(({ name }, index) => ({ name, ordinal: index + 1 }));
+    const result = positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE);
+    expect([...result.untouched.values()]).toEqual([parts[0], parts[1]]);
+    expect([...result.legacyTrumpets]).toEqual([[3, parts[2]]]);
+  });
+
   it("can distinguish a trombone saved with valve fingerings from a slide part", () => {
     const parts = [part("Pistos", "trombone pirata"), part("Vara", "trombone pirata")];
     const catalog = parts.map(({ name }, index) => ({ name, ordinal: index + 1 }));

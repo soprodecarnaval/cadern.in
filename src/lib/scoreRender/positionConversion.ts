@@ -104,6 +104,8 @@ export function positionConversionParts(
   /** The saved part each converted catalog part redraws. */
   const converted = new Map<number, PartData>();
   const converts = (original: PartData, part?: CatalogPart, instrument = storedInstrument(original)) => {
+    // Already on positions, or without a pirata: there is no old one to convert or to keep.
+    if (original.fingeringNotation === "positions" || original.fingeringNotation === "none") {return false;}
     const family = chosenFamily(instrument);
     const { fingering } = resolvePartFormatting(profile, part ?? { name: original.name, ordinal: -1 });
     const off = fingering.enabled === false ||
@@ -119,7 +121,7 @@ export function positionConversionParts(
   for (const [index, original] of stored.entries()) {
     const part = pairs.get(index);
     const filed = storedInstrument(original);
-    // Every trumpet in the file is taken as an old pirata: old uploads saved many as plain "pete".
+    // A trumpet whose notation is unknown is taken as an old pirata: old uploads saved many as plain "pete".
     const instrument = filed === "trompete" && part ? "trompete pirata" : filed;
     const family = chosenFamily(instrument);
     const convert = converts(original, part, instrument);

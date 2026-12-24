@@ -130,6 +130,7 @@ export async function uploadScore(
       ),
       midi: storageFiles.get(part.midi) ?? missing(part.midi),
       ...(part.playback ? { playback: playbackFiles(part.playback) } : {}),
+      ...(part.fingeringNotation ? { fingeringNotation: part.fingeringNotation } : {}),
       ...(part.legacyTrumpet ? { legacyTrumpet: part.legacyTrumpet } : {}),
     }));
 
