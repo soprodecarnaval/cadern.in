@@ -81,11 +81,15 @@ const storedInstrument = ({ name, instrument }: Pick<PartData, "name" | "instrum
  * exports saved a plain copy next to a pirata trumpet or trombone ("pete" and "pete pirata"); the
  * plain copy is left out when it is the pirata's namesake or has no part of its own in the file, and
  * so is a second name saved for an instrument whose part is already paired.
+ *
+ * With `sameMusic`, a trumpet in valves beside one in positions with the same notes is that one's
+ * old pirata: the positions page stays as saved and carries it, instead of both being in positions.
  */
 export function positionConversionParts(
   saved: readonly PartData[],
   catalog: readonly CatalogPart[],
   storedProfile: FormattingProfile,
+  sameMusic: (ordinal: number, otherOrdinal: number) => boolean = () => false,
 ) {
   const pirataOf = (part: PartData) => saved.filter((other) =>
     (part.instrument === "trompete" || part.instrument === "trombone") &&
@@ -118,7 +122,26 @@ export function positionConversionParts(
   // Piratas first: the plain copy beside a pirata is the one left out.
   const pairs = matchStoredParts(stored, catalog,
     (index) => converts(stored[index]) || storedInstrument(stored[index]).endsWith(" pirata"));
+  const trumpets = (notation: PartData["fingeringNotation"]) => stored.flatMap((original, index) => {
+    const part = pairs.get(index);
+    return part && chosenFamily(original.instrument) === "trumpet" && original.fingeringNotation === notation ? [{ original, part }] : [];
+  });
+  /** Only one-to-one twins: with a third trumpet on the same notes, which one goes with which is a guess. */
+  const oldPages = new Set<PartData>();
+  const twinsOf = (part: CatalogPart, notation: "valves" | "positions") =>
+    trumpets(notation).filter((other) => sameMusic(part.ordinal, other.part.ordinal));
+  for (const { original, part } of trumpets("valves")) {
+    if (!converts(original, part)) {continue;}
+    const twins = twinsOf(part, "positions");
+    if (twins.length !== 1 || twinsOf(twins[0].part, "valves").length !== 1) {continue;}
+    legacyTrumpets.set(twins[0].part.ordinal, original);
+    oldPages.add(original);
+  }
   for (const [index, original] of stored.entries()) {
+    if (oldPages.has(original)) {
+      dropped.push(original);
+      continue;
+    }
     const part = pairs.get(index);
     const filed = storedInstrument(original);
     // A trumpet whose notation is unknown is taken as an old pirata: old uploads saved many as plain "pete".

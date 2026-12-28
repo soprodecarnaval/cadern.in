@@ -167,4 +167,42 @@ describe("positionConversionParts", () => {
     expect(() => positionConversionParts(parts, catalog, DEFAULT_FORMATTING_PROFILE))
       .toThrow("Não foi possível identificar a parte “pete pirata” sem ambiguidade.");
   });
+
+  describe("with a trumpet in each pirata", () => {
+    const saved = (name: string, instrument: PartData["instrument"], fingeringNotation: PartData["fingeringNotation"]) =>
+      ({ ...part(name, instrument), fingeringNotation });
+    // "Allah-Lá-Ô": both sent through the website, only one of them set to valves.
+    const valves = saved("Bb", "trompete pirata", "valves");
+    const positions = saved("Bb - Pirata", "trompete pirata", "positions");
+    const tuba = saved("Tuba", "tuba", "positions");
+    const catalogOf = (parts: readonly PartData[]) => parts.map(({ name }, index) => ({ name, ordinal: index + 1 }));
+
+    it("keeps the positions page, with the valves page of the same notes as its old pirata", () => {
+      for (const parts of [[valves, positions, tuba], [positions, valves, tuba]]) {
+        const ordinal = parts.indexOf(positions) + 1;
+        const result = positionConversionParts(parts, catalogOf(parts), DEFAULT_FORMATTING_PROFILE, (a, b) => a !== b);
+        expect([...result.legacyTrumpets]).toEqual([[ordinal, valves]]);
+        expect(result.untouched.get(ordinal)).toBe(positions);
+        expect(result.dropped).toEqual([valves]);
+        expect(result.converted.size).toBe(0);
+        expect(result.choices.map(({ name }) => name)).toEqual(["Bb - Pirata", "Tuba"]);
+      }
+    });
+
+    it("converts the valves trumpet on its own when the notes differ", () => {
+      const parts = [valves, positions];
+      const result = positionConversionParts(parts, catalogOf(parts), DEFAULT_FORMATTING_PROFILE, () => false);
+      expect([...result.legacyTrumpets]).toEqual([[1, valves]]);
+      expect([...result.converted]).toEqual([[1, valves]]);
+      expect([...result.untouched]).toEqual([[2, positions]]);
+      expect(result.dropped).toEqual([]);
+    });
+
+    it("merges nothing when a third trumpet has the same notes", () => {
+      const parts = [valves, positions, saved("Trompete 3", "trompete pirata", "valves")];
+      const result = positionConversionParts(parts, catalogOf(parts), DEFAULT_FORMATTING_PROFILE, (a, b) => a !== b);
+      expect(result.dropped).toEqual([]);
+      expect([...result.converted.keys()]).toEqual([1, 3]);
+    });
+  });
 });
