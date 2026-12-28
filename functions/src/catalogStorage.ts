@@ -2,9 +2,17 @@ import { gzipSync } from "node:zlib";
 import type { DocumentSnapshot, Firestore } from "firebase-admin/firestore";
 import type { getStorage } from "firebase-admin/storage";
 import { CATALOG_PATH, CATALOG_VERSION, type Catalog } from "./catalogFormat";
+import { inDocumentIdOrder, PUBLISHED_REVISION_FIELD } from "./catalogLineage";
 import { buildCatalog, type StoredDoc } from "./publishedCatalog";
 
 type Bucket = ReturnType<ReturnType<typeof getStorage>["bucket"]>;
+
+type CatalogReads = {
+  projects: number;
+  publishedScores: number;
+  ancestors: number;
+  revisions: number;
+};
 
 // Browsers may show a catalog this old after a rebuild.
 const CACHE_SECONDS = 60;
@@ -78,30 +86,46 @@ async function readCatalog(
  * @param {Firestore} db The database.
  * @param {Bucket} bucket The app's bucket.
  * @param {object} options `full` rereads every revision; `dryRun` only builds.
- * @return {Promise<object>} The catalog and its compressed size.
+ * @return {Promise<object>} The catalog, compressed size and document counts.
  */
 export async function rebuildCatalog(
   db: Firestore,
   bucket: Bucket,
   options: { full?: boolean; dryRun?: boolean } = {},
-): Promise<{ catalog: Catalog; bytes: number }> {
+): Promise<{ catalog: Catalog; bytes: number; reads: CatalogReads }> {
   const { generation } = await currentCatalog(bucket);
   const previous = options.full || !generation ? null :
     await readCatalog(bucket, generation);
 
-  const catalog = await db.runTransaction(async (tx) => {
+  const { catalog, reads } = await db.runTransaction(async (tx) => {
     const projects = await tx.get(db.collection("projects"));
-    const scores = await tx.get(db.collection("scores"));
+    const scores = await tx.get(db.collection("scores")
+      .where(PUBLISHED_REVISION_FIELD, "!=", null));
+    const reads = {
+      projects: projects.size, publishedScores: scores.size,
+      ancestors: 0, revisions: 0,
+    };
     const stored = (snap: typeof scores): StoredDoc[] =>
       snap.docs.map((doc) => ({ id: doc.id, data: doc.data() }));
-    return buildCatalog(
+    const catalog = await buildCatalog(
       Math.min(projects.readTime.toMillis(), scores.readTime.toMillis()),
-      stored(projects), stored(scores),
-      async (refs) => (await tx.getAll(...refs.map(({ scoreId, revisionId }) =>
-        db.doc(`scores/${scoreId}/scoreRevisions/${revisionId}`))))
-        .map((doc) => doc.data()),
+      stored(projects), inDocumentIdOrder(stored(scores)),
+      async (refs) => {
+        reads.revisions += refs.length;
+        return (await tx.getAll(...refs.map(({ scoreId, revisionId }) =>
+          db.doc(`scores/${scoreId}/scoreRevisions/${revisionId}`))))
+          .map((doc) => doc.data());
+      },
       previous,
+      async (ids) => {
+        reads.ancestors += ids.length;
+        const docs = await tx.getAll(...ids.map((id) => db.doc(`scores/${id}`)),
+          { fieldMask: ["forkedFrom.scoreId"] });
+        return new Map(docs.map((doc) => [doc.id,
+          doc.get("forkedFrom.scoreId") as string | undefined]));
+      },
     );
+    return { catalog, reads };
   }, { readOnly: true });
 
   const body = gzipSync(JSON.stringify(catalog));
@@ -117,7 +141,7 @@ export async function rebuildCatalog(
       },
     });
   }
-  return { catalog, bytes: body.length };
+  return { catalog, bytes: body.length, reads };
 }
 
 /**

@@ -1,11 +1,13 @@
 import type { FirebaseApp } from "firebase/app";
 import { CLOUDFLARE_BEACON_TOKEN, type AnalyticsProvider } from "./config";
 import type { ClickParams, PageViewParams } from "./events";
+import type { CatalogLoadResult } from "./catalogLoads";
 
-/** Where page views and clicks go once the visitor has accepted. */
+/** Where app events go once the visitor has accepted. */
 export interface AnalyticsSink {
   pageView(params: PageViewParams): void;
   click(params: ClickParams): void;
+  catalogLoad(result: CatalogLoadResult): void;
 }
 
 /**
@@ -55,6 +57,13 @@ async function startFirebaseAnalytics(app: FirebaseApp): Promise<AnalyticsSink |
         page_location: window.location.origin + params.page_path,
       }),
     click: (params) => logEvent(analytics, "click_element", { ...params }),
+    catalogLoad: (result) => logEvent(analytics, "catalog_load", {
+      result,
+      // A catalog load can finish after navigation; don't send the current URL.
+      page_location: window.location.origin,
+      page_title: "Acervo",
+      page_referrer: "",
+    }),
   };
 }
 

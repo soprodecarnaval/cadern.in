@@ -26,11 +26,12 @@ async function main(): Promise<void> {
     throw new Error("SCRIPTS_FIREBASE_STORAGE_BUCKET is not set.");
   }
   console.log(`Firebase project: ${initAdminApp()}, bucket: ${bucket}`);
-  const { catalog, bytes } = await rebuildCatalog(
+  const { catalog, bytes, reads } = await rebuildCatalog(
     getFirestore(), getStorage().bucket(bucket),
     { full: true, dryRun: !execute });
   console.log(`${catalog.scores.length} scores, ` +
     `${catalog.projects.length} projects, ${Math.ceil(bytes / 1024)} KB`);
+  console.log("Firestore documents requested:", reads);
   console.log(execute ? `Written to ${CATALOG_PATH}` :
     "DRY RUN — pass --execute to write it");
 }

@@ -22,6 +22,7 @@ import {
 import { FirebaseError } from "firebase/app";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../firebase";
+import { inDocumentIdOrder, PUBLISHED_REVISION_FIELD, type ScoreParents } from "../../functions/src/catalogLineage";
 import { PublicationError } from "./publishSongbook";
 import { publishedSongbookRevisionId } from "./songbook";
 import { isReservedProjectSlug, isReservedSongbookSlug } from "./routes";
@@ -139,14 +140,24 @@ export async function getScoreForks(
 }
 
 /**
- * Scores some published songbook pins (collab-flow §4.4). `published` is
- * maintained by the syncPublishedScores functions.
+ * Scores with a published revision, including any that still need to be
+ * filtered out following a delete. The marker is maintained by Functions.
  */
 export async function getPublishedScores(): Promise<WithId<ScoreDoc>[]> {
   const snap = await getDocs(
-    query(collection(db, "scores"), where("published", "!=", null)),
+    query(collection(db, "scores"), where(PUBLISHED_REVISION_FIELD, "!=", null)),
   );
-  return snap.docs.map((d) => ({ id: d.id, ...zScoreDoc.parse(d.data()) }));
+  return inDocumentIdOrder(snap.docs)
+    .map((d) => ({ id: d.id, ...zScoreDoc.parse(d.data()) }));
+}
+
+/** These documents are used only for lineage, not as catalog entries. */
+export async function getScoreParents(ids: string[]): Promise<ScoreParents> {
+  return new Map(await Promise.all(ids.map(async (id) => {
+    const snap = await getDoc(doc(db, "scores", id));
+    const parent: unknown = snap.get("forkedFrom.scoreId");
+    return [id, typeof parent === "string" ? parent : undefined] as const;
+  })));
 }
 
 export async function getLatestScoreRevisions(): Promise<

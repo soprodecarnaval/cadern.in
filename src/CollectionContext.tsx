@@ -3,12 +3,16 @@ import {
   getAllProjects,
   getAllScores,
   getLatestScoreRevisions,
+  getPublishedScores,
+  getScoreParents,
   getScoreRevision,
 } from "./lib/db";
 import { legacyIsOwner } from "./lib/roles";
 import { fetchPublishedCatalog } from "./lib/publishedCatalog";
 import { buildPublishedCollection, type LoadedCollection } from "./lib/publishedCollection";
 import { createCollectionSearch } from "./lib/collectionSearch";
+import { loadOnce } from "./lib/loadOnce";
+import { trackCatalogLoad } from "./lib/analytics/catalogLoads";
 import { getCaderninUid } from "./lib/siteIdentity";
 import { toScoreViewModel } from "./lib/viewModels";
 import type { ScoreViewModel } from "../types/viewModels";
@@ -20,13 +24,21 @@ import {
 
 async function loadPublishedCollection(): Promise<LoadedCollection> {
   try {
-    return await fetchPublishedCatalog();
+    const collection = await fetchPublishedCatalog();
+    trackCatalogLoad("storage");
+    return collection;
   } catch (err) {
-    // Costs over a thousand reads, but the site keeps working (task 037).
     console.error("Published catalog unavailable; reading Firestore", err);
   }
-  const [projects, lineage] = await Promise.all([getAllProjects(), getAllScores()]);
-  return buildPublishedCollection(projects, lineage, getScoreRevision);
+  try {
+    const [projects, published] = await Promise.all([getAllProjects(), getPublishedScores()]);
+    const collection = await buildPublishedCollection(projects, published, getScoreRevision, getScoreParents);
+    trackCatalogLoad("firestore");
+    return collection;
+  } catch (err) {
+    trackCatalogLoad("unavailable");
+    throw err;
+  }
 }
 
 async function loadCollection(): Promise<LoadedCollection> {
@@ -76,6 +88,9 @@ async function loadCollection(): Promise<LoadedCollection> {
   return { allScores: scores, searchScores: scores };
 }
 
+// The search routes share this load even when the provider is remounted.
+const getCollection = loadOnce(loadCollection);
+
 export function CollectionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<CollectionStatus>("loading");
   const [allScores, setAllScores] = useState<ScoreViewModel[]>([]);
@@ -83,16 +98,20 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
   const { search, getMatches } = useMemo(() => createCollectionSearch(searchScores), [searchScores]);
 
   useEffect(() => {
-    loadCollection()
+    let active = true;
+    void getCollection()
       .then((collection) => {
+        if (!active) { return; }
         setAllScores(collection.allScores);
         setSearchScores(collection.searchScores);
         setStatus("ready");
       })
       .catch((err) => {
+        if (!active) { return; }
         console.error("loadCollection failed", err);
         setStatus("error");
       });
+    return () => { active = false; };
   }, []);
 
   return (
