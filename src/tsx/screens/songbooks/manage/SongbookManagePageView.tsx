@@ -7,8 +7,8 @@ import { Button } from "../../../atoms/Button";
 import { CardPointerSensor } from "../../../../lib/cardPointerSensor";
 import { useDraggable, useDroppable } from "@dnd-kit/react";
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Form, Spinner, Table } from "react-bootstrap";
-import { BsArrowUpRight, BsChevronDown, BsChevronRight, BsEye, BsGlobe } from "react-icons/bs";
+import { Alert, Form, Spinner } from "react-bootstrap";
+import { BsArrowUpRight, BsEye, BsGlobe } from "react-icons/bs";
 import { TbPencil } from "react-icons/tb";
 import { Badge } from "../../../atoms/Badge";
 import {
@@ -26,10 +26,8 @@ import {
   ROUTE_PATTERNS,
   projectPath,
   publicSongbookPath,
-  scorePath,
   songbookEditPath,
   songbookPath,
-  songbookScorePath,
 } from "../../../../lib/routes";
 import { Link as ButtonLink } from "../../../atoms/Link";
 import { uploadPath } from "../../../../lib/uploadPath";
@@ -48,14 +46,12 @@ import {
 } from "../../../../lib/roles";
 import { groupScoreVersions, scoreSongbookSources } from "../../../../lib/scorePicker";
 import {
-  REMOVED_SCORES_NOTE,
   fromSongbookRevision,
   hasNewerVersion,
   isSongbookSection,
   publishedSongbookRevisionId,
   readerRevisionId,
   repinnedContent,
-  songbookScoreVersionLabel,
   toSongbookRevisionContent,
 } from "../../../../lib/songbook";
 
@@ -80,7 +76,7 @@ import { substringRange } from "../../../../lib/highlight";
 
 import { SongbookDragProvider } from "../../../components/songbooks/editor/SongbookDragProvider";
 import { ColumnDivider, type CollapsedSide } from "../../../components/songbooks/editor/ColumnDivider";
-import "./SongbookContents.css";
+import { SongbookContents } from "./SongbookContents";
 import "./SongbookEditColumns.css";
 import { SearchField } from "../../builder/search/SearchField";
 import { createCollectionSearch } from "../../../../lib/collectionSearch";
@@ -153,6 +149,7 @@ export type SongbookManagePageServices = PublicationServices & {
   convertSongbook?: typeof import("../../../../lib/convertSongbookBrowser").convertSongbookInBrowser;
 } & Pick<
   typeof import("../../../../lib/db"),
+  | "countComments"
   | "createSongbookRevision"
   | "getAllProjects"
   | "getAllScores"
@@ -205,9 +202,8 @@ export function SongbookManagePageView({
   // Opened from the badge, for administrators to convert every song again (029).
   const [reconvertOpen, setReconvertOpen] = useState(false);
   const [forks, setForks] = useState<Map<string, string>>(new Map());
-  // Sections open in the list of songs, by key: all start folded. Kept here
-  // since a re-pin reloads the list.
-  const [openSections, setOpenSections] = useState<ReadonlySet<string>>(new Set());
+  // Sections start open, as in the reader. Keep folds when a re-pin reloads the contents.
+  const [collapsedSections, setCollapsedSections] = useState<ReadonlySet<string>>(new Set());
   // "Novas versões": open, and the score a row's badge asked for. `opened`
   // remounts it on each open, so it starts with nothing checked.
   const [newVersions, setNewVersions] = useState<{
@@ -480,18 +476,19 @@ export function SongbookManagePageView({
             </div>
           )}
           <SongbookContents
+            key={currentUser?.uid}
             projectId={songbook.projectId}
             songbookSlug={songbook.slug}
             items={items}
-            openSections={openSections}
+            countComments={services.countComments}
+            collapsedSections={collapsedSections}
             onToggleSection={(key) =>
-              setOpenSections((open) => {
-                const next = new Set(open);
+              setCollapsedSections((collapsed) => {
+                const next = new Set(collapsed);
                 if (!next.delete(key)) {next.add(key);}
                 return next;
               })
             }
-            showNewerVersions={isReviewer(role)}
             onOpenNewVersions={canRepin ? openNewVersions : undefined}
             forks={forks}
             onSwap={
@@ -716,168 +713,6 @@ function DeleteSongbookSection({
       </Form>
       {error && <div className="text-danger mt-2">{error}</div>}
     </section>
-  );
-}
-
-function SongbookContents({
-  projectId,
-  songbookSlug,
-  items,
-  openSections,
-  onToggleSection,
-  showNewerVersions,
-  onOpenNewVersions,
-  forks,
-  onSwap,
-}: {
-  projectId: string;
-  songbookSlug: string;
-  items: NumberedSongbookItemViewModel[];
-  // By key; songs before the first section are always shown.
-  openSections: ReadonlySet<string>;
-  onToggleSection: (key: string) => void;
-  // Members see which scores have a newer version than the one pinned; the
-  // public sees the songbook as published.
-  showNewerVersions: boolean;
-  // Given to editors and up: "nova versão" opens "Novas versões" at the
-  // score, to compare before updating; for the rest it links to the score.
-  onOpenNewVersions?: (scoreId: string) => void;
-  // This project's forks, by the score they derive from.
-  forks: Map<string, string>;
-  // Given to editors and up: replaces an entry's score with its fork.
-  onSwap?: (scoreId: string, forkId: string) => void;
-}) {
-  const anyDeleted = items.some((i) => !isSongbookSection(i) && i.deleted);
-  // Each item's section, and how many songs each section has.
-  const sectionOf: (number | null)[] = [];
-  const counts = new Map<number, number>();
-  let current: number | null = null;
-  items.forEach((item, i) => {
-    if (isSongbookSection(item)) {current = i;}
-    else if (current !== null) {counts.set(current, (counts.get(current) ?? 0) + 1);}
-    sectionOf.push(current);
-  });
-  // Two sections may share a title: the position tells them apart.
-  const sectionKey = (i: number) => {
-    const section = items[i];
-    return isSongbookSection(section) ? `${i}:${section.title}` : "";
-  };
-  return (
-    <>
-      <Table size="sm" className={anyDeleted ? "mb-1" : "mb-4"}>
-        <tbody>
-          {items.map((item, i) => {
-            const section = sectionOf[i];
-            const open = section === null || openSections.has(sectionKey(section));
-            if (isSongbookSection(item)) {
-              const count = counts.get(i) ?? 0;
-              return (
-                <tr key={`s-${i}`}>
-                  <th colSpan={4}>
-                    {count === 0 ? item.title : (
-                      <button
-                        type="button"
-                        className="songbook-contents-section"
-                        aria-expanded={open}
-                        onClick={() => onToggleSection(sectionKey(i))}
-                      >
-                        {open ? <BsChevronDown aria-hidden="true" /> : <BsChevronRight aria-hidden="true" />}
-                        {item.title}
-                        {!open && (
-                          <span className="songbook-contents-count">
-                            {" "}· {count} música{count === 1 ? "" : "s"}
-                          </span>
-                        )}
-                      </button>
-                    )}
-                  </th>
-                </tr>
-              );
-            }
-            return open && (
-              <tr
-                key={item.score.id}
-                className={item.deleted ? "text-muted" : ""}
-              >
-                <td className="text-muted" style={{ width: 40 }}>
-                  {item.index}
-                </td>
-                <td>
-                  {item.deleted ? (
-                    <s>{item.score.title}</s>
-                  ) : (
-                    <Link
-                      to={songbookScorePath(
-                        projectId,
-                        songbookSlug,
-                        item.score.id,
-                      )}
-                    >
-                      {item.score.title}
-                    </Link>
-                  )}
-                </td>
-                <td className="text-muted">{item.score.composer}</td>
-                <td className="text-end">
-                  {!item.deleted && forks.has(item.score.id) && (
-                    <>
-                      <Link
-                        to={scorePath(forks.get(item.score.id)!)}
-                      >
-                        <Badge variant="accent">
-                          derivação disponível
-                        </Badge>
-                      </Link>
-                      {onSwap && (
-                        <Button
-                          size="sm"
-                          variant="text"
-                          className="py-0"
-                          onClick={() =>
-                            onSwap(item.score.id, forks.get(item.score.id)!)
-                          }
-                        >
-                          trocar pela derivação
-                        </Button>
-                      )}
-                    </>
-                  )}
-                  {showNewerVersions && hasNewerVersion(item) && (
-                    onOpenNewVersions ? (
-                      <button
-                        type="button"
-                        className="songbook-contents-badge"
-                        aria-haspopup="dialog"
-                        aria-label={`nova versão de ${item.score.title}: comparar e atualizar`}
-                        onClick={() => onOpenNewVersions(item.score.id)}
-                      >
-                        <Badge variant="accent">nova versão</Badge>
-                      </button>
-                    ) : (
-                      <Link to={scorePath(item.score.id)}>
-                        <Badge variant="accent">
-                          nova versão
-                        </Badge>
-                      </Link>
-                    )
-                  )}
-                  {/* The pinned version, last on the row's line, so every
-                      row's version lines up on the right edge. */}
-                  {songbookScoreVersionLabel(item, projectId) && (
-                    <span className="text-muted small text-break ms-2">
-                      {songbookScoreVersionLabel(item, projectId)}
-                    </span>
-                  )}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </Table>
-      {anyDeleted && (
-        <p className="text-muted small mb-4">{REMOVED_SCORES_NOTE}</p>
-      )}
-    </>
   );
 }
 
