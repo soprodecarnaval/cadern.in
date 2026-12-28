@@ -68,6 +68,12 @@ describe("formatting controls", () => {
     expect(score.staffSize).toBe("auto");
     expect(score.cleanup).toEqual({ staffText: false });
     expect(zFormattingProfile.safeParse(score).success).toBe(true);
+    const withFingeringText = withFormatting(score, part, { cleanup: { fingeringText: true } });
+    expect(formattingOf(withFingeringText, part).cleanup).toEqual({ staffText: false, fingeringText: true });
+    expect(formattingOf(withFingeringText, null).cleanup).toEqual({ staffText: false });
+    expect(zFormattingProfile.safeParse(withFingeringText).success).toBe(true);
+    const cleared = withFormatting(withFingeringText, part, { cleanup: { staffText: true } });
+    expect(formattingOf(cleared, part).cleanup).toEqual({ staffText: true, fingeringText: true });
     expect(hasOverride(withoutOverride(tuba, part), part)).toBe(false);
   });
 
