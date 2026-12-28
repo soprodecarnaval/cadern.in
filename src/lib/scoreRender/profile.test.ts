@@ -37,6 +37,9 @@ describe("FormattingProfile", () => {
         notation: "positions",
         dynamicTrombone: false,
         size: "auto",
+        autoplace: false,
+        placement: "above",
+        dedupRepeatedInMeasure: false,
       },
       cleanup: { credits: true, fingerings: true, staffText: false, fingeringText: false },
     });

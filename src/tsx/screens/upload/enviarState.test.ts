@@ -85,6 +85,31 @@ describe("formatting controls", () => {
     expect(withFormatting(stored, part, { staffSize: 2 }).parts).toEqual({ "#4": { systemsPerPage: 3, staffSize: 2 } });
     expect(withoutOverride(stored, part).parts).toEqual({});
   });
+
+  it("round-trips autoplace, placement, and dedupRepeatedInMeasure per part without clobbering sibling fingering fields", () => {
+    const trumpet = { ordinal: 2, name: "Trompete" };
+    const updated = withFormatting(profile, trumpet, {
+      fingering: { dedupRepeatedInMeasure: true, placement: "below", autoplace: true },
+    });
+    expect(updated.parts).toEqual({
+      "#2": { fingering: { dedupRepeatedInMeasure: true, placement: "below", autoplace: true } },
+    });
+    expect(formattingOf(updated, trumpet).fingering).toEqual({
+      notation: "valves",
+      dedupRepeatedInMeasure: true,
+      placement: "below",
+      autoplace: true,
+    });
+    const reverted = withFormatting(updated, trumpet, { fingering: { placement: "above" } });
+    expect(formattingOf(reverted, trumpet).fingering).toEqual({
+      notation: "valves",
+      dedupRepeatedInMeasure: true,
+      placement: "above",
+      autoplace: true,
+    });
+    expect(zFormattingProfile.safeParse(reverted).success).toBe(true);
+    expect(formattingOf(updated, null).fingering).toEqual({ notation: "valves" });
+  });
 });
 
 describe("rowsFromStored", () => {

@@ -111,7 +111,15 @@ export function transformPartMusicXml(
   if (notation !== "file" && fingeringsOn(formatting, settings)) {
     for (const element of parts) {
       const fingeringFor = fingeringFunction(settings, { ...formatting.fingering, notation });
-      if (fingeringFor) {fingerings.push(fingerPart(element, fingeringFor));}
+      if (fingeringFor) {
+        fingerings.push(
+          fingerPart(element, fingeringFor, {
+            autoplace: formatting.fingering.autoplace,
+            placement: formatting.fingering.placement,
+            dedupRepeatedInMeasure: formatting.fingering.dedupRepeatedInMeasure,
+          }),
+        );
+      }
     }
   }
   // Rests last: whole-measure rests keep their bars but take one beat's width.

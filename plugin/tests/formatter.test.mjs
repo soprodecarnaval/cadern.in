@@ -118,3 +118,88 @@ test('adjustment loops terminate within bounds when npages never crosses 1', () 
   formatter.adjustLeadingSpace(singlePage);
   assert.ok(singlePage.leadingSpace <= 3.0);
 });
+
+test('MS4 autoplace mode sets 7.5pt, keeps natural stems, omits offsetY, and deduplicates per measure/rest while preserving ties', () => {
+  const m1 = { id: 1 };
+  const m2 = { id: 2 };
+  const chord = (pitch, tieBack, measure) => ({
+    measure,
+    element: { type: 1, notes: [{ pitch, tieBack, elements: [] }], stem: { stemDirection: 0 } },
+  });
+  const rest = measure => ({ measure, element: { type: 2 } });
+  const events = [
+    chord(60, null, m1),
+    chord(60, null, m1),
+    chord(62, null, m1),
+    chord(62, {}, m1),
+    chord(62, null, m1),
+    rest(m1),
+    chord(62, null, m1),
+    chord(62, null, m2),
+  ];
+  const fingerings = [];
+  const styleValues = {};
+  let startCmdCalls = 0;
+  let endCmdCalls = 0;
+  const spinBoxWrites = [];
+  const fingeringFontSizeVal = {
+    _value: 10,
+    get value() { return this._value; },
+    set value(v) {
+      // Simulate QtQuick.Controls 2.15 SpinBox int coercion triggering onValueChanged.
+      const coerced = Math.trunc(v);
+      this._value = coerced;
+      spinBoxWrites.push(coerced);
+      styleValues.fingeringFontSize = coerced;
+    },
+  };
+  const score = {
+    style: {
+      value(k) { return styleValues[k]; },
+      setValue(k, v) { styleValues[k] = v; },
+    },
+    startCmd() { startCmdCalls++; },
+    endCmd() { endCmdCalls++; },
+    newCursor() {
+      let index = 0;
+      return {
+        rewind() { index = 0; },
+        next() { index++; },
+        get measure() { return index < events.length ? events[index].measure : null; },
+        get element() { return index < events.length ? events[index].element : null; },
+        get segment() { return index < events.length ? { annotations: [] } : null; },
+        add(el) { fingerings.push(el); },
+      };
+    },
+  };
+  const formatter = functions(['scoreExtremes', 'getNotePitchOffset', 'cleanFingering', 'griffStaff'], {
+    Element: { CHORD: 1, REST: 2, FINGERING: 3, STAFF_TEXT: 4 },
+    newElement: type => ({ type }),
+    log: () => {},
+    minOffset: -1,
+    multiNoteOffset: -2.3,
+    pitchOffsetScale: -5,
+    ms4AutoplaceCheckbox: { checked: true },
+    fingeringFontSizeVal,
+  });
+  const asked = [];
+  formatter.griffStaff(score, 0, pitch => { asked.push(pitch); return `p${pitch}`; });
+  assert.deepEqual(asked, [60, 62, 62, 62]);
+  assert.equal(styleValues.fingeringFontSize, 7.5);
+  assert.deepEqual(spinBoxWrites, []);
+  assert.equal(startCmdCalls, 0);
+  assert.equal(endCmdCalls, 0);
+  assert.match(qml, /id:\s*fingeringFontSizeVal[^}]*onValueModified:/);
+  assert.doesNotMatch(qml, /id:\s*fingeringFontSizeVal[^}]*onValueChanged:/);
+  assert.deepEqual(fingerings, [
+    { type: 3, text: 'p60', autoplace: true },
+    { type: 3, text: 'p62', autoplace: true },
+    { type: 3, text: 'p62', autoplace: true },
+    { type: 3, text: 'p62', autoplace: true },
+  ]);
+  for (const ev of events) {
+    if (ev.element.stem) {
+      assert.equal(ev.element.stem.stemDirection, 0);
+    }
+  }
+});
