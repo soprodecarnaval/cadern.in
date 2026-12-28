@@ -3,6 +3,7 @@ import { useAuth } from "../../../auth";
 import { FEATURE_FLAG_COLLAB_FLOW as collabEnabled } from "../../../featureFlags";
 import { getAllProjects, getPublishedSongbooks } from "../../../lib/db";
 import { withCovers } from "../../../lib/songbookCovers";
+import { librarySongbookItems } from "./librarySongbooks";
 import { LibraryPageView, type LibrarySongbooks } from "./LibraryPageView";
 import type { ProfileTab } from "../account/ProfileModalView";
 import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
@@ -25,11 +26,7 @@ export function LibraryPage(props: {
         if (cancelled) {
           return;
         }
-        const titles = new Map(projects.map((p) => [p.id, p.title]));
-        const items = published.map((songbook) => ({
-          ...songbook,
-          projectTitle: titles.get(songbook.projectId) ?? songbook.projectId,
-        }));
+        const items = librarySongbookItems(published, projects);
         // Show the songbooks now; their covers fill in once loaded.
         setSongbooks({ status: "ready", items });
         const covered = await Promise.all(items.map(withCovers));
