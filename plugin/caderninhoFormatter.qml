@@ -309,6 +309,15 @@ MuseScore {
         }
 
         CheckBox {
+            id: woodwindNotesCheckbox
+            checked: false
+            text: t("woodwindNotes")
+            ToolTip.visible: hovered
+            ToolTip.text: t("woodwindNotesTooltip")
+            ToolTip.delay: 1000
+        }
+
+        CheckBox {
             id: debugModeCheckbox
             checked: debugMode
             onCheckedChanged: {
@@ -554,10 +563,15 @@ MuseScore {
             for (var j = 0; j < (endTrack - startTrack) / 4; j++) {
                 var staffIdx = startTrack / 4 + j;
                 var fn = MsInstruments.getGriffFn(instrumentId, part, useValveFingerings, breakLine, dynamicTromboneCheckbox.checked);
-                if (!fn)
+                var noteFn = fn ? null : MsInstruments.getNoteNameFn(instrumentId, woodwindNotesCheckbox.checked);
+                var labelFn = fn ? function(note) { return fn(note.pitch); } : noteFn;
+                if (!labelFn)
                     continue;
-                log("instrumentId: " + instrumentId + "; useValveFingerings: " + useValveFingerings);
-                griffStaff(score, staffIdx, fn);
+                if (fn)
+                    log("instrumentId: " + instrumentId + "; useValveFingerings: " + useValveFingerings);
+                else
+                    log("instrumentId: " + instrumentId + "; woodwindNotes: true");
+                griffStaff(score, staffIdx, labelFn);
             }
         }
     }
@@ -603,7 +617,7 @@ MuseScore {
                 if (note.tieBack == null) {
                     var fingering = newElement(Element.FINGERING);
                     var pitchOffset = getNotePitchOffset(cursor, note.pitch, minPitch, maxPitch);
-                    fingering.text = griffFn(note.pitch);
+                    fingering.text = griffFn(note);
                     fingering.offsetY = pitchOffset;
                     if (fingering.text != "")
                         cursor.add(fingering);

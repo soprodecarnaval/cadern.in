@@ -7,6 +7,8 @@
 // - placed above the notes (stems point down, so they stay clear).
 // DOM Level 2 only, like cleanup.ts.
 
+import type { WrittenNote } from "../instruments";
+
 export type FingeringReport = {
   /** MusicXML part id. */
   partId: string;
@@ -14,6 +16,13 @@ export type FingeringReport = {
   fingered: number;
   /** Chords whose pitch has no fingering (outside the instrument's table). */
   unfingered: number;
+};
+
+type PitchedNote = {
+  note: Element;
+  written: number;
+  step: string;
+  alter: number;
 };
 
 const elements = (parent: Node): Element[] =>
@@ -27,13 +36,21 @@ const number = (element: Element | null) => {
 
 const STEPS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-/** Written MIDI pitch of a <note>, or null for rests and unpitched notes. */
-export function writtenMidi(note: Element): number | null {
+/** Written `<step>`, `<alter>`, and MIDI pitch of a <note>, or null for rests and unpitched notes. */
+export function writtenPitch(note: Element): { step: string; alter: number; midi: number } | null {
   const pitch = child(note, "pitch");
   if (!pitch) {return null;}
-  const step = STEPS[child(pitch, "step")?.textContent?.trim() ?? ""];
+  const stepText = child(pitch, "step")?.textContent?.trim() ?? "";
+  const step = STEPS[stepText];
   if (step === undefined) {return null;}
-  return (number(child(pitch, "octave")) + 1) * 12 + step + number(child(pitch, "alter"));
+  const alter = number(child(pitch, "alter"));
+  const midi = (number(child(pitch, "octave")) + 1) * 12 + step + alter;
+  return { step: stepText, alter, midi };
+}
+
+/** Written MIDI pitch of a <note>, or null for rests and unpitched notes. */
+export function writtenMidi(note: Element): number | null {
+  return writtenPitch(note)?.midi ?? null;
 }
 
 // <note> children that follow <notations>.
@@ -61,32 +78,40 @@ function addFingering(note: Element, text: string) {
     technical = document.createElement("technical");
     notations.appendChild(technical);
   }
+  if (child(technical, "fingering")) {return;}
   const fingering = document.createElement("fingering");
   fingering.setAttribute("placement", "above");
   fingering.textContent = text;
   technical.appendChild(fingering);
 }
 
-/**
- * Finger one <part>. `fingeringFor` maps a sounding MIDI pitch to its text
- * ("" for none); make a new one per part (the dynamic trombone picker keeps
- * state).
- */
-export function fingerPart(part: Element, fingeringFor: (sounding: number) => string): FingeringReport {
+const isTiedStop = (note: Element): boolean =>
+  elements(note).some((element) => element.localName === "tie" && element.getAttribute("type") === "stop") ||
+  elements(child(note, "notations") ?? note).some(
+    (element) => element.localName === "tied" && element.getAttribute("type") === "stop",
+  );
+
+function annotatePart(
+  part: Element,
+  resolveText: (lowest: PitchedNote, transpose: number) => string,
+): FingeringReport {
   const report: FingeringReport = { partId: part.getAttribute("id") ?? "", fingered: 0, unfingered: 0 };
   let transpose = 0;
   for (const measure of elements(part).filter((element) => element.localName === "measure")) {
     let chord: Element[] = [];
     const flush = () => {
       const pitched = chord
-        .map((note) => ({ note, written: writtenMidi(note) }))
-        .filter((entry): entry is { note: Element; written: number } => entry.written !== null);
+        .map((note): PitchedNote | null => {
+          const info = writtenPitch(note);
+          return info ? { note, written: info.midi, step: info.step, alter: info.alter } : null;
+        })
+        .filter((entry): entry is PitchedNote => entry !== null);
       chord = [];
       if (!pitched.length || pitched.some(({ note }) => child(note, "grace") || child(note, "cue"))) {return;}
       pitched.forEach(({ note }) => setStemDown(note));
       const lowest = pitched.reduce((low, entry) => (entry.written < low.written ? entry : low));
-      if (elements(lowest.note).some((element) => element.localName === "tie" && element.getAttribute("type") === "stop")) {return;}
-      const text = fingeringFor(lowest.written + transpose);
+      if (isTiedStop(lowest.note)) {return;}
+      const text = resolveText(lowest, transpose);
       if (text) {
         addFingering(lowest.note, text);
         report.fingered++;
@@ -109,4 +134,21 @@ export function fingerPart(part: Element, fingeringFor: (sounding: number) => st
     flush();
   }
   return report;
+}
+
+/**
+ * Finger one <part>. `fingeringFor` maps a sounding MIDI pitch to its text
+ * ("" for none); make a new one per part (the dynamic trombone picker keeps
+ * state).
+ */
+export function fingerPart(part: Element, fingeringFor: (sounding: number) => string): FingeringReport {
+  return annotatePart(part, (lowest, transpose) => fingeringFor(lowest.written + transpose));
+}
+
+/**
+ * Inject written note names into one woodwind <part>. `noteFor` maps the
+ * written `<step>` and `<alter>` of each chord's lowest non-tied note to its text.
+ */
+export function fingerPartNotes(part: Element, noteFor: (note: WrittenNote) => string): FingeringReport {
+  return annotatePart(part, (lowest) => noteFor({ step: lowest.step, alter: lowest.alter }));
 }

@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { zFormattingProfile } from "../../../../types/formattingProfile";
 import type { SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import {
-  applySmartFormatting, choicesFrom, formattingOf, hasOverride, initialState, metadataFromTags, metadataProblem,
-  partRows, reformatMetadata, stepsFor, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
+  acceptsPirataNotation, applySmartFormatting, choicesFrom, formattingOf, hasOverride, initialState, metadataFromTags, metadataProblem,
+  partRows, pirataOptionsFor, reformatMetadata, stepsFor, reviewReasonText, smartFormattingReport, tagsFromText, rowsFromStored, undoSmartFormatting,
   withFingerings, withFormatting, withFormattingForAll, withInstrument, withoutOverride,
 } from "./enviarState";
 
@@ -39,7 +39,8 @@ describe("partRows", () => {
     const off = withFingerings(rows[1], false);
     expect(off.instrument).toBe("trompete");
     expect(withFingerings(off, true).instrument).toBe("trompete pirata");
-    expect(withFingerings(rows[0], true).fingerings).toBe(false);
+    expect(withFingerings(rows[0], true)).toMatchObject({ fingerings: true, instrument: "flauta" });
+    expect(withFingerings(rows[4], true).fingerings).toBe(false);
     expect(withInstrument(rows[1], "trombone").instrument).toBe("trombone pirata");
     const picked = withInstrument(rows[4], "bombardino");
     expect([picked.instrument, picked.include]).toEqual(["bombardino", true]);
@@ -110,8 +111,64 @@ describe("rowsFromStored", () => {
     ]);
   });
 
+  it("restores woodwind note-name opt-in without appending pirata", () => {
+    const profile = zFormattingProfile.parse({
+      profileVersion: 1,
+      parts: { Flauta: { fingering: { enabled: true, notation: "notes" } } },
+    });
+    const restored = rowsFromStored(rows, [{ name: "Flauta", instrument: "flauta" }], profile);
+    expect(restored[0]).toMatchObject({ name: "Flauta", include: true, instrument: "flauta", fingerings: true });
+    const defaultRestored = rowsFromStored(rows, [{ name: "Flauta", instrument: "flauta" }], zFormattingProfile.parse({ profileVersion: 1 }));
+    expect(defaultRestored[0]).toMatchObject({ name: "Flauta", include: true, instrument: "flauta", fingerings: false });
+  });
+
   it("keeps the mapped rows for revisions without a parts list", () => {
     expect(rowsFromStored(rows, [], zFormattingProfile.parse({ profileVersion: 1 }))).toEqual(rows);
+  });
+});
+
+describe("woodwind Piratas options", () => {
+  const rows = partRows([
+    part(1, "Flauta", "flute"),
+    part(2, "Sax Soprano", "soprano-saxophone"),
+    part(3, "Pete", "bb-trumpet"),
+    part(4, "Bone", "trombone"),
+    part(5, "Órgão", "pipe-organ"),
+  ]);
+
+  it("exposes notes/file/off for woodwinds and hides positions/valves", () => {
+    for (const row of [rows[0], rows[1]]) {
+      expect(pirataOptionsFor(row)).toEqual([
+        ["notes", "Nome da nota (Dó, Ré, Mi…)"],
+        ["file", "Do arquivo"],
+        ["off", "Desligado"],
+      ]);
+      expect(acceptsPirataNotation(row, "notes")).toBe(true);
+      expect(acceptsPirataNotation(row, "file")).toBe(true);
+      expect(acceptsPirataNotation(row, "off")).toBe(true);
+      expect(acceptsPirataNotation(row, "positions")).toBe(false);
+      expect(acceptsPirataNotation(row, "valves")).toBe(false);
+      expect(withFingerings(row, true)).toMatchObject({ fingerings: true, instrument: row.instrument });
+      expect(withFingerings(row, true).instrument).not.toMatch(/ pirata$/);
+    }
+  });
+
+  it("keeps brass options separate from notes and hides all options for unsupported parts", () => {
+    expect(pirataOptionsFor(rows[2])).toEqual([
+      ["positions", "Posições (1–7)"],
+      ["valves", "Pistos"],
+      ["file", "Do arquivo"],
+      ["off", "Desligado"],
+    ]);
+    expect(pirataOptionsFor(rows[3])).toEqual([
+      ["positions", "Posições (1–7)"],
+      ["file", "Do arquivo"],
+      ["off", "Desligado"],
+    ]);
+    expect(acceptsPirataNotation(rows[2], "notes")).toBe(false);
+    expect(acceptsPirataNotation(rows[3], "notes")).toBe(false);
+    expect(pirataOptionsFor(rows[4])).toEqual([]);
+    expect(acceptsPirataNotation(rows[4], "off")).toBe(false);
   });
 });
 

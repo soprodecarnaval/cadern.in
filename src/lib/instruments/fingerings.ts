@@ -125,3 +125,26 @@ export const newTrombonePicker = (
     return String(choice);
   };
 };
+
+const PORTUGUESE_STEPS: Readonly<Record<string, string>> = Object.freeze({
+  C: "Dó",
+  D: "Ré",
+  E: "Mi",
+  F: "Fá",
+  G: "Sol",
+  A: "Lá",
+  B: "Si",
+});
+
+const formatAccidental = (base: string, alter: number): string => {
+  if (alter > 0) {return `${base}${"#".repeat(alter)}`;}
+  if (alter < 0) {return `${base}${"b".repeat(-alter)}`;}
+  return base;
+};
+
+/** Portuguese solfège note name from MusicXML written `<step>` and `<alter>`. */
+export const portugueseNoteFromStepAlter = (step: string, alter = 0): string => {
+  const base = PORTUGUESE_STEPS[step.trim().toUpperCase()];
+  if (!base || !Number.isInteger(alter)) {return "";}
+  return formatAccidental(base, alter);
+};

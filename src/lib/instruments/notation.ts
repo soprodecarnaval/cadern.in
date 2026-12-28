@@ -11,15 +11,38 @@ import {
   TUBA_LOW_VALVES,
   VALVE_POSITIONS,
   newTrombonePicker,
+  portugueseNoteFromStepAlter,
   valveText,
 } from "./fingerings";
 import type { Instrument } from "../../../types/instrument";
 import type { InstrumentSettings } from "./index";
 
+export const WOODWIND_NOTE_INSTRUMENTS: readonly Instrument[] = Object.freeze([
+  "flauta",
+  "clarinete",
+  "sax soprano",
+  "sax alto",
+  "sax tenor",
+  "sax baritono",
+]);
+
+const WOODWIND_NOTE_SET = new Set<Instrument>(WOODWIND_NOTE_INSTRUMENTS);
+
+/** Whether `instrument` supports opt-in Portuguese written note names. */
+export const isWoodwindNoteInstrument = (
+  instrument: Instrument | null | undefined,
+): instrument is Instrument =>
+  !!instrument && WOODWIND_NOTE_SET.has(instrument.replace(/ pirata$/, "") as Instrument);
+
 export type FingeringNotation = {
-  notation: "positions" | "valves";
+  notation: "positions" | "valves" | "notes";
   /** Trombone in positions mode only. */
   dynamicTrombone: boolean;
+};
+
+export type WrittenNote = {
+  step: string;
+  alter?: number;
 };
 
 export const DEFAULT_NOTATION: FingeringNotation = Object.freeze({
@@ -36,6 +59,7 @@ export function fingeringFunction(
   settings: InstrumentSettings | null,
   options: FingeringNotation = DEFAULT_NOTATION,
 ): ((sounding: number) => string) | null {
+  if (options.notation === "notes") {return null;}
   const tables = settings?.fingering;
   if (!settings || !tables) {return null;}
   const shift = settings.transpositionForTable;
@@ -61,6 +85,19 @@ export function fingeringFunction(
     const combination = valveText(tables.valves, index);
     return combination ? String(VALVE_POSITIONS[combination]) : "";
   };
+}
+
+/**
+ * A function from written note (`step` + `alter`) to Portuguese solfège text
+ * ("" when invalid), or null unless `notation === "notes"` for a supported
+ * woodwind (`flauta`, `clarinete`, `sax soprano`, `sax alto`, `sax tenor`, `sax baritono`).
+ */
+export function woodwindNoteFunction(
+  instrument: Instrument | null | undefined,
+  options: Pick<FingeringNotation, "notation"> = DEFAULT_NOTATION,
+): ((note: WrittenNote) => string) | null {
+  if (options.notation !== "notes" || !isWoodwindNoteInstrument(instrument)) {return null;}
+  return ({ step, alter = 0 }) => portugueseNoteFromStepAlter(step, alter);
 }
 
 /**

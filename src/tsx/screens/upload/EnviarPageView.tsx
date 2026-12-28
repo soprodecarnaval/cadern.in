@@ -4,7 +4,7 @@ import { comparePartsByInstrument, partInstrumentLabels } from "../../../lib/pre
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { zInstrument, type Instrument } from "../../../../types/instrument";
-import { pirataInstrument } from "../../../lib/instruments";
+import { isWoodwindNoteInstrument, pirataInstrument } from "../../../lib/instruments";
 import type { FingeringSettings, FormattingProfile, PartFormatting } from "../../../../types/formattingProfile";
 import { SONGBOOK_FIT_AREA } from "../../../../types/formattingProfile";
 import { Badge } from "../../atoms/Badge";
@@ -23,10 +23,12 @@ import { exporterPath } from "../../../lib/uploadPath";
 import { BROWSER_UPLOAD_MODE } from "../../../featureFlags";
 import type { ScoreMetadata } from "../../../../types/docs";
 import {
+  acceptsPirataNotation,
   stepsFor,
   formattingOf,
   hasOverride,
   metadataProblem,
+  pirataOptionsFor,
   reviewReasonText,
   smartFormattingReport,
   tagsFromText,
@@ -290,7 +292,7 @@ function DataStep({ state, onMetadata, onStep }: Pick<EnviarPageViewProps, "stat
 }
 
 function Choice({ label, value, options, onChange, name, children }: {
-  label: string; name: string; value: string; options: [string, string][]; onChange: (value: string) => void;
+  label: string; name: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void;
   children?: ReactNode;
 }) {
   return (
@@ -540,8 +542,12 @@ function PartControls({ state, onProfile, onRows, row, label, automaticStaff, au
     link(field, targets, () => applyToAll(field, targets, patch));
   const others = included.filter((candidate) => candidate.ordinal !== row.ordinal);
   // Piratas: off (the part goes without numbers, and is filed under its plain instrument), or on in a
-  // notation: generated positions or valves, or the fingerings the file already has.
-  const notation = settings.fingering?.notation ?? "positions";
+  // notation: generated positions, valves or woodwind note names, or the fingerings the file already has.
+  const isWoodwind = isWoodwindNoteInstrument(row.instrument);
+  const partNotations = pirataOptionsFor(row);
+  const defaultNotation: FingeringNotation = isWoodwind ? "notes" : "positions";
+  const rawNotation = settings.fingering?.notation ?? defaultNotation;
+  const notation: FingeringNotation = acceptsPirataNotation(row, rawNotation) ? rawNotation : defaultNotation;
   const piratas: "off" | FingeringNotation = row.fingerings ? notation : "off";
   const setPiratas = (targets: readonly PartRow[], value: string) => {
     const on = value !== "off";
@@ -550,16 +556,8 @@ function PartControls({ state, onProfile, onRows, row, label, automaticStaff, au
     const profile = on ? withFormattingForAll(state.profile, names(targets), { fingering: { notation: value as FingeringNotation } }) : state.profile;
     onRows(rows, profile);
   };
-  // Trombones read positions, never valves: no "Pistos" for them, here or
-  // applied from another part.
-  const takesNotation = (candidate: PartRow, value: string) =>
-    !(value === "valves" && candidate.family === "trombone");
-  const fingeredOthers = others.filter((candidate) =>
-    candidate.fingeringsAvailable && takesNotation(candidate, piratas));
-  const notationOptions: [string, string][] = [
-    ["positions", "Posições (1–7)"], ["valves", "Pistos"], ["file", "Do arquivo"], ["off", "Desligado"],
-  ];
-  const partNotations = notationOptions.filter(([value]) => takesNotation(row, value));
+  // Trombones never get "Pistos"; woodwinds only get "Nome da nota", "Do arquivo" or "Desligado".
+  const fingeredOthers = others.filter((candidate) => acceptsPirataNotation(candidate, piratas));
   return (
     <>
       <fieldset className="enviar-choice">
@@ -582,7 +580,7 @@ function PartControls({ state, onProfile, onRows, row, label, automaticStaff, au
           {applyLink("Tamanho dos números", others.filter((candidate) => candidate.fingerings), { fingering: { size: settings.fingering?.size ?? "auto" } })}
         </AutoNumber>
       )}
-      {row.fingeringsAvailable && (
+      {partNotations.length > 0 && (
         <Choice label="Piratas" name="part-notation" value={piratas}
           options={partNotations}
           onChange={(value) => setPiratas([], value)}>

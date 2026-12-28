@@ -206,3 +206,24 @@ function griff_euphonium(midi, breakLine) {
     default: return "";
     }
 }
+var PORTUGUESE_FIFTHS = ["Fá", "Dó", "Sol", "Ré", "Lá", "Mi", "Si"];
+
+function repeatChar(ch, count) {
+    var out = "";
+    for (var i = 0; i < count; i++)
+        out += ch;
+    return out;
+}
+
+// MuseScore Tonal Pitch Class (-1..33) -> Portuguese written note name.
+function tpcToPortugueseNote(tpc) {
+    if (typeof tpc !== "number" || tpc !== Math.floor(tpc) || tpc < -1 || tpc > 33)
+        return "";
+    var base = PORTUGUESE_FIFTHS[(tpc + 1) % 7];
+    var alter = Math.floor((tpc + 1) / 7) - 2;
+    if (alter > 0)
+        return base + repeatChar("#", alter);
+    if (alter < 0)
+        return base + repeatChar("b", -alter);
+    return base;
+}
