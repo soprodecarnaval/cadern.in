@@ -181,6 +181,8 @@ function SvgImage({
 
 export interface ScoreDisplayPart {
   name: string;
+  /** Replaces the instrument's name, as for the old pirata. */
+  label?: string;
   instrument: string;
   svgUrls: string[];
   midiUrl: string | null;
@@ -331,8 +333,9 @@ export function ScoreDisplayView({
   }, [pinsProps?.selectedPinId, selectedPinPart]);
   const orderedParts = [...parts].sort(comparePartsByInstrument);
   const part = orderedParts.find((candidate) => candidate.name === shownName) ?? orderedParts[0];
-  const labels = partInstrumentLabels(parts);
-  const partLabel = part ? labels.get(part) ?? "" : "";
+  const labels = partInstrumentLabels(parts.filter(({ label }) => !label));
+  const labelOf = (shown: ScoreDisplayPart) => shown.label ?? labels.get(shown) ?? "";
+  const partLabel = part ? labelOf(part) : "";
   return (
     <>
       <Card className="mb-3">
@@ -378,7 +381,7 @@ export function ScoreDisplayView({
               label="Partes"
               active={part?.name ?? ""}
               onChange={setShownName}
-              tabs={orderedParts.map((part) => ({ key: part.name, label: labels.get(part) ?? "", note: part.midiUrl ? undefined : "⚠" }))}
+              tabs={orderedParts.map((part) => ({ key: part.name, label: labelOf(part), note: part.midiUrl ? undefined : "⚠" }))}
             >
               {part && (
               <div className="mb-3">

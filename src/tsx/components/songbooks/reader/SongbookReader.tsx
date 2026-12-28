@@ -27,8 +27,7 @@ import {
   BsX,
 } from "react-icons/bs";
 import { partsFor, printInstruments, type Instrument } from "../../../../../types/instrument";
-import type { FingeringOrigin } from "../../../../../types/docs";
-import { legacyTrumpetFor } from "../../../../lib/trumpetDuplex";
+import { legacyTrumpetPart } from "../../../../lib/trumpetDuplex";
 import type {
   NumberedSongbookItemViewModel,
   PartViewModel,
@@ -81,7 +80,7 @@ interface Group {
   entries: Entry[];
 }
 
-function buildBook(items: NumberedSongbookItemViewModel[], fingeringOrigin?: FingeringOrigin) {
+function buildBook(items: NumberedSongbookItemViewModel[]) {
   const groups: Group[] = [];
   const songs: Song[] = [];
   const current = () => {
@@ -106,7 +105,7 @@ function buildBook(items: NumberedSongbookItemViewModel[], fingeringOrigin?: Fin
     }
     const group = current();
     const parts = getScoreRevision(item).parts;
-    const trumpet = partsFor(parts, "trompete").find((part) => legacyTrumpetFor(part, fingeringOrigin)?.svg.length);
+    const trumpet = legacyTrumpetPart(parts);
     const song: Song = {
       pos: songs.length,
       number: item.index,
@@ -162,7 +161,6 @@ export function SongbookReader({
   title,
   badges,
   items,
-  fingeringOrigin,
   actions,
   pdfUrls,
   onDownloadPdf,
@@ -171,7 +169,6 @@ export function SongbookReader({
   title: string;
   badges?: ReactNode;
   items: NumberedSongbookItemViewModel[];
-  fingeringOrigin?: FingeringOrigin;
   // Shown above the index title, e.g. the breadcrumb.
   actions?: ReactNode;
   // Published PDFs are direct links. Drafts and legacy books print locally.
@@ -180,7 +177,7 @@ export function SongbookReader({
   // Plays the open part from the top bar; without it there is no audio.
   MidiPlayer?: ComponentType<MidiPlayerProps>;
 }) {
-  const { groups, songs } = useMemo(() => buildBook(items, fingeringOrigin), [items, fingeringOrigin]);
+  const { groups, songs } = useMemo(() => buildBook(items), [items]);
   const instruments = useMemo(() => {
     const choices: ReaderInstrument[] = printInstruments.filter((i) => songs.some((s) => readingPart(s, i)));
     if (songs.some((s) => s.legacyTrumpet)) {choices.push(LEGACY_TRUMPET);}

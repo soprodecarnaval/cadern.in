@@ -38,7 +38,7 @@ export async function uploadScore(
     compressText?: boolean;
   } = {},
 ): Promise<ScoreIdentity> {
-  const { onProgress, stampMscz, kind, positionConversion, compressText } = options;
+  const { onProgress, stampMscz, kind, positionConversion = parsed.positionConversion, compressText } = options;
   const scoreId = target.scoreId;
   const metadata = {
     title: parsed.title,
@@ -130,6 +130,7 @@ export async function uploadScore(
       ),
       midi: storageFiles.get(part.midi) ?? missing(part.midi),
       ...(part.playback ? { playback: playbackFiles(part.playback) } : {}),
+      ...(part.fingeringNotation ? { fingeringNotation: part.fingeringNotation } : {}),
       ...(part.legacyTrumpet ? { legacyTrumpet: part.legacyTrumpet } : {}),
     }));
 
@@ -159,6 +160,7 @@ export async function uploadScore(
       } : {}),
       notes: "",
       ...(kind === "reformat" ? { kind } : {}),
+      ...(parsed.reformatOf ? { reformatOf: parsed.reformatOf } : {}),
       ...(positionConversion ? { positionConversion } : {}),
     });
   } catch (error) {

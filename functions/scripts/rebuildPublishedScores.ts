@@ -15,36 +15,14 @@
  * refuses to run if the key belongs to another project.
  */
 
-import { readFileSync } from "node:fs";
-import { applicationDefault, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { rebuildPublished } from "../src/publishedScores";
-
-/**
- * Initializes the Admin SDK against SCRIPTS_FIREBASE_PROJECT_ID.
- * @return {string} The project id.
- */
-function init(): string {
-  const projectId = process.env.SCRIPTS_FIREBASE_PROJECT_ID;
-  if (!projectId) {
-    throw new Error("SCRIPTS_FIREBASE_PROJECT_ID is not set.");
-  }
-  const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  if (credentials) {
-    const key = JSON.parse(readFileSync(credentials, "utf8"));
-    if (key.project_id && key.project_id !== projectId) {
-      throw new Error(`${credentials} is for "${key.project_id}", ` +
-        `but SCRIPTS_FIREBASE_PROJECT_ID is "${projectId}".`);
-    }
-  }
-  initializeApp({ credential: applicationDefault(), projectId });
-  return projectId;
-}
+import { initAdminApp } from "./adminApp";
 
 /** Runs the rebuild. */
 async function main(): Promise<void> {
   const execute = process.argv.includes("--execute");
-  console.log(`Firebase project: ${init()}`);
+  console.log(`Firebase project: ${initAdminApp()}`);
   if (!execute) {
     console.log("DRY RUN — pass --execute to apply changes\n");
   }

@@ -134,9 +134,16 @@ export const TrumpetBackBeforeConversion: Story = {
     await expect(section.queryByRole("radio", { name: /Pirata antigo/ })).toBeNull();
   },
 };
-/** A converted songbook chooses the trumpet's back page and saves it with the version (029). */
+/** A songbook with songs converted, here or in another songbook, chooses the trumpet's back page and saves it with the version (029). */
 export const TrumpetBackLegacy: Story = {
-  args: { revision: { ...bookRevision, covers, fingeringBaseRevisionId: "book-revision-1" } },
+  args: { items: items.map((item) => {
+    if (item.type !== "score") {return item;}
+    const { latestRevision } = item.score;
+    return { ...item, score: { ...item.score, latestRevision: { ...latestRevision, parts: latestRevision.parts.map((part) =>
+      part.instrument === "trompete"
+        ? { ...part, legacyTrumpet: { svg: part.svg, midi: part.midi, origin: { songbookId: "another-book", baseRevisionId: "v1" } } }
+        : part) } } };
+  }) },
   play: async ({ args }) => {
     const section = await settings();
     await expect(section.getByRole("radio", { name: "Página de número" })).toBeChecked();

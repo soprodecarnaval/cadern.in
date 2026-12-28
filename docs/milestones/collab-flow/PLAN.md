@@ -295,8 +295,9 @@ Implemented as three deployed functions — `syncPublishedScoresOnSongbook`,
 computation over everything, for migrations (M7) and drift repair; it is not
 deployed — only exports of `functions/src/index.ts` are.
 
-**Eventually consistent:** a publish or re-pin shows up on the homepage a few seconds
-later. Acceptable — publishing is rare and admin-driven.
+**Eventually consistent:** a publish or re-pin shows up on the homepage within two
+minutes: the marker changes in seconds, then the catalog file the homepage reads is
+rebuilt ([037](../../tasks/037-published-catalog-file/TASK.md)). Acceptable — publishing is rare and admin-driven.
 
 ### 2.3 `scores/{scoreId}/scoreRevisions/{revisionId}`
 

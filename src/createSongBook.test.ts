@@ -21,7 +21,7 @@ const part = (n: number): PartViewModel => ({
 function options(backSheetPageNumber: boolean, pages = [part(1), part(2)]): CreateSongBookOptions {
   return {
     title: "Teste", instrument: "trompete", coverImageUrl: "", carnivalMode: false, antiAssedioPages: false,
-    backSheetPageNumber, trumpetDuplex: origin,
+    backSheetPageNumber, trumpetDuplex: true,
     sections: [{ title: "Marchas", scores: [
       { score: { id: "one", title: "Marcha", composer: "Compositor", sub: "" }, revision: { parts: pages }, index: 1 },
       ...Array.from({ length: 95 }, (_, i) => ({

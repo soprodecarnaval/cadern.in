@@ -2,6 +2,7 @@ import { DOMParser, XMLSerializer } from "@xmldom/xmldom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScoreMetadata, ScoreRevisionDoc } from "../../../types/docs";
 import { DEFAULT_FORMATTING_PROFILE } from "../../../types/formattingProfile";
+import { positionConversionParts } from "./positionConversion";
 import { reformatPositions } from "./reformatPositions";
 import { downloadReformatSource, openScoreParts, type DownloadedSource } from "./reformatSource";
 import { renderForUpload } from "./renderForUpload";
@@ -17,14 +18,14 @@ vi.mock("./renderForUpload", async (importOriginal) => ({
 }));
 // Part 1 (trumpet) is converted; part 2 (flute) stays as saved.
 vi.mock("./positionConversion", () => ({
-  positionConversionParts: () => ({
+  positionConversionParts: vi.fn(() => ({
     choices: [{ ordinal: 1, instrument: "trompete pirata" }, { ordinal: 2, instrument: "flauta" }],
     untouched: new Map([[2, {}]]),
     unmatched: [],
     legacyTrumpets: new Map(),
     converted: new Map([[1, {}]]),
     profile: { profileVersion: 1, parts: { "#1": { fingering: { enabled: true, notation: "positions" } } } },
-  }),
+  })),
 }));
 
 const file = (path: string) => ({ path, url: `https://scores.example/${path}` });
@@ -35,7 +36,7 @@ const revision = {
   parts: [{ name: "Trompete", instrument: "trompete pirata", svg: [file("t.svg")], midi: file("t.midi") }],
 } as unknown as ScoreRevisionDoc;
 const source = {
-  profile: DEFAULT_FORMATTING_PROFILE, parts: [], partPages: new Map(), musicXml: undefined,
+  profile: DEFAULT_FORMATTING_PROFILE, formatting: null, parts: [], partPages: new Map(), musicXml: undefined,
   readArchive: () => Promise.resolve(new Uint8Array()), archive: new Uint8Array([1, 2, 3]),
 } as DownloadedSource;
 const trumpet = { id: "p1", ordinal: 1, name: "Trompete" };
@@ -122,5 +123,30 @@ describe("reformatPositions", () => {
     const rendered = vi.mocked(renderForUpload).mock.calls[0][2];
     expect(rendered.manualOffsets).toBeUndefined();
     expect(rendered.smartFormatting).toBeUndefined();
+  });
+
+  it("saves two trumpets with the same notes, one in each pirata, as one with its old page", async () => {
+    const { positionConversionParts: actual } = await vi.importActual<typeof import("./positionConversion")>("./positionConversion");
+    const saved = (name: string, fingeringNotation: "valves" | "positions") => ({ ...revision.parts[0], name, fingeringNotation });
+    const valves = saved("Bb", "valves");
+    const positions = saved("Bb - Pirata", "positions");
+    const parts = [{ id: "p1", ordinal: 1, name: "Bb" }, { id: "p2", ordinal: 2, name: "Bb - Pirata" }];
+    const xml = (second: string) => `<score-partwise>${["C", second].map((step, index) =>
+      `<part id="P${index + 1}"><measure><note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration></note></measure></part>`).join("")}</score-partwise>`;
+    const convert = async (second: string) => {
+      vi.mocked(positionConversionParts).mockImplementationOnce(actual);
+      const exportMusicXml = vi.fn(() => Promise.resolve({
+        musicXml: xml(second), parts: parts.map((catalogPart, index) => ({ id: `P${index + 1}`, catalogPart })),
+      }));
+      vi.mocked(openScoreParts).mockResolvedValue({
+        session: { ...session, exportMusicXml }, catalog: { parts, revision: 0 }, fromMusicXml: false,
+      } as unknown as Awaited<ReturnType<typeof openScoreParts>>);
+      const result = await reformatPositions({ ...revision, parts: [valves, positions] }, { title: "Alalaô" } as ScoreMetadata, origin, job());
+      expect(result.kind).toBe("rendered");
+      const [, , , choices, options] = vi.mocked(renderForUpload).mock.lastCall!;
+      return { names: choices.map(({ name }) => name), legacy: [...options!.conversion!.legacyTrumpets], untouched: [...options!.conversion!.untouched] };
+    };
+    expect(await convert("C")).toEqual({ names: ["Bb - Pirata"], legacy: [[2, valves]], untouched: [[2, positions]] });
+    expect(await convert("D")).toEqual({ names: ["Bb", "Bb - Pirata"], legacy: [[1, valves]], untouched: [[2, positions]] });
   });
 });

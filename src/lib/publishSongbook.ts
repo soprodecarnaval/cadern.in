@@ -45,7 +45,7 @@ export async function publishSongbook(
     instruments,
     covers: Object.fromEntries(instruments.map((i) => [i, revision.covers[i]?.url ?? ""])),
     carnivalMode: false,
-    ...printOptions(revision, songbook.id),
+    ...printOptions(revision),
     onStart(instrument) {
       number++;
       progress({ stage: "generating", instrument, number, total });

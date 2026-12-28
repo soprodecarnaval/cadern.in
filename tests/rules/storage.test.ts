@@ -215,3 +215,14 @@ describe("Storage rules Firestore lookup budget", () => {
     expect(rules).toContain("/documents/projects/$(projectId)/members/$(request.auth.uid)");
   });
 });
+
+describe("published catalog", () => {
+  it("is public to read and only written by the server", async () => {
+    await seedFile("catalog/v1.json");
+    await assertSucceeds(getBytes(ref(as(null), "catalog/v1.json")));
+    for (const uid of [OWNER, null]) {
+      await assertFails(uploadBytes(ref(as(uid), "catalog/v1.json"), BYTES));
+      await assertFails(deleteObject(ref(as(uid), "catalog/v1.json")));
+    }
+  });
+});

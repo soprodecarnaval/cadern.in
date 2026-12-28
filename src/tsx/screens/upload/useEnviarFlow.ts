@@ -19,7 +19,9 @@ import {
   MAX_SCORE_BYTES, applySmartFormatting, choicesFrom, initialSmartFormatting, initialState, metadataFromTags, reformatMetadata,
   partRows, rowsFromStored, undoSmartFormatting, type EnviarState, type PartRow, type Step, type StoredPart,
 } from "./enviarState";
-import type { ScoreMetadata } from "../../../../types/docs";
+import type { ScoreMetadata, ScoreRevisionDoc } from "../../../../types/docs";
+import type { WithId } from "../../../lib/db";
+import { withBaseConversion } from "../../../lib/reformatConversion";
 import { applyManualOffsets, manualOffsetsFor, moveMarking, readManualOffsets, recoverManualOffsets, type MarkingMove } from "../../../lib/scoreRender/collisionSvg";
 import type { Instrument } from "../../../../types/instrument";
 import type { RunSmartFormatting, SmartFormattingTarget } from "../../../lib/smartFormatting/types";
@@ -88,6 +90,8 @@ export function useEnviarFlow(deps: EnviarDeps) {
   const catalogRef = useRef<PartCatalog | null>(null);
   /** The .mscz (or .mscx) that is uploaded, and opened unless a reformat starts from MusicXML. */
   const bytes = useRef<Uint8Array | null>(null);
+  /** The version a reformat starts from. */
+  const reformatBase = useRef<WithId<ScoreRevisionDoc> | null>(null);
   /** A reformat's stored MusicXML and part map, opened instead of the .mscz while its parts line up. */
   const musicXmlSource = useRef<{ bytes: Uint8Array; map: PartMap } | null>(null);
   /** The adapted parts (016) and the MusicXML they are drawn from; added again when the session reopens. */
@@ -293,6 +297,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
           services.getScoreRevision(context.scoreId!, context.baseRevisionId!),
         ]);
         if (!revision) {throw new Error("Não foi possível encontrar esta versão da partitura.");}
+        reformatBase.current = revision;
         const source = await loadReformatSource(revision);
         const metadata = reformatMetadata(score, revision.metadata, context.scoreId!);
         await openBytes(
@@ -485,7 +490,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
         ...state.profile,
         manualOffsets: { ...Object.fromEntries(recoveredOffsets.current), ...state.profile.manualOffsets },
       } : state.profile;
-      const { parsed } = await renderForUpload(bytes.current, fileName, profile, choicesFrom(state.rows), {
+      const { parsed: drawn } = await renderForUpload(bytes.current, fileName, profile, choicesFrom(state.rows), {
         signal,
         metadata: state.metadata,
         arrangementRows: state.rows,
@@ -501,6 +506,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
       });
       signal.throwIfAborted();
       update({ status: { kind: "uploading" } });
+      const parsed = reformatBase.current ? withBaseConversion(drawn, reformatBase.current) : drawn;
       const result = await commitUpload(context, parsed, state.target, user, {
         services,
         upload,

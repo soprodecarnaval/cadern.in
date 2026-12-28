@@ -1,7 +1,7 @@
 import type { Instrument } from "../../types/instrument";
-import type { FingeringOrigin } from "../../types/docs";
 import { createSongBook } from "../createSongBook";
 import { instrumentFallbacks, type Section } from "./pdfGeneration";
+import { hasLegacyTrumpet } from "./trumpetDuplex";
 
 export interface GenerateSongbookPdfsOptions {
   sections: Section[];
@@ -11,7 +11,8 @@ export interface GenerateSongbookPdfsOptions {
   fallbackInstruments: Set<Instrument>;
   carnivalMode: boolean;
   backSheetPageNumber: boolean;
-  trumpetDuplex?: FingeringOrigin;
+  /** The old pirata on the trumpet's back; without any in the sections, it prints as usual (029). */
+  trumpetDuplex?: boolean;
   antiAssedioPages: boolean;
   debugBoundingBoxes?: boolean;
   onStart?: (instrument: Instrument) => void;
@@ -50,7 +51,7 @@ export async function generateSongbookPdfs({
       coverImageUrl: covers[instrument] || "",
       carnivalMode,
       backSheetPageNumber,
-      ...(trumpetDuplex && instrument === "trompete" ? { trumpetDuplex } : {}),
+      ...(trumpetDuplex && instrument === "trompete" && hasLegacyTrumpet(sections) ? { trumpetDuplex } : {}),
       antiAssedioPages,
       debugBoundingBoxes,
     }, onPdf && ((pdf) => onPdf(instrument, pdf)));

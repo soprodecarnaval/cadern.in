@@ -1,9 +1,14 @@
 import type { ScoreDoc, SongbookDoc, SongbookRevisionDoc } from "../../types/docs";
 import type { WithId } from "./db";
 
-export function groupScoreVersions<T extends { doc: WithId<ScoreDoc> }>(
+/** A score's place among forks; all that grouping needs of unpublished ones. */
+export type LineageScore = { id: string; forkedFrom?: { scoreId: string } };
+
+export function groupScoreVersions<
+  T extends { doc: LineageScore & Pick<ScoreDoc, "projectId" | "createdAt"> },
+>(
   scores: T[],
-  lineage: WithId<ScoreDoc>[],
+  lineage: LineageScore[],
 ): T[][] {
   const parents = new Map<string, string>();
   const root = (id: string): string => {
@@ -21,7 +26,7 @@ export function groupScoreVersions<T extends { doc: WithId<ScoreDoc> }>(
     }
   }
   const docs = new Map(lineage.map((score) => [score.id, score]));
-  const depth = (score: WithId<ScoreDoc>) => {
+  const depth = (score: LineageScore) => {
     const seen = new Set([score.id]);
     let parent = score.forkedFrom?.scoreId;
     while (parent && !seen.has(parent)) {

@@ -1,5 +1,6 @@
-import type { FingeringOrigin, ScoreMetadata, ScoreRevisionDoc } from "../../../types/docs";
+import type { FingeringOrigin, PartData, ScoreMetadata, ScoreRevisionDoc } from "../../../types/docs";
 import type { Instrument } from "../../../types/instrument";
+import { detectNotations } from "../fingeringNotation";
 import { chosenFamily } from "../instruments";
 import { loadScoreLibrary } from "../scoreEngine";
 import { caderninhoPartTransform } from "./partTransform";
@@ -8,6 +9,7 @@ import { libraryOptionsFor, resolvePartFormatting, sheetLayoutFor } from "./prof
 import { profileWithSmartFormatting } from "../smartFormatting";
 import type { RunSmartFormatting } from "../smartFormatting/types";
 import type { FormattingProfile } from "../../../types/formattingProfile";
+import { samePartMusic } from "./sameMusic";
 import { downloadReformatSource, openScoreParts, type DownloadedSource } from "./reformatSource";
 import { profileWithChoices, renderForUpload } from "./renderForUpload";
 import type { ParsedScore } from "../parseUploadedFiles";
@@ -31,6 +33,32 @@ export type ReformatJob = {
    */
   smartFormatting?: RunSmartFormatting;
 };
+
+/** Versions saved before parts recorded their notation (029) get it from their formatting or file. */
+async function withNotations(parts: readonly PartData[], source: DownloadedSource): Promise<readonly PartData[]> {
+  if (parts.every(({ instrument, fingeringNotation }) => fingeringNotation || !chosenFamily(instrument))) {return parts;}
+  const notations = await detectNotations(parts, {
+    formatting: source.formatting, map: source.musicXml?.map, readArchive: () => Promise.resolve(source.archive),
+  });
+  return parts.map((part, index) => {
+    const fingeringNotation = part.fingeringNotation ?? notations[index];
+    return fingeringNotation ? { ...part, fingeringNotation } : part;
+  });
+}
+
+/** Compares catalog parts' notes, by ordinal, when the score has a trumpet in each pirata; the others don't need the export. */
+async function trumpetTwins(
+  parts: readonly PartData[],
+  { session, catalog }: Pick<Awaited<ReturnType<typeof openScoreParts>>, "session" | "catalog">,
+  signal?: AbortSignal,
+): Promise<((ordinal: number, other: number) => boolean) | undefined> {
+  const has = (notation: PartData["fingeringNotation"]) => parts.some(({ instrument, fingeringNotation }) =>
+    chosenFamily(instrument) === "trumpet" && fingeringNotation === notation);
+  if (!has("valves") || !has("positions")) {return undefined;}
+  const same = samePartMusic(await session.exportMusicXml({ expectedRevision: catalog.revision, signal }));
+  const idOf = (ordinal: number) => catalog.parts.find((part) => part.ordinal === ordinal)?.id ?? "";
+  return (ordinal, other) => same(idOf(ordinal), idOf(other));
+}
 
 /** Validate one score without uploads; a second pass builds one bundle at a time. */
 export async function reformatPositions(
@@ -66,8 +94,10 @@ export async function reformatPositions(
       profile = next;
     };
     try {
-      const plan = positionConversionParts(revision.parts, catalog.parts, profile);
-      if (plan.choices.length === plan.untouched.size) {return { kind: "unchanged" };}
+      const parts = await withNotations(revision.parts, source);
+      const plan = positionConversionParts(parts, catalog.parts, profile, await trumpetTwins(parts, opened, signal));
+      // An old page joined to a trumpet already on positions changes the score without redrawing any part.
+      if (plan.choices.length === plan.untouched.size && !plan.legacyTrumpets.size) {return { kind: "unchanged" };}
       if (mode === "check") {return { kind: "ready" };}
       instruments = new Map(plan.choices.map(({ ordinal, instrument }) => [ordinal, instrument]));
       const pages = legacyPages && await time("legacy pages", () => legacyPages.load(revision));

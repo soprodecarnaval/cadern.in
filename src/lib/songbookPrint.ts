@@ -1,4 +1,4 @@
-import type { FingeringOrigin, SongbookDoc, SongbookPrintSettings, SongbookRevisionDoc } from "../../types/docs";
+import type { SongbookDoc, SongbookPrintSettings, SongbookRevisionDoc } from "../../types/docs";
 import { partsFor, printInstruments, type Instrument } from "../../types/instrument";
 import { instrumentFallbacks, type Section } from "./pdfGeneration";
 
@@ -22,30 +22,17 @@ export function printSettingsOf(
   return revision.print ?? defaultPrintSettings;
 }
 
-/** The conversion whose old pirata a version's trumpet prints on the back, when it is set to (029). */
-export function trumpetDuplexOf(
-  revision: Pick<SongbookRevisionDoc, "print" | "fingeringBaseRevisionId">,
-  songbookId: string,
-): FingeringOrigin | undefined {
-  const baseRevisionId = revision.fingeringBaseRevisionId;
-  return printSettingsOf(revision).trumpetBack === "legacy" && baseRevisionId ? { songbookId, baseRevisionId } : undefined;
-}
-
 /**
  * The saved settings as `generateSongbookPdfs` options (038), for every place
  * that prints: Imprimir and the readers' PDF download.
  */
-export function printOptions(
-  revision: Pick<SongbookRevisionDoc, "print" | "fingeringBaseRevisionId">,
-  songbookId: string,
-) {
+export function printOptions(revision: Pick<SongbookRevisionDoc, "print">) {
   const print = printSettingsOf(revision);
-  const trumpetDuplex = trumpetDuplexOf(revision, songbookId);
   return {
     fallbackInstruments: new Set<Instrument>(print.fallbacks),
     backSheetPageNumber: print.backSheetPageNumber,
     antiAssedioPages: print.antiAssedioPages,
-    ...(trumpetDuplex ? { trumpetDuplex } : {}),
+    ...(print.trumpetBack === "legacy" ? { trumpetDuplex: true } : {}),
   };
 }
 

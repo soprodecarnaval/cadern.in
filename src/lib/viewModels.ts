@@ -4,7 +4,7 @@ import type {
   ScoreViewModel,
 } from "../../types/viewModels";
 import type { WithId } from "./db";
-import { resolveScoreMetadata } from "./scoreMetadata";
+import { resolveScoreMetadata, type ScoreMetadataSource } from "./scoreMetadata";
 
 const partFiles = ({ svg, midi, playback }: Pick<PartData, "svg" | "midi" | "playback">) => ({
   svg: svg.map(({ url }) => url),
@@ -23,10 +23,11 @@ export function toScoreRevisionViewModel(
     mscz: revision.mscz.url,
     metajson: revision.metajson.url,
     midi: revision.midi.url,
-    parts: revision.parts.map(({ name, instrument, legacyTrumpet, ...files }) => ({
+    parts: revision.parts.map(({ name, instrument, fingeringNotation, legacyTrumpet, ...files }) => ({
       name,
       instrument,
       ...partFiles(files),
+      ...(fingeringNotation ? { fingeringNotation } : {}),
       ...(legacyTrumpet ? { legacyTrumpet: { ...partFiles(legacyTrumpet), origin: legacyTrumpet.origin } } : {}),
     })),
     ...(revision.arrangement ? { arrangementSvg: revision.arrangement.svg.map(({ url }) => url) } : {}),
@@ -37,7 +38,7 @@ export function toScoreRevisionViewModel(
 
 /** `revision` becomes the view model's `latestRevision`: the one it shows. */
 export function toScoreViewModel(
-  score: WithId<ScoreDoc>,
+  score: ScoreMetadataSource & Pick<WithId<ScoreDoc>, "id" | "projectId">,
   revision: WithId<ScoreRevisionDoc>,
   projectTitle: string,
 ): ScoreViewModel {

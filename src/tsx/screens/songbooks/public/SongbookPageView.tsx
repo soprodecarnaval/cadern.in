@@ -139,7 +139,6 @@ export function SongbookPageView({
         </>
       }
       items={items}
-      fingeringOrigin={revision.fingeringBaseRevisionId ? { songbookId: songbook.id, baseRevisionId: revision.fingeringBaseRevisionId } : undefined}
       actions={actions}
       pdfUrls={pdfUrls}
       onDownloadPdf={pdfUrls ? undefined : (instrument) =>
@@ -151,7 +150,7 @@ export function SongbookPageView({
 
           carnivalMode: false,
           // The version's saved print settings (038).
-          ...printOptions(revision, songbook.id),
+          ...printOptions(revision),
         })
       }
     />

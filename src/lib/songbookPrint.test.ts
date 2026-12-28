@@ -26,7 +26,7 @@ const print = { fallbacks: ["tuba" as const], backSheetPageNumber: true, antiAss
 
 describe("printOptions", () => {
   it("defaults an older revision without settings", () => {
-    expect(printOptions({}, "caderno")).toEqual({
+    expect(printOptions({})).toEqual({
       fallbackInstruments: new Set(),
       backSheetPageNumber: false,
       antiAssedioPages: false,
@@ -34,20 +34,16 @@ describe("printOptions", () => {
   });
 
   it("uses the saved settings", () => {
-    expect(printOptions({ print }, "caderno")).toEqual({
+    expect(printOptions({ print })).toEqual({
       fallbackInstruments: new Set(["tuba"]),
       backSheetPageNumber: true,
       antiAssedioPages: false,
     });
   });
 
-  it("prints the old pirata on the trumpet's back only in a converted version set to it", () => {
-    const legacy = { ...print, trumpetBack: "legacy" as const };
-    expect(printOptions({ print: legacy, fingeringBaseRevisionId: "v1" }, "caderno").trumpetDuplex)
-      .toEqual({ songbookId: "caderno", baseRevisionId: "v1" });
-    expect(printOptions({ print: legacy }, "caderno")).not.toHaveProperty("trumpetDuplex");
-    expect(printOptions({ print: { ...print, trumpetBack: "number" }, fingeringBaseRevisionId: "v1" }, "caderno"))
-      .not.toHaveProperty("trumpetDuplex");
+  it("prints the old pirata on the trumpet's back only when set to it", () => {
+    expect(printOptions({ print: { ...print, trumpetBack: "legacy" } }).trumpetDuplex).toBe(true);
+    expect(printOptions({ print: { ...print, trumpetBack: "number" } })).not.toHaveProperty("trumpetDuplex");
   });
 });
 

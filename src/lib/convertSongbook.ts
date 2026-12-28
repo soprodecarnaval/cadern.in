@@ -81,15 +81,16 @@ function replacingPins(
 
 /**
  * Whether a saved revision is this candidate's conversion from an interrupted run. One the book
- * already pins came from a finished run, and converting again renders anew. Revisions saved
+ * already pins came from a finished run, and converting again renders anew. A reformat of a
+ * conversion carries its marker but is someone's own edit, not the run's output. Revisions saved
  * before the marker existed are recognized by their old trumpet's origin.
  */
 export function isConversionOf(
-  revision: WithId<Pick<ScoreRevisionDoc, "positionConversion" | "kind" | "uploadedBy" | "parts">>,
+  revision: WithId<Pick<ScoreRevisionDoc, "positionConversion" | "reformatOf" | "kind" | "uploadedBy" | "parts">>,
   candidate: Pick<Candidate, "source" | "origin" | "currentPin">,
   uid: string,
 ): boolean {
-  if (revision.id === candidate.currentPin) {return false;}
+  if (revision.id === candidate.currentPin || revision.reformatOf) {return false;}
   const { songbookId, baseRevisionId } = candidate.origin;
   const marker = revision.positionConversion;
   if (marker) {

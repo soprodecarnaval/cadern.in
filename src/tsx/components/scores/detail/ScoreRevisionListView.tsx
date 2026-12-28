@@ -26,57 +26,78 @@ export function ScoreRevisionListView({
   scoreId,
   projectId,
   currentRevisionId,
+  pinnedRevisionId,
   latestRevisionId,
-  showCommentCounts,
+  showCommentCounts = false,
   reloadKey,
 }: {
   services: ScoreRevisionListServices;
 
   scoreId: string;
   projectId: string;
-  currentRevisionId: string;
+  currentRevisionId?: string;
+  pinnedRevisionId?: string;
   latestRevisionId: string;
   // Members only; counts never carry over, so the latest's reads as open
   // feedback (collab-flow §5.4).
-  showCommentCounts: boolean;
+  showCommentCounts?: boolean;
   // Changes when comments change, to refresh the counts.
-  reloadKey: number;
+  reloadKey?: number;
 }) {
-  const [revisions, setRevisions] = useState<WithId<ScoreRevisionDoc>[] | null>(
-    null,
-  );
-  const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [history, setHistory] = useState<{
+    revisions: WithId<ScoreRevisionDoc>[];
+    names: Map<string, string>;
+  } | "error" | null>(null);
   const [counts, setCounts] = useState<Map<string, number>>(new Map());
 
   useEffect(() => {
+    let active = true;
+    setHistory(null);
     void Promise.all([
       services.getScoreRevisions(scoreId),
-      services.getProjectMembers(projectId),
-    ]).then(([revs, members]) => {
-      setRevisions(revs);
-      setNames(new Map(members.map((m) => [m.uid, m.displayName])));
-    });
+      services.getProjectMembers(projectId).catch(() => []),
+    ]).then(
+      ([revisions, members]) => {
+        if (active) {
+          setHistory({ revisions, names: new Map(members.map((m) => [m.uid, m.displayName])) });
+        }
+      },
+      () => { if (active) { setHistory("error"); } },
+    );
+    return () => { active = false; };
   }, [scoreId, projectId, services]);
 
+  const revisions = history && history !== "error" ? history.revisions : null;
   useEffect(() => {
     if (!showCommentCounts || !revisions) {
       return;
     }
+    let active = true;
     void Promise.all(
       revisions.map(
         async (rev) =>
           [rev.id, await services.countComments(scoreId, rev.id)] as const,
       ),
-    ).then((entries) => setCounts(new Map(entries)));
+    ).then(
+      (entries) => { if (active) { setCounts(new Map(entries)); } },
+      () => { if (active) { setCounts(new Map()); } },
+    );
+    return () => { active = false; };
   }, [showCommentCounts, revisions, scoreId, reloadKey, services]);
 
-  if (!revisions) {
-    return <Spinner animation="border" size="sm" />;
+  if (!history) {
+    return <Spinner animation="border" size="sm" role="status" aria-label="Carregando versões" />;
+  }
+  if (history === "error") {
+    return <p className="text-danger mb-0" role="alert">Não foi possível carregar o histórico de versões.</p>;
+  }
+  if (!history.revisions.some((rev) => rev.id !== pinnedRevisionId)) {
+    return <p className="text-muted mb-0">{pinnedRevisionId ? "Ainda não há versões anteriores." : "Nenhuma versão encontrada."}</p>;
   }
 
   return (
     <List>
-      {revisions.map((rev) => (
+      {history.revisions.map((rev) => (
         <List.Item
           key={rev.id}
           action
@@ -84,13 +105,13 @@ export function ScoreRevisionListView({
           to={scoreRevisionPath(scoreId, rev.id)}
           active={rev.id === currentRevisionId}
           aria-current={rev.id === currentRevisionId ? "page" : undefined}
-          className="d-flex justify-content-between align-items-center"
+          className="d-flex flex-wrap justify-content-between align-items-center gap-2"
         >
           <span>
             Versão #{rev.revisionNumber} · {formatDate(rev)} ·{" "}
-            {names.get(rev.uploadedBy) ?? UNKNOWN_UPLOADER}
+            {history.names.get(rev.uploadedBy) ?? UNKNOWN_UPLOADER}
           </span>
-          <span className="d-flex gap-2">
+          <span className="d-flex flex-wrap gap-2">
             {showCommentCounts && !!counts.get(rev.id) && (
               <Badge>
                 {counts.get(rev.id)} comentário
@@ -98,7 +119,8 @@ export function ScoreRevisionListView({
               </Badge>
             )}
             {rev.kind === "reformat" && <Badge>reformatação</Badge>}
-            {rev.id === latestRevisionId && <Badge>atual</Badge>}
+            {rev.id === latestRevisionId && <Badge>{pinnedRevisionId ? "Mais recente" : "atual"}</Badge>}
+            {rev.id === pinnedRevisionId && <Badge variant="accent">Fixada neste caderninho</Badge>}
           </span>
         </List.Item>
       ))}

@@ -6,6 +6,7 @@ import {
   getScoreRevision,
 } from "./lib/db";
 import { legacyIsOwner } from "./lib/roles";
+import { fetchPublishedCatalog } from "./lib/publishedCatalog";
 import { buildPublishedCollection, type LoadedCollection } from "./lib/publishedCollection";
 import { createCollectionSearch } from "./lib/collectionSearch";
 import { getCaderninUid } from "./lib/siteIdentity";
@@ -18,6 +19,12 @@ import {
 } from "./useCollectionContext";
 
 async function loadPublishedCollection(): Promise<LoadedCollection> {
+  try {
+    return await fetchPublishedCatalog();
+  } catch (err) {
+    // Costs over a thousand reads, but the site keeps working (task 037).
+    console.error("Published catalog unavailable; reading Firestore", err);
+  }
   const [projects, lineage] = await Promise.all([getAllProjects(), getAllScores()]);
   return buildPublishedCollection(projects, lineage, getScoreRevision);
 }

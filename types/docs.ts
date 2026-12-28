@@ -21,9 +21,13 @@ const zFingeringOrigin = z.object({ songbookId: z.string(), baseRevisionId: z.st
 export type FingeringOrigin = z.infer<typeof zFingeringOrigin>;
 const zPositionConversion = zFingeringOrigin.extend({ sourceRevisionId: z.string() });
 export type PositionConversion = z.infer<typeof zPositionConversion>;
+const zFingeringNotation = z.enum(["valves", "positions", "none"]);
+export type FingeringNotation = z.infer<typeof zFingeringNotation>;
 export const zPartData = zPartFiles.extend({
   name: z.string(),
   instrument: zInstrument,
+  /** The pirata on a brass part's pages: valves is the old one (029). Absent when it isn't known. */
+  fingeringNotation: zFingeringNotation.optional(),
   /** Original trumpet pages from a songbook's first conversion base. */
   legacyTrumpet: zPartFiles.extend({ origin: zFingeringOrigin }).optional(),
 });
@@ -170,7 +174,9 @@ export const zScoreRevisionData = z.object({
   origin: zScoreRevisionOrigin.optional(),
   /** "reformat": the same .mscz as the revision before, formatted again in the browser (ticket 013). */
   kind: z.enum(["upload", "reformat"]).optional(),
-  /** A songbook conversion's output, so an interrupted run reuses it (029). */
+  /** The version someone reformatted into this one; a songbook conversion's own output has none (029). */
+  reformatOf: z.string().optional(),
+  /** The songbook conversion the parts came from, kept by later reformats (029). */
   positionConversion: zPositionConversion.optional(),
 });
 export const zScoreRevisionDoc = zScoreRevisionData.extend({
@@ -251,7 +257,7 @@ export const zSongbookPrintSettings = z.object({
   fallbacks: z.array(zInstrument),
   backSheetPageNumber: z.boolean(),
   antiAssedioPages: z.boolean(),
-  // The trumpet's back page in a converted songbook (029): the number page,
+  // The trumpet's back page, where a song has an old pirata (029): the number page,
   // or the old pirata of the same song. Absent = the number page.
   trumpetBack: z.enum(["number", "legacy"]).optional(),
 });

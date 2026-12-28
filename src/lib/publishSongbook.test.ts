@@ -93,18 +93,24 @@ describe("songbook publication", () => {
     expect(publishedPdfUrls(unpublished, "r3")).toBeUndefined();
   });
 
-  it("publishes the saved duplex trumpet layout for a converted songbook", async () => {
+  it.each([
+    ["with the old pirata of another songbook's conversion", ["old.svg"], true],
+    ["without any old pirata", [], undefined],
+  ])("publishes the saved duplex trumpet layout %s", async (_, svg, trumpetDuplex) => {
     const trumpet = {
       ...item.score.latestRevision,
-      parts: [{ name: "Trompete", instrument: "trompete pirata" as const, svg: ["part.svg"], midi: "" }],
+      parts: [{
+        name: "Trompete", instrument: "trompete pirata" as const, svg: ["part.svg"], midi: "",
+        legacyTrumpet: { svg, midi: "", origin: { songbookId: "another-book", baseRevisionId: "v1" } },
+      }],
     };
     await publishSongbook(services(), songbook, {
-      ...revision, fingeringBaseRevisionId: "r1",
+      ...revision,
       print: { ...revision.print!, trumpetBack: "legacy" },
     }, [{ ...item, revision: trumpet }], vi.fn());
-    expect(createSongBook).toHaveBeenLastCalledWith(expect.objectContaining({
-      instrument: "trompete", trumpetDuplex: { songbookId: songbook.id, baseRevisionId: "r1" },
-    }), expect.any(Function));
+    const [options] = vi.mocked(createSongBook).mock.lastCall!;
+    expect(options.instrument).toBe("trompete");
+    expect(options.trumpetDuplex).toBe(trumpetDuplex);
   });
 
   it.each(["generation", "upload"])("never publishes partial results after %s fails", async (stage) => {

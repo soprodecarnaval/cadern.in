@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { Alert } from "react-bootstrap";
-import type { FingeringOrigin, SongbookDoc, SongbookPrintSettings, SongbookRevisionDoc } from "../../../../../types/docs";
+import type { SongbookDoc, SongbookPrintSettings, SongbookRevisionDoc } from "../../../../../types/docs";
 import type { NumberedSongbookItemViewModel } from "../../../../../types/viewModels";
 import type { Instrument } from "../../../../../types/instrument";
 import type { WithId } from "../../../../lib/db";
@@ -8,7 +8,7 @@ import { buildSongbookSections, type Section } from "../../../../lib/pdfGenerati
 import { instrumentLabel } from "../../../../lib/preferredInstrument";
 import { fromSongbookRevision, readerRevisionId } from "../../../../lib/songbook";
 import { printableInstruments, printOptions, publishedPdfUrls } from "../../../../lib/songbookPrint";
-import { legacyTrumpetFor, unverifiedTrumpetParts } from "../../../../lib/trumpetDuplex";
+import { hasLegacyTrumpet, unverifiedTrumpetParts } from "../../../../lib/trumpetDuplex";
 import { downloadAs } from "../../../../lib/scoreDownload";
 import { safeFilename } from "../../../../lib/partFiles";
 import { Button } from "../../../atoms/Button";
@@ -29,7 +29,6 @@ type PrintBook = {
   via: Map<Instrument, Instrument>;
   arrangements: ArrangementPdfEntry[];
   withoutArrangement: number;
-  fingeringOrigin?: FingeringOrigin;
 };
 
 /** "Tuba (com trombone)" when the parts come from a fallback (038). */
@@ -39,7 +38,7 @@ function printLabel(instrument: Instrument, via: Instrument | undefined): string
 
 /** A version already loaded, as Gerenciar's print settings have it. */
 export type SongbookPrintSource = {
-  revision: Pick<SongbookRevisionDoc, "covers" | "print" | "fingeringBaseRevisionId">;
+  revision: Pick<SongbookRevisionDoc, "covers" | "print">;
   items: NumberedSongbookItemViewModel[];
 };
 
@@ -90,11 +89,7 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
           : []);
         const withoutArrangement = scores.length - arrangements.length;
         if (active) {
-          const baseRevisionId = loaded.revision.fingeringBaseRevisionId;
-          const origin = baseRevisionId ? { songbookId: songbook.id, baseRevisionId } : undefined;
-          const fingeringOrigin = scores.some(({ revision }) =>
-            revision.parts.some((part) => legacyTrumpetFor(part, origin)?.svg.length)) ? origin : undefined;
-          setBook({ sections, covers: revision.covers, print: revision.print, instruments, via, arrangements, withoutArrangement, fingeringOrigin });
+          setBook({ sections, covers: revision.covers, print: revision.print, instruments, via, arrangements, withoutArrangement });
         }
       } catch {
         if (active) {setError("Não foi possível carregar este caderninho.");}
@@ -106,8 +101,8 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
   const hasSelection = selectedParts.length > 0 || includeArrangements;
   const allPartsSelected = !!book?.instruments.length && selectedParts.length === book.instruments.length;
   // The saved choice of the trumpet's back page (029); the modal only prints it.
-  const duplex = book?.print?.trumpetBack === "legacy" && selectedParts.includes("trompete") ? book.fingeringOrigin : undefined;
-  const blankBacks = book && duplex ? unverifiedTrumpetParts(book.sections, duplex) : [];
+  const duplex = book?.print?.trumpetBack === "legacy" && selectedParts.includes("trompete") && hasLegacyTrumpet(book.sections);
+  const blankBacks = duplex ? unverifiedTrumpetParts(book.sections) : [];
 
   const print = async () => {
     if (!book || !hasSelection || printing) {return;}
@@ -116,7 +111,7 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
     try {
       // "Imprimir teste" uses unsaved settings and must always render locally.
       const urls = !source && publishedPdfUrls(songbook, revisionId);
-      const printParts = async (instruments: Instrument[], origin?: FingeringOrigin) => {
+      const printParts = async (instruments: Instrument[]) => {
         if (!instruments.length) {return;}
         if (urls) {
           for (const instrument of instruments) {
@@ -133,9 +128,8 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
           instruments,
           covers: Object.fromEntries(instruments.map((instrument) => [instrument, book.covers[instrument]?.url ?? ""])),
           carnivalMode: false,
-          trumpetDuplex: origin,
           // The version's saved print settings (038).
-          ...printOptions({ print: book.print }, songbook.id),
+          ...printOptions({ print: book.print }),
         });
       };
       await printParts(book.instruments.filter((instrument) =>
@@ -146,7 +140,7 @@ export function SongbookPrintDialog({ songbook, onHide, settings, ...from }: {
       }
       if (duplex) {
         try {
-          await printParts(["trompete"], duplex);
+          await printParts(["trompete"]);
         } catch (failure) {
           setError(`PDF de trompete frente e verso não gerado. ${failure instanceof Error ? failure.message : ""}`);
         }

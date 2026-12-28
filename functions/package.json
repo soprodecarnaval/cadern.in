@@ -10,7 +10,8 @@
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
     "test": "vitest run",
-    "rebuild:published": "cd .. && tsx --env-file=${ENV_FILE:-.env.local} functions/scripts/rebuildPublishedScores.ts"
+    "rebuild:published": "cd .. && tsx --env-file=${ENV_FILE:-.env.local} functions/scripts/rebuildPublishedScores.ts",
+    "rebuild:catalog": "cd .. && tsx --env-file=${ENV_FILE:-.env.local} functions/scripts/rebuildCatalog.ts"
   },
   "engines": {
     "node": "24"

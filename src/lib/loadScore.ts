@@ -5,6 +5,7 @@ import {
   getProject,
 } from "./db";
 import { FEATURE_FLAG_COLLAB_FLOW } from "../featureFlags";
+import { toDisplayParts } from "./displayParts";
 import { isReviewer } from "./roles";
 import { resolveScoreMetadata, uploadedScoreMetadata } from "./scoreMetadata";
 import type { ScoreData, ScoreMetadata } from "../../types/docs";
@@ -84,15 +85,6 @@ export async function loadScore(
       svgUrls: rev.arrangement.svg.map(({ url }) => url),
       playback: rev.arrangement.playback && { midiUrl: rev.arrangement.playback.midi.url, timingUrl: rev.arrangement.playback.timing.url },
     },
-    parts: rev.parts.map((part) => ({
-      name: part.name,
-      instrument: part.instrument,
-      svgUrls: part.svg.map((f) => f.url),
-      midiUrl: part.midi.url || null,
-      playback: part.playback && {
-        midiUrl: part.playback.midi.url,
-        timingUrl: part.playback.timing.url,
-      },
-    })),
+    parts: toDisplayParts(rev.parts),
   };
 }

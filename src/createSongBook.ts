@@ -1,6 +1,5 @@
 import { partInstrumentLabel } from "./lib/preferredInstrument";
 import { needsTrumpetDuplexBlank, trumpetBack } from "./lib/trumpetDuplex";
-import type { FingeringOrigin } from "../types/docs";
 import { safeFilename } from "./lib/partFiles";
 import SVGtoPDF from "svg-to-pdfkit";
 import { loadTextFonts, pdfFontName, textFontCallback } from "./lib/sharedFonts";
@@ -58,7 +57,7 @@ export interface CreateSongBookOptions {
   sections: Section[];
   coverImageUrl: string;
   backSheetPageNumber: boolean;
-  trumpetDuplex?: FingeringOrigin;
+  trumpetDuplex?: boolean;
   carnivalMode: boolean;
   antiAssedioPages: boolean;
   debugBoundingBoxes?: boolean;
@@ -622,7 +621,7 @@ const addSongPage = async (
 
   const totalSvgPages = part.svg.length;
   const isMultiPage = totalSvgPages > 1;
-  const back = trumpetDuplex ? trumpetBack(part, trumpetDuplex) : undefined;
+  const back = trumpetDuplex ? trumpetBack(part) : undefined;
   const pages = back ? [part.svg[0], back] : part.svg;
 
   for (let svgPageIdx = 0; svgPageIdx < pages.length; svgPageIdx++) {

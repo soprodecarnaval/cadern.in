@@ -17,7 +17,8 @@ import type {
 import type { WithId } from "../../../../lib/db";
 import { computeInstrumentStats, instrumentFallbacks } from "../../../../lib/pdfGeneration";
 import { pirataStatus } from "../../../../lib/pirataStatus";
-import { isSongbookSection } from "../../../../lib/songbook";
+import { legacyTrumpetPart } from "../../../../lib/trumpetDuplex";
+import { getScoreRevision, isSongbookSection } from "../../../../lib/songbook";
 import { printSettingsOf, samePrintSettings } from "../../../../lib/songbookPrint";
 import { SongbookCoverModal, type CoverChange } from "./SongbookCoverModal";
 import { SongbookPrintDialog } from "./SongbookPrintDialog";
@@ -110,8 +111,8 @@ export function SongbookPrintSettingsSectionView({
       if (url) {draftCovers[instrument] = { path: "", url };}
       else {delete draftCovers[instrument];}
     }
-    return { revision: { covers: draftCovers, print: revision.print, fingeringBaseRevisionId: revision.fingeringBaseRevisionId }, items };
-  }, [covers, coverChanges, coverUrls, revision.print, revision.fingeringBaseRevisionId, items]);
+    return { revision: { covers: draftCovers, print: revision.print }, items };
+  }, [covers, coverChanges, coverUrls, revision.print, items]);
 
   useEffect(() => {
     setSavedCovers(null);
@@ -134,10 +135,10 @@ export function SongbookPrintSettingsSectionView({
     carnivalMode: false,
   }) : null, [coverInstrument, songbook.title, covers]);
 
-  // The trumpet's back page (029): the old pirata once the songbook is converted.
-  const converted = !!revision.fingeringBaseRevisionId;
-  const awaitingConversion = !converted && pirataStatus(revision, items).kind === "pending";
-  const trumpetBack = converted ? draft.trumpetBack ?? "number" : "number";
+  // The trumpet's back page (029): the old pirata once a pinned song has one, whichever songbook converted it.
+  const hasOldPirata = scores.some((item) => legacyTrumpetPart(getScoreRevision(item).parts));
+  const awaitingConversion = !hasOldPirata && pirataStatus(revision, items).kind === "pending";
+  const trumpetBack = hasOldPirata ? draft.trumpetBack ?? "number" : "number";
   const printDirty = !samePrintSettings(draft, saved);
   const dirty = printDirty || coverChanges.size > 0;
   const toggleFallback = (instrument: Instrument) =>
@@ -216,7 +217,7 @@ export function SongbookPrintSettingsSectionView({
                     </Button>
                   )}
                 </div>
-                {instrument === "trompete" && converted && (
+                {instrument === "trompete" && hasOldPirata && (
                   <div className="score-card-details print-settings-back">
                     <ChoiceGroup legend="Verso das páginas">
                       <Radio className="is-block" name={`${heading}-trumpet-back`} label="Página de número"

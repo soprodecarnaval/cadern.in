@@ -80,17 +80,18 @@ type Story = StoryObj<typeof meta>;
 
 export const Index: Story = {};
 
-const fingeringOrigin = { songbookId: "converted", baseRevisionId: "v1" };
+// Converted in another songbook: the pinned version is enough to read its old pirata.
+const origin = { songbookId: "another-book", baseRevisionId: "v1" };
 const convertedItems = songbookItems([{ title: "Marcha", instruments: ["trompete"] }]).map((item) => {
   if (item.type !== "score") {return item;}
   const revision = item.revision ?? item.score.latestRevision;
   return { ...item, revision: { ...revision, parts: revision.parts.map((part) => ({
-    ...part, legacyTrumpet: { svg: part.svg, midi: part.midi, origin: fingeringOrigin },
+    ...part, legacyTrumpet: { svg: part.svg, midi: part.midi, origin },
   })) } };
 });
 
 export const ConvertedTrumpet: Story = {
-  args: { items: convertedItems, fingeringOrigin },
+  args: { items: convertedItems },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const picker = canvas.getByRole("combobox", { name: "Instrumento" });
@@ -101,8 +102,8 @@ export const ConvertedTrumpet: Story = {
   },
 };
 
-export const DuplicatedConvertedBook: Story = {
-  args: { items: convertedItems },
+export const UnconvertedTrumpet: Story = {
+  args: { items: songbookItems([{ title: "Marcha", instruments: ["trompete"] }]) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("option", { name: "Trompete" })).toBeInTheDocument();

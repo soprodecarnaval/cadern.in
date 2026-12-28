@@ -1,6 +1,6 @@
 import type { Timestamp } from "firebase/firestore";
 import type { Instrument } from "./instrument";
-import type { FingeringOrigin } from "./docs";
+import type { FingeringNotation, FingeringOrigin } from "./docs";
 
 type PartFilesViewModel = {
   svg: string[];
@@ -12,6 +12,7 @@ type PartFilesViewModel = {
 export type PartViewModel = PartFilesViewModel & {
   name: string;
   instrument: Instrument;
+  fingeringNotation?: FingeringNotation;
   legacyTrumpet?: PartFilesViewModel & { origin: FingeringOrigin };
 };
 

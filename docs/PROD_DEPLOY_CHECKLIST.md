@@ -51,6 +51,35 @@ Firebase Auth.
       `FEATURE_FLAG_CUSTOM_AUTH_EMAIL` e publicar novamente para voltar aos
       e-mails padrão do Firebase. Isso não desativa os convites.
 
+## Arquivo do acervo publicado
+
+Siga esta seção na primeira vez que a
+[037](tasks/037-published-catalog-file/TASK.md) for para produção.
+
+**Antes do deploy**
+
+- [ ] Em staging, publicar ou despublicar um caderninho e conferir que a busca
+      muda em até 2 minutos e que os logs de `updateCatalogOnScore` não mostram
+      erro de permissão no bucket.
+- [ ] Confirmar uma vez a política de retries das duas funções novas, com um
+      deploy restrito a elas, no commit aprovado para produção. Sem isso, o
+      workflow falha com `Pass the --force option to deploy functions with a
+      failure policy` e não publica nada. Não usar `--force` no deploy completo:
+
+      ```sh
+      firebase deploy \
+        --only functions:updateCatalogOnScore,functions:updateCatalogOnProject \
+        --project ID_DO_PROJETO_DE_PRODUCAO --force --non-interactive
+      ```
+
+**Deploy e verificação**
+
+- [ ] Conferir que o passo "Rebuild published catalog" do workflow terminou e
+      escreveu `catalog/v1.json`.
+- [ ] Abrir **Montar** e buscar uma partitura. O console não deve mostrar
+      `Published catalog unavailable`; se mostrar, a busca funciona, mas pelo
+      Firestore.
+
 ## The one ordering constraint
 
 **Run the part-name migration before deploying the site.** `createSongBook` now
