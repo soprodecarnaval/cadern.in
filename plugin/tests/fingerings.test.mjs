@@ -69,6 +69,14 @@ test('the valve option does not change slide positions', () => {
   }
 });
 
+test('trombone uses the expected fixed positions for E2, G4, A4, and Bb4', () => {
+  const positions = instruments.getGriffFn('trombone', null);
+  assert.equal(positions(40), '7'); // E2
+  assert.equal(positions(67), '2'); // G4
+  assert.equal(positions(69), '2'); // A4
+  assert.equal(positions(70), '1'); // Bb4
+});
+
 test('dynamic trombone state stays independent per staff', () => {
   const first = instruments.getGriffFn('trombone', null, false, false, true);
   const second = instruments.getGriffFn('trombone', null, false, false, true);
