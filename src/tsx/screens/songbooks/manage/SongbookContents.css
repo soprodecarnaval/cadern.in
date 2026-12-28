@@ -6,30 +6,187 @@
   font-weight: var(--ds-weight-action);
 }
 
-/* A section's row in Gerenciar's list of songs: the whole row folds it. */
+.songbook-contents-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1) var(--ds-space-4);
+  margin-bottom: var(--ds-space-2);
+}
+
+.songbook-contents-heading h2 {
+  margin: 0;
+  font-size: var(--ds-text);
+  font-weight: var(--ds-weight-heading);
+}
+
+.songbook-contents-total {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ds-text-secondary);
+}
+
+.songbook-contents-total svg,
+.songbook-comment-count svg {
+  flex: none;
+}
+
+.songbook-contents-groups {
+  display: grid;
+  gap: var(--ds-space-2);
+}
+
+.songbook-contents-section-title {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+/* Match the reader's yellow disclosure bars; the whole bar is the control. */
 .songbook-contents-section {
   display: flex;
   align-items: center;
+  gap: var(--ds-space-2);
   width: 100%;
-  padding: 0;
+  min-height: 36px;
+  padding: var(--ds-space-1) var(--ds-space-3);
   border: 0;
-  background: none;
-  color: inherit;
+  background: var(--ds-yellow);
+  color: var(--ds-ink);
   font: inherit;
+  font-weight: var(--ds-weight-heading);
   text-align: left;
 }
 
-/* As wide as the songs' numbers, so the section's name lines up with theirs. */
 .songbook-contents-section > svg {
   flex: none;
-  width: 1em;
-  margin-right: calc(40px - 1em);
 }
 
-.songbook-contents-count {
+.songbook-contents-section-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.songbook-contents-section-size {
+  font-size: 0.75rem;
+  font-weight: var(--ds-weight-action);
+  white-space: nowrap;
+}
+
+.songbook-contents-subtotal {
+  display: flex;
+  padding-inline-start: var(--ds-space-2);
+  border-inline-start: 1px solid currentColor;
+}
+
+.songbook-contents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.songbook-contents-grid[hidden] {
+  display: none;
+}
+
+.songbook-contents-section-title + .songbook-contents-grid {
+  margin-top: var(--ds-space-1);
+}
+
+.songbook-contents-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-1) var(--ds-space-2);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 6px;
+  line-height: 1.35;
+}
+
+.songbook-contents-number {
+  min-width: 2ch;
+  padding-top: 1px;
+  font-size: 0.75rem;
   color: var(--ds-text-secondary);
-  font-weight: var(--ds-weight-body);
-  white-space: pre;
+  font-variant-numeric: tabular-nums;
+}
+
+.songbook-contents-card-body {
+  display: grid;
+  grid-template: auto 1fr auto / minmax(0, 1fr);
+  gap: 2px;
+}
+
+.songbook-contents-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--ds-space-1);
+  font-size: 0.875rem;
+  font-weight: var(--ds-weight-action);
+  overflow-wrap: anywhere;
+}
+
+.songbook-contents-card-heading .ds-badge,
+.songbook-contents-fork .ds-badge,
+.songbook-contents-fork .ds-button {
+  font-size: 0.75rem;
+}
+
+.songbook-contents-composer {
+  min-height: 1.35em;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.75rem;
+  color: var(--ds-text-secondary);
+}
+
+.songbook-contents-revision {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--ds-space-2);
+  font-size: 0.75rem;
+}
+
+.songbook-contents-version {
+  min-width: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+  color: var(--ds-text-secondary);
+}
+
+.songbook-comment-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ds-space-1);
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: var(--ds-weight-action);
+  font-variant-numeric: tabular-nums;
+}
+
+.songbook-contents-fork {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ds-space-1);
+}
+
+.songbook-contents-note {
+  margin: var(--ds-space-2) 0 0;
+  font-size: 0.875rem;
+  color: var(--ds-text-secondary);
 }
 
 /* "nova versão" as a button: it opens "Novas versões" at the score. */
@@ -45,7 +202,13 @@
   text-decoration: underline;
 }
 
-.songbook-contents-badge:focus-visible {
+.songbook-contents :is(button, a):focus-visible {
   outline: var(--ds-border) solid var(--ds-ink);
   outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .songbook-contents-section {
+    border: 1px solid ButtonText;
+  }
 }

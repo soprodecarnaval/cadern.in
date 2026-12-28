@@ -7,6 +7,7 @@ import { SongbookManagePageView } from "./SongbookManagePageView";
 import {
   bookRevision,
   generate,
+  pending,
   revisionDoc,
   services,
   songbook,
@@ -78,20 +79,23 @@ export const RenameCancelAndEmpty: Story = {
     await expect(renameSongbook).not.toHaveBeenCalled();
   },
 };
-const openSection = async (canvasElement: HTMLElement) =>
-  userEvent.click(await within(canvasElement).findByRole("button", { name: /^Sambas/ }));
 export const Sections: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Folded at first, with how many songs it has.
-    const section = await canvas.findByRole("button", { name: "Sambas · 1 música" });
-    await expect(section).toHaveAttribute("aria-expanded", "false");
-    await expect(canvas.queryByRole("link", { name: score.title })).toBeNull();
-    await openSection(canvasElement);
+    const section = await canvas.findByRole("button", { name: /Sambas.*1 música/ });
     await expect(section).toHaveAttribute("aria-expanded", "true");
     await expect(canvas.getByRole("link", { name: score.title })).toBeVisible();
-    await openSection(canvasElement);
+    await expect(await canvas.findByText("1 comentário", { selector: "strong" })).toBeVisible();
+
+    section.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(section).toHaveAttribute("aria-expanded", "false");
+    await expect(section).toHaveFocus();
+    await expect(section).toHaveAccessibleName(/1 comentário/);
     await expect(canvas.queryByRole("link", { name: score.title })).toBeNull();
+    await userEvent.keyboard("{Enter}");
+    await expect(section).toHaveAttribute("aria-expanded", "true");
+    await expect(canvas.getByRole("link", { name: score.title })).toBeVisible();
   },
 };
 export const DirectEdit: Story = {
@@ -337,6 +341,10 @@ export const Empty: Story = {
         Promise.resolve({ ...bookRevision, entries: [], pins: {} }),
     },
   },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Nenhuma música neste caderninho.")).toBeVisible();
+  },
 };
 export const Editor: Story = {
   play: async ({ canvasElement }) => {
@@ -385,7 +393,7 @@ export const NewerScoreRevision: Story = {
   play: async ({ canvasElement }) => {
     saveRepin.mockClear();
     const canvas = within(canvasElement);
-    await openSection(canvasElement);
+    await expect(await canvas.findByRole("link", { name: score.title })).toBeVisible();
     // Neither a one-click update for all nor per row.
     await expect(canvas.queryByRole("button", { name: /Atualizar todas/ })).toBeNull();
     await expect(canvas.queryByRole("button", { name: "atualizar" })).toBeNull();
@@ -448,7 +456,6 @@ export const NewerScoreRevisionSavedReadFails: Story = {
 export const NewerScoreRevisionBadge: Story = {
   args: { services: newerServices },
   play: async ({ canvasElement }) => {
-    await openSection(canvasElement);
     await userEvent.click(
       await within(canvasElement).findByRole("button", {
         name: `nova versão de ${score.title}: comparar e atualizar`,
@@ -465,16 +472,21 @@ export const NewerScoreRevisionReviewer: Story = {
   args: { services: newerServices, role: "reviewer" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await openSection(canvasElement);
+    const badge = await canvas.findByRole("link", { name: "nova versão" });
     await expect(canvas.queryByRole("button", { name: /Novas versões/ })).toBeNull();
-    await expect(canvas.getByRole("link", { name: "nova versão" })).toHaveAttribute(
+    await expect(badge).toHaveAttribute(
       "href",
       `/partituras/${score.id}`,
     );
   },
 };
 export const DeletedScore: Story = {
-  play: ({ canvasElement }) => openSection(canvasElement),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Partituras riscadas foram removidas do acervo.")).toBeVisible();
+    await expect(canvas.getByText(score.title).tagName).toBe("S");
+    await expect(canvas.queryByRole("link", { name: score.title })).toBeNull();
+  },
   args: {
     services: {
       ...services,
@@ -577,16 +589,18 @@ export const EditorPagedScores: Story = {
 const labelScores = pinnedVersionItems.flatMap((item) =>
   item.type === "score" ? [item] : [],
 );
+const longComposer = "Ary Barroso e a Orquestra Popular do Alto do Cruzeiro";
 const labelServices = {
   ...services,
   generateSongbookPdfs: generate,
+  countComments: (scoreId: string) => Promise.resolve(scoreId === "label-score-1" ? 0 : 1),
   loadPinnedScores: () =>
     Promise.resolve(
       new Map(
         labelScores.map((item) => [
           item.score.id,
           {
-            score: item.score,
+            score: item.score.id === "label-score-0" ? { ...item.score, composer: longComposer } : item.score,
             deleted: !!item.deleted,
             latestRevisionId: item.latestRevisionId!,
           },
@@ -618,6 +632,78 @@ export const PinnedVersionLabels: Story = {
     await expect(canvas.getByText("Carinhoso").tagName).toBe("S");
     await expect(canvas.queryByText("bloco-exemplo/v3")).toBeNull();
     await expect(canvas.queryByText("bloco-vizinho/v5")).toBeNull();
+    await expect(await canvas.findByText("2 comentários")).toBeVisible();
+    await expect(canvas.getByText("0 comentários")).toBeInTheDocument();
+    await expect(canvas.getByText(longComposer)).toHaveAttribute("title", longComposer);
+  },
+};
+
+const olderPin = { ...score.latestRevision, id: "revision-1", revisionNumber: 1 };
+const olderBookWithPin = {
+  ...bookRevision, id: "book-revision-1", revisionNumber: 1, pins: { [score.id]: olderPin.id },
+};
+const countHistory = fn((_scoreId: string, revisionId: string) =>
+  Promise.resolve(revisionId === olderPin.id ? 4 : 1));
+export const PinnedCommentsInHistory: Story = {
+  args: {
+    services: {
+      ...services,
+      generateSongbookPdfs: generate,
+      getSongbookRevisions: () => Promise.resolve([bookRevision, olderBookWithPin]),
+      getSongbookRevision: (_id, revisionId) =>
+        Promise.resolve(revisionId === olderBookWithPin.id ? olderBookWithPin : bookRevision),
+      loadPinnedScores: ({ pins }) => Promise.resolve(new Map([
+        [score.id, {
+          score: pins[score.id] === olderPin.id ? { ...score, latestRevision: olderPin } : score,
+          deleted: false,
+          latestRevisionId: score.latestRevision.id,
+        }],
+      ])),
+      countComments: countHistory,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("1 comentário", { selector: "strong" })).toBeVisible();
+    await userEvent.click(await canvas.findByRole("link", { name: /^v1 ·/ }));
+    await expect(await canvas.findByText("4 comentários", { selector: "strong" })).toBeVisible();
+    await expect(countHistory).toHaveBeenCalledWith(score.id, olderPin.id);
+    await expect(canvas.getByText("v1", { selector: ".songbook-contents-version" })).toBeVisible();
+    await expect(canvas.queryByText("1 comentário", { selector: "strong" })).toBeNull();
+  },
+};
+
+export const PinnedCommentsLoading: Story = {
+  args: { services: { ...services, generateSongbookPdfs: generate, countComments: pending<number> } },
+  play: async ({ canvasElement }) => {
+    const contents = within(await within(canvasElement).findByRole("region", { name: "Músicas do caderninho" }));
+    await expect(contents.getByRole("link", { name: score.title })).toBeVisible();
+    await expect(contents.getByRole("status")).toHaveTextContent("Carregando contagem de comentários");
+    await expect(contents.queryByText("0 comentários")).toBeNull();
+  },
+};
+
+export const PinnedCommentsUnavailable: Story = {
+  args: {
+    services: {
+      ...labelServices,
+      countComments: (scoreId) => {
+        if (scoreId === "label-score-1") {
+          return Promise.reject(Object.assign(new Error("Not allowed"), { code: "permission-denied" }));
+        }
+        if (scoreId === "label-score-3") {
+          return Promise.reject(new Error("Offline"));
+        }
+        return Promise.resolve(7);
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Total de comentários indisponível")).toBeVisible();
+    await expect(canvas.getByText("Sem acesso")).toBeVisible();
+    await expect(canvas.getByText("7 comentários")).toBeInTheDocument();
+    await expect(canvas.getByText(/Não foi possível carregar a contagem/)).toBeVisible();
   },
 };
 export const EditorPinnedVersionLabels: Story = {
