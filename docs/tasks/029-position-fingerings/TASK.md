@@ -496,6 +496,11 @@ trompete como pirata antigo            ou não identificada
 - **Sem pirata** (`none`) não é convertido, mesmo no trompete. Antes, a
   conversão acrescentava posições a todo trompete do arquivo. Para acrescentar
   o pirata a uma dessas partes, usar **Reformatar**.
+- **Um trompete em cada pirata, com as mesmas notas** (envio pelo site com só
+  uma das cópias em pistos): a parte em posições fica como está, e a parte em
+  pistos vira o pirata antigo dela. A comparação usa as notas do arquivo; com
+  notas diferentes, são vozes distintas e só a parte em pistos é convertida.
+  Com um terceiro trompete de mesmas notas, nada é juntado.
 - **Não identificado** se comporta como antes do campo: conta como pendente e a
   conversão guarda a parte antiga.
 - **Versões já salvas:** `npm run backfill:notation` lista o que faria e
