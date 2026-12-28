@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useScrollToTopOnNavigate } from "./components/navigation/useScrollToTopOnNavigate";
 import { AnalyticsTracker } from "./components/analytics/AnalyticsTracker";
 import { AuthModal } from "./screens/auth/AuthModal";
@@ -8,6 +8,7 @@ import type { ProfileTab } from "./screens/account/ProfileModalView";
 
 import "bootstrap/dist/css/bootstrap.css";
 import { useAuth } from "../auth";
+import { CollectionProvider } from "../CollectionContext";
 import "../styles/app.css";
 import { FEATURE_FLAG_BROWSER_UPLOAD, FEATURE_FLAG_COLLAB_FLOW } from "../featureFlags";
 import { getPendingUserProjectInvitations } from "../lib/db";
@@ -135,19 +136,21 @@ function App() {
 
   const routes = (
       <Routes>
-        <Route
-          path={ROUTE_PATTERNS.home}
-          element={
-            <LandingPage
-              inboxCount={inboxCount}
-              onOpenUserModal={openUserModal}
-            />
-          }
-        />
-        <Route
-          path={ROUTE_PATTERNS.builder}
-          element={<HomePage onRequestLogin={() => openUserModal()} />}
-        />
+        <Route element={<CollectionProvider><Outlet /></CollectionProvider>}>
+          <Route
+            path={ROUTE_PATTERNS.home}
+            element={
+              <LandingPage
+                inboxCount={inboxCount}
+                onOpenUserModal={openUserModal}
+              />
+            }
+          />
+          <Route
+            path={ROUTE_PATTERNS.builder}
+            element={<HomePage onRequestLogin={() => openUserModal()} />}
+          />
+        </Route>
         <Route
           path={ROUTE_PATTERNS.library}
           element={

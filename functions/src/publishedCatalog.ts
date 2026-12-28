@@ -3,6 +3,7 @@ import {
   CATALOG_REVISION_FIELDS, CATALOG_SCORE_FIELDS, CATALOG_VERSION,
   type Catalog, type CatalogRevision, type CatalogScore,
 } from "./catalogFormat";
+import { catalogParents, type ReadScoreParents } from "./catalogLineage";
 
 export type StoredDoc = { id: string; data: DocumentData };
 export type RevisionRef = { scoreId: string; revisionId: string };
@@ -18,14 +19,15 @@ const isPublic = (score: DocumentData | undefined) =>
   !!score?.published && !score.deletedAt;
 
 /**
- * Builds the catalog from every project and score. Published revisions never
- * change, so those already in `previous` aren't read again.
+ * Builds the catalog from published scores and their ancestry. Published
+ * revisions never change, so those already in `previous` aren't read again.
  * @param {number} builtAt When the documents were read.
  * @param {StoredDoc[]} projects Every project.
- * @param {StoredDoc[]} scores Every score, unpublished ones included.
+ * @param {StoredDoc[]} scores The known scores, including all published ones.
  * @param {Function} readRevisions Reads revisions, in order; undefined for
  *   those that don't exist.
  * @param {Catalog | null} previous A catalog to reuse revisions from.
+ * @param {ReadScoreParents} readParents Reads ancestors not in `scores`.
  * @return {Promise<Catalog>} The catalog.
  */
 export async function buildCatalog(
@@ -35,6 +37,7 @@ export async function buildCatalog(
   readRevisions: (refs: RevisionRef[]) =>
     Promise<(DocumentData | undefined)[]>,
   previous: Catalog | null,
+  readParents?: ReadScoreParents,
 ): Promise<Catalog> {
   const live = new Map(projects.filter(({ data }) => !data.deletedAt)
     .map(({ id, data }) => [id, data.title as string]));
@@ -78,17 +81,6 @@ export async function buildCatalog(
 
   const sources = new Map(scores.map(({ id, data }) =>
     [id, data.forkedFrom?.scoreId as string | undefined]));
-  const parents = new Map<string, string>();
-  for (const { id } of catalogScores) {
-    let child = id;
-    let parent = sources.get(child);
-    // Stops at a chain already walked, which also ends cycles.
-    while (parent && !parents.has(child)) {
-      parents.set(child, parent);
-      child = parent;
-      parent = sources.get(child);
-    }
-  }
 
   const used = new Set(catalogScores.map((score) => score.projectId));
   return {
@@ -97,7 +89,8 @@ export async function buildCatalog(
     projects: [...live].filter(([id]) => used.has(id))
       .map(([id, title]) => ({ id, title })),
     scores: catalogScores,
-    parents: Object.fromEntries(parents),
+    parents: await catalogParents(catalogScores.map(({ id }) => id),
+      sources, readParents),
   };
 }
 

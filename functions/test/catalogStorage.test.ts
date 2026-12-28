@@ -64,6 +64,41 @@ describe("rebuildCatalog", () => {
     expect((await stored()).scores[0].revision.notes).toBe("fixed");
   });
 
+  it("reads only published scores and their ancestors", async () => {
+    const deletedAt = Timestamp.fromMillis(10);
+    const put = (id: string, parent: string, fields: object = {}) =>
+      db().doc(`scores/${id}`).set({
+        projectId: "A", title: id, forkedFrom: { scoreId: parent },
+        createdAt: Timestamp.fromMillis(5), ...fields,
+      });
+    await Promise.all([
+      put("a0", "ancestor", {
+        published: { revisionId: "z", songbookIds: [] },
+      }),
+      put("dead", "never-read", {
+        deletedAt, published: { revisionId: "x", songbookIds: [] },
+      }),
+      put("ancestor", "missing", { deletedAt, published: null }),
+      db().doc("scores/a1").update({ forkedFrom: { scoreId: "ancestor" } }),
+      db().doc("scores/a0/scoreRevisions/z").set({ uploadedAt: deletedAt }),
+    ]);
+
+    const before = await rebuildCatalog(db(), bucket(), { dryRun: true });
+    await Promise.all(Array.from({ length: 12 }, (_, i) =>
+      put(`unrelated-${i}`, "never-read", i % 2 ? {} : { published: null })));
+    const { catalog, reads } = await rebuildCatalog(db(), bucket(),
+      { dryRun: true });
+
+    expect(catalog.scores.map(({ id }) => id)).toEqual(["a0", "a1"]);
+    expect(catalog.parents).toEqual({
+      a0: "ancestor", ancestor: "missing", a1: "ancestor",
+    });
+    expect(reads).toEqual({
+      projects: 1, publishedScores: 3, ancestors: 2, revisions: 2,
+    });
+    expect(reads).toEqual(before.reads);
+  });
+
   it("rebuilds over an unreadable file", async () => {
     await bucket().file(CATALOG_PATH).save("not json");
     await rebuildCatalog(db(), bucket());

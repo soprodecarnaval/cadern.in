@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CATALOG_PATH, CATALOG_VERSION } from "../../functions/src/catalogFormat";
 import { zScoreDoc, zScoreRevisionDoc } from "../../types/docs";
 import { storage } from "../firebase";
-import { collectionOf, type LoadedCollection } from "./publishedCollection";
+import { catalogLineage, collectionOf, type LoadedCollection } from "./publishedCollection";
 import { toScoreViewModel } from "./viewModels";
 
 const zTime = z.number().transform((ms) => Timestamp.fromMillis(ms));
@@ -28,7 +28,7 @@ const zCatalog = z.object({
 export function parsePublishedCatalog(json: unknown): LoadedCollection {
   const { projects, scores, parents } = zCatalog.parse(json);
   const titles = new Map(projects.map((project) => [project.id, project.title]));
-  const lineage = Object.entries(parents).map(([id, scoreId]) => ({ id, forkedFrom: { scoreId } }));
+  const lineage = catalogLineage(parents);
   const forks = new Map(lineage.map((score) => [score.id, score]));
   return collectionOf(
     scores.map(({ revision, ...score }) => ({

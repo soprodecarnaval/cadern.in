@@ -130,9 +130,11 @@ const CATALOG_JOIN_MS = 10_000;
 const CATALOG_RETRY_MS = 60 * 60 * 1000;
 
 const joinedRebuild = joinCalls(CATALOG_JOIN_MS, async () => {
-  const { catalog, bytes } = await rebuildCatalog(
+  const { catalog, bytes, reads } = await rebuildCatalog(
     getFirestore(), getStorage().bucket());
-  info("Published catalog rebuilt", { scores: catalog.scores.length, bytes });
+  info("Published catalog rebuilt", {
+    scores: catalog.scores.length, bytes, reads,
+  });
 });
 
 const updateCatalog = async (
