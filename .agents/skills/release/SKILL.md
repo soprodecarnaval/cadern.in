@@ -11,7 +11,7 @@ da release e, quando necessário, publicar os artefatos, se a solicitação
 atual ainda não autorizar essas ações. Respeite as revisões, os checks e
 as proteções das branches e dos ambientes.
 
-## 1. Preparar e mesclar o changelog
+## 1. Preparar e mesclar as notas de Novidades
 
 1. Atualize as referências remotas de `main` e `production`. Em Actions,
    identifique o último deploy de produção bem-sucedido pelo workflow
@@ -37,9 +37,13 @@ as proteções das branches e dos ambientes.
    em português do Brasil e com links para os PRs de origem (`[#123](…)`).
    Descreva o que muda para quem usa o produto, incluindo correções visíveis.
    Inclua a versão do plugin ou do Exportador se for publicada neste ciclo.
+   Esse arquivo é a única fonte editável de **Novidades**: o build do site
+   gera `/novidades` a partir dele. Não edite o HTML gerado nem mantenha uma
+   segunda cópia das notas.
 4. A partir de `main` atualizado, abra um PR de changelog com base em `main`.
-   Revise o texto e os links, rode `git diff --check` e mescle o PR após a
-   revisão e os checks exigidos. Registre o link do PR.
+   Revise o texto e os links, rode `npm run build` e `git diff --check` e
+   confira a entrada e seu link `#AAAA-MM-DD` na página gerada. Mescle o PR
+   após a revisão e os checks exigidos. Registre o link do PR.
 
 ## 2. Publicar o plugin ou o Exportador, se necessário
 
@@ -84,7 +88,10 @@ confirmadas.
    Use o SHA do merge em `production` (`PRODUCTION_SHA`), não o SHA de `main`,
    para localizar a execução. Registre a URL, acompanhe até terminar e faça uma
    verificação rápida no site dos fluxos afetados, inclusive dos downloads
-   que mudaram.
+   que mudaram. Após o deploy bem-sucedido, abra **Novidades** pelo rodapé,
+   sem login, e confira a entrada prevista e seu link direto
+   (`/novidades#AAAA-MM-DD`). Não anuncie a entrada como publicada se o
+   deploy falhar.
 
    ```sh
    gh run list --workflow deploy-production.yaml --branch production \

@@ -13,12 +13,17 @@ flowchart TD
     Curation -->|"Save the public carousel selection"| Home
     Home --> Builder["Caderninho builder · /montar"]
     Home --> Articles["Articles · /artigos"]
+    Home -->|"Novidades no rodapé"| Changelog["Novidades · /novidades"]
     Articles --> Article["Article · /artigos/:slug"]
     Home --> Info["Help / About / Contribute · /ajuda · /sobre · /apoie"]
     Home --> Reader["Public songbook reader · /:slug/:songbookSlug"]
     Library --> Reader
     Builder -->|"Save to a project"| Manage["Manage songbook · /:slug/:songbookSlug/gerenciar"]
 ```
+
+O rodapé compartilhado aponta para `/novidades`, uma página HTML pública
+gerada de [`CHANGELOG.md`](../CHANGELOG.md) no build. O Hosting serve a página
+fora do roteador do app; a leitura não exige JavaScript nem login.
 
 `/curadoria` requires the collaborative flow flag and the verified cadern.in
 account configured in `_meta/site.caderninUid`. The save function checks the

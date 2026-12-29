@@ -1,16 +1,25 @@
 /// <reference types="vitest" />
+import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import { configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react-swc";
+import { changelogPage } from "./scripts/changelog/vitePlugin";
+import { ROUTE_PATTERNS } from "./src/lib/routes";
 import { loadAppEnv } from "./vite.env";
 
 export default defineConfig(({ mode }) => {
   const { define } = loadAppEnv(mode, process.cwd());
 
   return {
-    plugins: [react()],
+    plugins: [react(), changelogPage()],
     build: {
       target: "esnext",
+      rollupOptions: {
+        input: [
+          resolve("index.html"),
+          resolve(`.${ROUTE_PATTERNS.changelog}/index.html`),
+        ],
+      },
     },
     define,
     test: {
