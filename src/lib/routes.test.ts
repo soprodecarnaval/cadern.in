@@ -92,6 +92,7 @@ describe("reserved slugs", () => {
       "projetos",
       "partituras",
       "artigos",
+      "novidades",
       "apoie",
       // The old address of apoie, kept as a redirect.
       "contribua",

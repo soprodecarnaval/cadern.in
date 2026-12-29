@@ -25,6 +25,7 @@ import {
   libraryPath,
   publicSongbookPath,
   projectsPath,
+  ROUTE_PATTERNS,
   scorePath,
   siteAdminPath,
 } from "../../../lib/routes";
@@ -598,6 +599,7 @@ export function LandingFooter({
             <li><Link to={contributePath()}>Apoie</Link></li>
             <li><Link to={helpPath()}>Ajuda</Link></li>
             <li><Link to={ARTICLES_PATH}>Artigos</Link></li>
+            <li><a href={ROUTE_PATTERNS.changelog}>Novidades</a></li>
             {ANALYTICS_PROVIDERS.length > 0 && (
               <li>
                 <button type="button" onClick={requestConsentPrompt}>

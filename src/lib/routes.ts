@@ -11,6 +11,7 @@ export const ROUTE_PATTERNS = {
   homeCuration: "/curadoria",
   siteAdmin: "/admin",
   articles: "/artigos",
+  changelog: "/novidades",
   contribute: "/apoie",
   // The page's old address: redirects to contribute, for links already shared.
   legacyContribute: "/contribua",
@@ -43,6 +44,7 @@ const RESERVED_PROJECT_SLUGS = new Set([
   "projetos",
   "partituras",
   "artigos",
+  ROUTE_PATTERNS.changelog.slice(1),
   "apoie",
   "contribua",
   "sobre",
