@@ -7,6 +7,7 @@ import {
   bookRevision,
   comment,
   pending,
+  project,
   revisionDoc,
   scoreDoc,
   scoreComponents,
@@ -46,6 +47,8 @@ export const OwnProject: Story = {
       await canvas.findByText(comment.body),
     ).toBeVisible();
     await expect(canvas.queryByText("de outro projeto")).toBeNull();
+    await expect(canvas.getByRole("link", { name: "Baixar .mscz" })).toBeVisible();
+    await expect(canvas.queryByRole("link", { name: "Baixar MusicXML" })).toBeNull();
   },
 };
 
@@ -86,6 +89,7 @@ export const VersionHistory: Story = {
       getScore: () => Promise.resolve({ ...scoreDoc, latestRevisionId: latest.id }),
       getScoreRevision: () => Promise.resolve(pinned),
       getScoreRevisions: () => Promise.resolve([latest, pinned, first]),
+      countComments: (_scoreId: string, revisionId: string) => Promise.resolve(revisionId === pinned.id ? 3 : 0),
     },
   },
   play: async ({ canvasElement }) => {
@@ -95,7 +99,10 @@ export const VersionHistory: Story = {
     const comments = await canvas.findByRole("heading", { name: /Comentários/ });
     await expect(preview.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(comments.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await expect(canvas.getByText(/Versão #2 fixada em/)).toBeVisible();
+    await expect(canvas.getByText("versão #2")).toBeVisible();
+    // The pinned version, not the latest.
+    await expect(canvas.getByRole("link", { name: "Abrir página da partitura" }))
+      .toHaveAttribute("href", "/partituras/fixture-score/versoes/revision-2");
     await userEvent.click(within(preview).getByRole("tab", { name: /Flauta/ }));
     await expect(within(preview).getByRole("tab", { name: /Flauta/ })).toHaveAttribute("aria-selected", "true");
 
@@ -104,10 +111,12 @@ export const VersionHistory: Story = {
     await expect(pinnedRow).toHaveTextContent(/Versão #2.*Fixada neste caderninho/);
     await expect(pinnedRow).not.toHaveTextContent("Mais recente");
     await expect(oldest).toHaveTextContent("Versão #1");
+    await expect(await within(pinnedRow).findByText("3 comentários")).toBeVisible();
+    await expect(newest).not.toHaveTextContent("comentário");
     await userEvent.click(oldest);
     await expect(await canvas.findByText("/partituras/fixture-score/versoes/revision-1")).toBeVisible();
     await userEvent.click(canvas.getByRole("link", { name: "Voltar à história" }));
-    await expect(await canvas.findByText(/Versão #2 fixada em/)).toBeVisible();
+    await expect(await canvas.findByText("versão #2")).toBeVisible();
   },
 };
 
@@ -151,6 +160,12 @@ export const ForeignScore: Story = {
   args: {
     services: {
       ...services,
+      getProjectBySlug: (slug: string) => Promise.resolve(
+        slug === project.id ? project : { ...project, id: slug, slug, title: "Bloco vizinho" },
+      ),
+      getScoreRevision: () => Promise.resolve({
+        ...revisionDoc, musicxml: { path: "fixture.musicxml", url: "/fixtures/score.musicxml" },
+      }),
       getScore: () =>
         Promise.resolve({ ...scoreDoc, projectId: "bloco-vizinho" }),
     },
@@ -158,6 +173,11 @@ export const ForeignScore: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("de outro projeto")).toBeVisible();
+    // Files are named after the score's own project.
+    await expect(canvas.getByRole("link", { name: "Baixar .mscz" }))
+      .toHaveAttribute("download", `Bloco vizinho - ${scoreDoc.title} - versão 2.mscz`);
+    await expect(canvas.getByRole("link", { name: "Baixar MusicXML" }))
+      .toHaveAttribute("download", `Bloco vizinho - ${scoreDoc.title} - versão 2.musicxml`);
   },
 };
 
@@ -165,17 +185,20 @@ export const ForeignPrivateScore: Story = {
   args: {
     services: {
       ...services,
+      countComments: fn(services.countComments),
       getMemberRole: () => Promise.resolve(undefined),
       getScore: () => Promise.resolve({
         ...scoreDoc, projectId: "bloco-vizinho", published: null,
       }),
     },
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("de outro projeto")).toBeVisible();
     await expect(canvas.queryByText(comment.body)).not.toBeInTheDocument();
     await expect(canvas.queryByPlaceholderText("Escreva um comentário sobre esta versão")).not.toBeInTheDocument();
+    await expect((await canvas.findAllByRole("link", { name: /Versão #/ })).length).toBeGreaterThan(0);
+    await expect(args.services.countComments).not.toHaveBeenCalled();
   },
 };
 

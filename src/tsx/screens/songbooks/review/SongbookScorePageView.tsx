@@ -11,7 +11,7 @@ import { toDisplayParts } from "../../../../lib/displayParts";
 import { canEditSongbook, isEditor, isReviewer } from "../../../../lib/roles";
 import { useMemberRoleValue } from "../../../../lib/useMemberRoleValue";
 import { resolveScoreMetadata } from "../../../../lib/scoreMetadata";
-import { publicSongbookPath, songbookEditPath, songbookPath } from "../../../../lib/routes";
+import { publicSongbookPath, scoreRevisionPath, songbookEditPath, songbookPath } from "../../../../lib/routes";
 import { buildExportDeepLink } from "../../../../../types/exportDeepLink";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
 import { uploadPath } from "../../../../lib/uploadPath";
@@ -19,6 +19,7 @@ import { Link as ButtonLink } from "../../../atoms/Link";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
 import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 import { EditCopyButton, type EditCopyButtonServices } from "../../../components/scores/EditCopyButton";
+import { ScorePageHeader } from "../../../components/scores/detail/ScorePageHeader";
 import { ScoreRevisionListView, type ScoreRevisionListServices } from "../../../components/scores/detail/ScoreRevisionListView";
 
 import type { ScoreDisplayArrangement, ScoreDisplayPart, ScorePin } from "../../../components/scores/detail/ScoreDisplay";
@@ -39,6 +40,7 @@ interface LoadedScoreThread {
   // controls).
   foreign: boolean;
   scoreProjectId: string;
+  scoreProjectTitle: string;
   scorePublished: boolean;
   // The revision this songbook pins, which may be older than the latest.
   revisionId: string;
@@ -51,6 +53,8 @@ interface LoadedScoreThread {
   arranger?: string;
   sub: string;
   tags: string[];
+  msczUrl: string;
+  musicXmlUrl: string | null;
   arrangementMidiUrl: string | null;
   arrangement?: ScoreDisplayArrangement;
   parts: ScoreDisplayPart[];
@@ -83,19 +87,26 @@ async function load(
   if (!score || score.deletedAt || !scoreRevision) {
     return "missing";
   }
+  const foreign = score.projectId !== songbook.projectId;
+  const scoreProject = foreign
+    ? await services.getProjectBySlug(score.projectId).catch(() => null)
+    : project;
   return {
     songbookId: songbook.id,
     songbookTitle: songbook.title,
     songbookProjectId: songbook.projectId,
     songbookProjectTitle: project?.title,
     songbookRevisionId: songbook.currentRevisionId,
-    foreign: score.projectId !== songbook.projectId,
+    foreign,
     scoreProjectId: score.projectId,
+    scoreProjectTitle: scoreProject?.title ?? score.projectId,
     scorePublished: !!score.published,
     revisionId,
     revisionNumber: scoreRevision.revisionNumber,
     latestRevisionId: score.latestRevisionId,
     ...resolveScoreMetadata(score),
+    msczUrl: scoreRevision.mscz.url,
+    musicXmlUrl: scoreRevision.musicxml?.url || null,
     arrangementMidiUrl: scoreRevision.midi.url || null,
     arrangement: scoreRevision.arrangement && {
       svgUrls: scoreRevision.arrangement.svg.map(({ url }) => url),
@@ -263,12 +274,30 @@ export function SongbookScorePageView({
         songbook={{ slug: songbookSlug, title: loaded.songbookTitle, member: true }}
         current={loaded.title}
       />
-      <div className="d-flex justify-content-between align-items-start gap-2 mb-1 flex-wrap">
-        <div className="d-flex align-items-baseline gap-2">
-          <h2 className="mb-0">{loaded.title}</h2>
-          {loaded.foreign && <Badge variant="muted">de outro projeto</Badge>}
-        </div>
-        <div className="d-flex flex-wrap gap-2">
+      <ScorePageHeader
+        title={loaded.title}
+        revisionNumber={loaded.revisionNumber}
+        badges={loaded.foreign && <Badge variant="muted">de outro projeto</Badge>}
+        context={<>
+          Fixada em{" "}
+          <Link to={songbookPath(projectId, songbookSlug)}>
+            {loaded.songbookTitle}
+          </Link>
+          {canEditSongbook(role) && (
+            <>
+              {" · "}
+              <Link to={songbookEditPath(projectId, songbookSlug)}>Editar caderninho</Link>
+            </>
+          )}
+          {" · "}
+          <Link to={scoreRevisionPath(scoreId, loaded.revisionId)}>Abrir página da partitura</Link>
+        </>}
+        files={{
+          projectTitle: loaded.scoreProjectTitle,
+          msczUrl: loaded.msczUrl,
+          musicXmlUrl: loaded.musicXmlUrl,
+        }}
+        actions={<>
           {isEditor(role) && FEATURE_FLAG_BROWSER_UPLOAD && (
             <>
               <ButtonLink to={uploadPath(uploadContext)} size="sm" variant="primary">
@@ -293,22 +322,11 @@ export function SongbookScorePageView({
               score={{ scoreId, projectId: loaded.scoreProjectId, title: loaded.title, revisionId: loaded.revisionId }}
               user={currentUser}
               services={services}
+              variant="primary"
             />
           )}
-        </div>
-      </div>
-      <p className="text-muted mb-3">
-        Versão #{loaded.revisionNumber} fixada em{" "}
-        <Link to={songbookPath(projectId, songbookSlug)}>
-          {loaded.songbookTitle}
-        </Link>
-        {canEditSongbook(role) && (
-          <>
-            {" · "}
-            <Link to={songbookEditPath(projectId, songbookSlug)}>Editar caderninho</Link>
-          </>
-        )}
-      </p>
+        </>}
+      />
       <Row>
         <Col as="section" aria-label="Prévia da partitura" lg={canReadThread && currentUser ? 8 : 12}>
           <components.ScoreDisplay
@@ -362,6 +380,8 @@ export function SongbookScorePageView({
           projectId={loaded.scoreProjectId}
           pinnedRevisionId={loaded.revisionId}
           latestRevisionId={loaded.latestRevisionId}
+          showCommentCounts={canReadThread}
+          reloadKey={commentReloads}
         />
       </section>
     </Page>
