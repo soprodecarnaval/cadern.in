@@ -77,6 +77,39 @@
 .enviar-field { display: flex; flex-direction: column; gap: var(--ds-space-1); }
 .enviar-field label { font-weight: var(--ds-weight-heading); }
 .enviar-field .enviar-hint { margin: 0; }
+/* An admin's correction: kept, so it reads as a disabled field but can be selected. */
+.enviar-field .ds-field[readonly] { border-color: #999; background: var(--ds-surface-disabled); color: var(--ds-text-secondary); }
+
+/* A new version (042): the file's data next to the saved data, below it on narrow screens. */
+.enviar-file-value {
+  margin: var(--ds-space-1) 0 0;
+  padding-left: var(--ds-space-3);
+  border-left: var(--ds-border) solid var(--ds-yellow);
+  overflow-wrap: anywhere;
+}
+.enviar-file-label { display: block; color: var(--ds-text-secondary); font-size: var(--ds-caption); }
+.enviar-data-sources { display: none; }
+@media (min-width: 769px) {
+  .enviar-data.is-comparing { max-width: none; }
+  .is-comparing .enviar-field, .is-comparing .enviar-data-sources {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--ds-space-6);
+  }
+  .is-comparing .enviar-field > * { grid-column: 1; }
+  .is-comparing .enviar-data-sources { color: var(--ds-text-secondary); font-size: var(--ds-caption); overflow-wrap: anywhere; }
+  .is-comparing .enviar-data-sources > :last-child { padding-left: calc(var(--ds-space-4) + var(--ds-border)); }
+  .is-comparing .enviar-field > .enviar-file-value {
+    grid-area: 2 / 2;
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    margin: 0;
+    padding-left: var(--ds-space-4);
+  }
+  /* The column heading says it; still read out with each field. */
+  .enviar-file-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 .enviar-field-error { color: var(--ds-invalid); margin: 0; }
 
 .enviar-parts td, .enviar-parts th { vertical-align: middle; }
