@@ -19,6 +19,7 @@ import { ProjectBreadcrumb } from "../../components/navigation/ProjectBreadcrumb
 import { EditCopyButton, type EditCopyButtonServices } from "../../components/scores/EditCopyButton";
 import { uploadPath } from "../../../lib/uploadPath";
 import { projectPath } from "../../../lib/routes";
+import { resolveScoreMetadata } from "../../../lib/scoreMetadata";
 import { useMemberRoleValue } from "../../../lib/useMemberRoleValue";
 
 import type { ScorePin } from "../../components/scores/detail/ScoreDisplay";
@@ -354,9 +355,14 @@ export function ScorePageView({
           uploaded={score.uploaded}
           current={score}
           onHide={() => setEditing(false)}
-          onSaved={(override) =>
-            setScore({ ...score, ...score.uploaded, ...override })
-          }
+          onSaved={(metadataOverride) => setScore({
+            ...score,
+            ...resolveScoreMetadata({
+              ...score.uploaded,
+              cachedMetadata: score.uploaded,
+              metadataOverride,
+            }),
+          })}
         />
       )}
     </Page>

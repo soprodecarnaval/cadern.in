@@ -104,6 +104,26 @@ export const EditMetadata: Story = {
   },
 };
 
+// The file never had an arranger: clearing the correction must clear the page.
+export const ClearCorrectedArranger: Story = {
+  args: {
+    services: {
+      ...services,
+      loadScore: () => Promise.resolve({ ...loadedScore, arranger: "Arranjador corrigido" }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/Arranjador corrigido/)).toBeVisible();
+    await userEvent.click(await canvas.findByRole("button", { name: "Editar metadados" }));
+    const dialog = await within(document.body).findByRole("dialog");
+    await userEvent.clear(within(dialog).getByRole("textbox", { name: "Arranjador" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
+    await expect(canvas.queryByText(/Arranjador corrigido/)).toBeNull();
+  },
+};
+
 // The owner publishes the shown version without a songbook (task 027).
 export const PublishDirectly: Story = {
   args: {
