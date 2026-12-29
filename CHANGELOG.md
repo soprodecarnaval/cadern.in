@@ -2,6 +2,57 @@
 
 Mudanças do cadern.in publicadas em produção, da mais recente para a mais antiga.
 
+## 2026-12-28
+
+### Partituras
+
+- Ao enviar uma nova versão pelo site, **Dados** começa com o que já está salvo
+  no cadern.in. Os dados do arquivo aparecem ao lado, para comparar e copiar.
+  Campos corrigidos por um admin ficam somente leitura.
+  ([#575](https://github.com/soprodecarnaval/cadern.in/pull/575))
+- Um arquivo enviado a partir de «nova versão» continua sendo versão daquela
+  partitura mesmo com outro título, a menos que o arquivo já seja de outra
+  partitura do cadern.in.
+  ([#575](https://github.com/soprodecarnaval/cadern.in/pull/575))
+- Em um caderninho, a página da partitura ganha downloads da versão fixada,
+  **Editar metadados**, solicitações de revisão e link para a página da
+  partitura. Editar e solicitar dependem do seu papel no projeto da partitura.
+  ([#574](https://github.com/soprodecarnaval/cadern.in/pull/574))
+- Apagar um arranjador corrigido não deixa mais o nome antigo na página da
+  partitura. ([#574](https://github.com/soprodecarnaval/cadern.in/pull/574))
+
+### Caderninhos
+
+- **Gerenciar** mostra as músicas em cartões, em seções que podem ser
+  recolhidas, com a contagem de comentários por música, por seção e no total.
+  ([#570](https://github.com/soprodecarnaval/cadern.in/pull/570))
+- A biblioteca não mostra mais caderninhos de projetos excluídos.
+  ([#568](https://github.com/soprodecarnaval/cadern.in/pull/568))
+
+### Piratas
+
+- O Sol4 do trombone volta à 2ª posição no pirata padrão, no site e no plugin.
+  ([#569](https://github.com/soprodecarnaval/cadern.in/pull/569))
+- Converter uma partitura que tem o mesmo trompete em pistos e em posições não
+  gera mais dois trompetes iguais: a parte em pistos vira o pirata antigo.
+  ([#567](https://github.com/soprodecarnaval/cadern.in/pull/567))
+
+### Plugin do MuseScore
+
+- Nova versão 3.4.2 do plugin, para baixar em [cadern.in/plugin](https://cadern.in/plugin).
+  Inclui a correção do Sol4 do trombone.
+  ([#569](https://github.com/soprodecarnaval/cadern.in/pull/569))
+- Ao adicionar piratas, o plugin registra na partitura se são de pistos ou de
+  posições, para o cadern.in reconhecer o pirata certo no envio.
+  ([#566](https://github.com/soprodecarnaval/cadern.in/pull/566))
+
+### Site
+
+- O histórico de mudanças ganha uma página pública, **Novidades**, com link no
+  rodapé. ([#573](https://github.com/soprodecarnaval/cadern.in/pull/573))
+- O acervo carrega só na página inicial e em **Montar**, e não mais em todas as
+  páginas. ([#571](https://github.com/soprodecarnaval/cadern.in/pull/571))
+
 ## 2026-12-24
 
 ### Acervo

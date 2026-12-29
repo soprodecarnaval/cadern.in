@@ -77,7 +77,7 @@ function griff_trombone(midi) {
     case 66: return "2";
     case 67: return "1";
     case 68: return "3";
-    case 69: return "4";
+    case 69: return "2";
     case 70: return "3";
     case 71: return "2";
     case 72: return "1";

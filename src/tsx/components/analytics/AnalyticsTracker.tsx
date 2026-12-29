@@ -4,11 +4,13 @@ import { app } from "../../../firebase";
 import { ANALYTICS_PROVIDERS } from "../../../featureFlags";
 import { ROUTE_PATTERNS } from "../../../lib/routes";
 import {
+  analyticsStorage,
   CONSENT_PROMPT_EVENT,
   readConsent,
   writeConsent,
   type AnalyticsConsent,
 } from "../../../lib/analytics/consent";
+import { connectCatalogLoadSink } from "../../../lib/analytics/catalogLoads";
 import { clickParams, pageViewParams } from "../../../lib/analytics/events";
 import { startProviders, type AnalyticsSink } from "../../../lib/analytics/providers";
 import { ConsentBannerView } from "./ConsentBannerView";
@@ -18,14 +20,6 @@ const TOOL_NAMES = {
   cloudflare: "o Cloudflare",
 } as const;
 const TOOLS = ANALYTICS_PROVIDERS.map((provider) => TOOL_NAMES[provider]);
-
-function storage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Measures page views and clicks on production, once the visitor accepts.
@@ -44,7 +38,7 @@ export function AnalyticsTracker() {
 
 function ConsentedAnalytics() {
   const [consent, setConsent] = useState<AnalyticsConsent | null>(() =>
-    readConsent(storage()),
+    readConsent(analyticsStorage()),
   );
   const [prompting, setPrompting] = useState(consent === null);
   const [sinks, setSinks] = useState<AnalyticsSink[]>([]);
@@ -105,8 +99,13 @@ function ConsentedAnalytics() {
     return () => document.removeEventListener("click", onClick, { capture: true });
   }, [sinks]);
 
+  useEffect(() => {
+    if (consent !== "granted" || sinks.length === 0) { return; }
+    return connectCatalogLoadSink((result) => sinks.forEach((sink) => sink.catalogLoad(result)));
+  }, [consent, sinks]);
+
   const choose = (choice: AnalyticsConsent) => {
-    writeConsent(storage(), choice);
+    writeConsent(analyticsStorage(), choice);
     setPrompting(false);
     if (choice === "denied" && started.current) {
       // Loaded scripts can't be unloaded: start over without them.

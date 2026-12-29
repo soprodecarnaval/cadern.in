@@ -110,6 +110,68 @@ export const Data: Story = {
   },
 };
 
+const savedScore: NonNullable<EnviarState["saved"]> = {
+  kind: "version",
+  source: { scoreId: "cilada", revisionId: "r1" },
+  metadata: { title: "Cilada", composer: "Compositor de exemplo", arranger: "Ana Silva", sub: "", tags: ["marcha", "carnaval"] },
+  corrected: [],
+};
+const newVersion = (saved: Partial<typeof savedScore> = {}) => state({
+  step: "dados",
+  metadata: savedScore.metadata,
+  saved: { ...savedScore, ...saved },
+  fileMetadata: { title: "CILADA v3 final", composer: "", arranger: "Ana Silva", sub: "Trecho de exemplo da letra", tags: ["marcha"] },
+});
+
+// A new version starts from the saved data; what the file says is next to it (042).
+export const NewVersionData: Story = {
+  args: { state: newVersion(), context: { projectId: "bloco-exemplo", scoreId: "cilada" } },
+  render: Data.render,
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = canvas.getByLabelText("Título");
+    await expect(title).toHaveValue("Cilada");
+    await expect(title).toHaveAccessibleDescription("No arquivo: CILADA v3 final");
+    await expect(canvas.getByLabelText("Letra")).toHaveValue("");
+    await expect(canvas.getByLabelText("Letra")).toHaveAccessibleDescription("No arquivo: Trecho de exemplo da letra");
+    await expect(canvas.getByLabelText("Tags")).toHaveValue("marcha, carnaval");
+    // Nothing is shown for what the file leaves empty.
+    await expect(canvas.getByLabelText("Compositor")).not.toHaveAccessibleDescription();
+    await expect(canvas.queryByText(/Este arquivo é/)).toBeNull();
+    await userEvent.type(canvas.getByLabelText("Letra"), "Outra letra");
+    await expect(args.onMetadata).toHaveBeenLastCalledWith({ ...savedScore.metadata, sub: "Outra letra" });
+  },
+};
+
+export const NewVersionCorrectedByAdmin: Story = {
+  ...NewVersionData,
+  args: { ...NewVersionData.args, state: newVersion({ corrected: ["title", "tags"] }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText("Título")).toHaveAttribute("readonly");
+    await expect(canvas.getByLabelText("Título")).toHaveAccessibleDescription("Corrigido por um admin. No arquivo: CILADA v3 final");
+    await userEvent.type(canvas.getByLabelText("Tags"), ", frevo");
+    await expect(canvas.getByLabelText("Tags")).toHaveValue("marcha, carnaval");
+    await expect(canvas.getByLabelText("Compositor")).not.toHaveAttribute("readonly");
+    await expect(canvas.getByRole("button", { name: "Formatar 3 partes" })).toBeEnabled();
+  },
+};
+
+// Sent from the project: the screen says which score the file belongs to.
+export const RecognizedVersionData: Story = {
+  args: { state: newVersion() },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/^Este arquivo é uma nova versão de “Cilada”\./)).toBeVisible();
+  },
+};
+
+export const CopyData: Story = {
+  args: { state: newVersion({ kind: "fork", projectTitle: "Bloco Vizinho" }) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/^Este arquivo é de “Cilada”, do projeto Bloco Vizinho\. O envio cria uma cópia neste projeto\./)).toBeVisible();
+  },
+};
+
 export const StepFooter: Story = {
   args: { state: state({ step: "partes" }) },
   render: function Render(args) {

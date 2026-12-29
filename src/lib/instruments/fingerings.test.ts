@@ -8,7 +8,7 @@ import {
 describe("trombone slide positions", () => {
   it("maps C-indexed keys 42, 69, 71, and 72 to their primary slide positions", () => {
     expect(TROMBONE_POSITIONS[42]).toBe(7); // concert E2
-    expect(TROMBONE_POSITIONS[69]).toBe(4); // concert G4
+    expect(TROMBONE_POSITIONS[69]).toBe(2); // concert G4
     expect(TROMBONE_POSITIONS[71]).toBe(2); // concert A4
     expect(TROMBONE_POSITIONS[72]).toBe(1); // concert Bb4
   });

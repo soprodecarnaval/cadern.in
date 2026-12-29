@@ -4,7 +4,8 @@ import type { ProjectDoc, ScoreDoc, ScoreRevisionDoc } from "../../types/docs";
 import { buildCatalog, type StoredDoc } from "../../functions/src/publishedCatalog";
 import type { WithId } from "./db";
 import { fetchPublishedCatalog, parsePublishedCatalog } from "./publishedCatalog";
-import { buildPublishedCollection } from "./publishedCollection";
+import { buildPublishedCollection, collectionOf } from "./publishedCollection";
+import { toScoreViewModel } from "./viewModels";
 
 vi.mock("../firebase", () => ({ storage: { app: { options: { storageBucket: "bucket" } } } }));
 
@@ -39,6 +40,7 @@ const scores = [
   score("other-project", { projectId: "garota", ...from("leaf") }),
   score("dead-project", { projectId: "morto" }),
   score("no-revision", from("leaf")),
+  score("unrelated-draft", { published: null }),
   score("alone"),
 ];
 const readRevision = (scoreId: string, id: string) =>
@@ -63,6 +65,29 @@ describe("published catalog", () => {
     expect(expected.allScores).toHaveLength(5);
     expect(expected.searchScores.map((s) => s.id)).toEqual(["leaf", "other-project", "alone"]);
     expect(parsePublishedCatalog(await catalogJson())).toEqual(expected);
+  });
+
+  it("loads only the missing ancestors without changing the previous search results", async () => {
+    const known = scores.filter((doc) => doc.published);
+    const readParents = vi.fn((ids: string[]) => Promise.resolve(new Map(
+      ids.map((id) => [id, scores.find((doc) => doc.id === id)?.forkedFrom?.scoreId]),
+    )));
+    // Original full-scan grouping, independent of the new ancestry traversal.
+    const available = (await Promise.all(scores.map(async (doc) => {
+      const project = projects.find((p) => p.id === doc.projectId);
+      if (!project || project.deletedAt || doc.deletedAt || !doc.published) { return []; }
+      const rev = await readRevision(doc.id, doc.published.revisionId);
+      return rev ? [{ doc, score: toScoreViewModel(doc, rev, project.title) }] : [];
+    }))).flat();
+    const expected = collectionOf(available, scores);
+    const read = vi.fn(readRevision);
+
+    expect(await buildPublishedCollection(projects, known, read, readParents)).toEqual(expected);
+    expect(readParents).toHaveBeenCalledTimes(1);
+    expect(readParents).toHaveBeenCalledWith(["hidden"]);
+    expect(read.mock.calls.map(([id]) => id)).toEqual([
+      "root", "leaf", "sibling-b", "other-project", "no-revision", "alone",
+    ]);
   });
 
   it.each([

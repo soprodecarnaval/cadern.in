@@ -9,6 +9,14 @@ export const CONSENT_STORAGE_KEY = "cadernin.analyticsConsent";
 /** Dispatched on `window` to show the consent banner again (footer link). */
 export const CONSENT_PROMPT_EVENT = "cadernin:analytics-consent-prompt";
 
+export function analyticsStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 export function readConsent(
   storage: Pick<Storage, "getItem"> | undefined,
 ): AnalyticsConsent | null {

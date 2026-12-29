@@ -9,7 +9,7 @@ import "tubaNotation.js" as TubaNotation
 
 MuseScore {
     id: caderninhoFormatter
-    version: "3.4.1"
+    version: "3.4.2"
     description: "Different options for formatting the score for carnival"
     pluginType: "dialog"
     dockArea: "left"
@@ -520,6 +520,12 @@ MuseScore {
             for (var j = 0; j < (endTrack - startTrack) / 4; j++)
                 cleanFingering(score, startTrack / 4 + j);
         }
+        stampPirata(score, "");
+    }
+
+    // Tells cadern.in which pirata the valve parts use when their numbers (only 1 to 3) fit both.
+    function stampPirata(score, pirata) {
+        score.setMetaTag("cadernin-pirata", pirata);
     }
 
     function cleanFingering(score, staff) {
@@ -560,6 +566,7 @@ MuseScore {
                 griffStaff(score, staffIdx, fn);
             }
         }
+        stampPirata(score, useValveFingerings ? "valves" : "positions");
     }
 
     function scoreExtremes(score, staffIdx) {

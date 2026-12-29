@@ -19,6 +19,7 @@ import {
   MAX_SCORE_BYTES, applySmartFormatting, choicesFrom, initialSmartFormatting, initialState, metadataFromTags, reformatMetadata,
   partRows, rowsFromStored, undoSmartFormatting, type EnviarState, type PartRow, type Step, type StoredPart,
 } from "./enviarState";
+import { findSavedScore } from "../../../lib/savedScore";
 import type { ScoreMetadata, ScoreRevisionDoc } from "../../../../types/docs";
 import type { WithId } from "../../../lib/db";
 import { withBaseConversion } from "../../../lib/reformatConversion";
@@ -77,6 +78,12 @@ const message = (error: unknown) => {
   }
   return error instanceof Error ? error.message : String(error);
 };
+
+const SAVED_SCORE_FAILED = "Não foi possível consultar os dados salvos no cadern.in. Confira sua conexão e escolha o arquivo de novo.";
+
+/** The score and version a file was uploaded as, if it says. */
+const fileIdentity = (bytes: Uint8Array, fileName: string | null) =>
+  readMsczIdentityBytes(fileName?.toLowerCase().endsWith(".mscx") ? packageMscx(bytes) : bytes);
 
 /** What a part's pages depend on: its resolved settings and the instrument it is filed under. */
 const pageSignature = (profile: FormattingProfile, part: PartRef, instrument: Instrument | undefined) =>
@@ -206,13 +213,27 @@ export function useEnviarFlow(deps: EnviarDeps) {
       const { session: open, catalog, fromMusicXml } = await openSession(fileName, signal);
       const tags = open.importInfo.metaTags;
       const rows = partRows(catalog.parts);
+      const fromFile = metadataFromTags(tags, fileName);
+      const { context, services } = depsRef.current;
+      const saved = stored ? null : await findSavedScore(
+        context,
+        { title: fromFile.title, source: fileIdentity(fileBytes, fileName) },
+        services.getScore,
+      ).catch((error: unknown) => {
+        console.error(error);
+        throw new Error(SAVED_SCORE_FAILED);
+      });
+      signal.throwIfAborted();
       update({
         // A reformat's data is the stored revision's. Its parts are too when they come from the
         // MusicXML, and it opens on the formatting; from the .mscz it opens on the parts to remap.
         step: depsRef.current.context.mode === "reformat" && fromMusicXml ? "formatacao" : "partes",
         partsFromRevision: depsRef.current.context.mode === "reformat" && fromMusicXml,
         status: { kind: "idle" },
-        metadata: stored?.metadata ?? metadataFromTags(tags, fileName),
+        metadata: stored?.metadata ?? saved?.metadata ?? fromFile,
+        saved,
+        // The title only when the file has one: the file name is not its metadata.
+        fileMetadata: { ...fromFile, title: tags.workTitle?.trim() ?? "" },
         rows: stored ? rowsFromStored(rows, stored.parts, stored.profile) : rows,
         // Part settings stored by name move to each part's ordinal (023).
         profile: stored ? keyedByOrdinal(stored.profile, catalog.parts) : DEFAULT_FORMATTING_PROFILE,
@@ -457,10 +478,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
       }
       update({ step, status: { kind: "preparing" }, target: null, checks: null });
       try {
-        const archive = bytes.current && state.fileName?.toLowerCase().endsWith(".mscx")
-          ? packageMscx(bytes.current)
-          : bytes.current;
-        const source = archive ? readMsczIdentityBytes(archive) : null;
+        const source = state.saved?.source ?? (bytes.current ? fileIdentity(bytes.current, state.fileName) : null);
         const prepared = await prepareUpload(context, { title: state.metadata.title, ...(source ? { source } : {}) }, user.uid, services);
         if (signal.aborted) {return;}
         if (!prepared.ok) {
@@ -474,7 +492,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
       return;
     }
     update({ step, status: { kind: "idle" } });
-  }, [fail, openSession, state.fileName, state.metadata.title, update]);
+  }, [fail, openSession, state.fileName, state.metadata.title, state.saved, update]);
 
   const send = useCallback(async () => {
     const { context, user, services, upload } = depsRef.current;
@@ -490,7 +508,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
         ...state.profile,
         manualOffsets: { ...Object.fromEntries(recoveredOffsets.current), ...state.profile.manualOffsets },
       } : state.profile;
-      const { parsed: drawn } = await renderForUpload(bytes.current, fileName, profile, choicesFrom(state.rows), {
+      const { parsed: rendered } = await renderForUpload(bytes.current, fileName, profile, choicesFrom(state.rows), {
         signal,
         metadata: state.metadata,
         arrangementRows: state.rows,
@@ -506,6 +524,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
       });
       signal.throwIfAborted();
       update({ status: { kind: "uploading" } });
+      const drawn = state.saved ? { ...rendered, source: state.saved.source } : rendered;
       const parsed = reformatBase.current ? withBaseConversion(drawn, reformatBase.current) : drawn;
       const result = await commitUpload(context, parsed, state.target, user, {
         services,
@@ -523,7 +542,7 @@ export function useEnviarFlow(deps: EnviarDeps) {
     } catch (error) {
       if (!signal.aborted) {fail(error);}
     }
-  }, [fail, layoutWith, openSession, state.fileName, state.metadata, state.profile, state.rows, state.target, update]);
+  }, [fail, layoutWith, openSession, state.fileName, state.metadata, state.profile, state.rows, state.saved, state.target, update]);
 
   const previewArrangement = useCallback(async (signal: AbortSignal) => {
     const open = session.current;

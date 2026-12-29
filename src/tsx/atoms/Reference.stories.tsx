@@ -144,7 +144,7 @@ function ReferencePage() {
           <div className="ds-reference-badges">
             <div>
               <p className="ds-reference-caption">Neutra · estado comum</p>
-              <div className="ds-reference-row"><Badge>atual</Badge><Badge>reformatação</Badge></div>
+              <div className="ds-reference-row"><Badge>Mais recente</Badge><Badge>reformatação</Badge></div>
             </div>
             <div>
               <p className="ds-reference-caption">Destaque · o que está no ar ou importa mais</p>

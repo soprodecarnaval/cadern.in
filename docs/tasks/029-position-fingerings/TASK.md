@@ -22,6 +22,12 @@ impressão de transição para trompete.
   a do editor no navegador: de 0 → 1 a 123 → 7, sem mudar a tessitura do plugin.
   Isso também corrige a exceção da tabela antiga de tuba: o pistão 1 passa a
   corresponder à posição 3 em toda a tabela.
+- Ao adicionar piratas, o plugin carimba cada partitura com a propriedade
+  `cadernin-pirata` (`valves` ou `positions`); ao limpar, apaga o valor. O site
+  só usa o carimbo quando a digitação serve para os dois piratas (só 1, 2 e 3).
+  Vale a partir da próxima versão do plugin, ainda não lançada.
+  Antes de lançar, conferir no MuseScore, com «todas as partes», se o valor
+  fica salvo na partitura e em cada parte.
 - O código do plugin entrou na [PR #522](https://github.com/soprodecarnaval/cadern.in/pull/522).
   A [PR #524](https://github.com/soprodecarnaval/cadern.in/pull/524) atualizou
   o ZIP e a página de download para 3.4.0 em `main`. A conversão do caderninho
@@ -496,6 +502,11 @@ trompete como pirata antigo            ou não identificada
 - **Sem pirata** (`none`) não é convertido, mesmo no trompete. Antes, a
   conversão acrescentava posições a todo trompete do arquivo. Para acrescentar
   o pirata a uma dessas partes, usar **Reformatar**.
+- **Um trompete em cada pirata, com as mesmas notas** (envio pelo site com só
+  uma das cópias em pistos): a parte em posições fica como está, e a parte em
+  pistos vira o pirata antigo dela. A comparação usa as notas do arquivo; com
+  notas diferentes, são vozes distintas e só a parte em pistos é convertida.
+  Com um terceiro trompete de mesmas notas, nada é juntado.
 - **Não identificado** se comporta como antes do campo: conta como pendente e a
   conversão guarda a parte antiga.
 - **Versões já salvas:** `npm run backfill:notation` lista o que faria e

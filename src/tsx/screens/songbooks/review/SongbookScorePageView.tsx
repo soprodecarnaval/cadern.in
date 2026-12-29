@@ -4,26 +4,28 @@ import { Alert, Col, Row, Spinner } from "react-bootstrap";
 import { Badge } from "../../../atoms/Badge";
 import { Link, useParams } from "react-router-dom";
 
-import type { CommentAnchor, ReviewCommentDoc } from "../../../../../types/docs";
+import type { CommentAnchor, ReviewCommentDoc, ScoreMetadata } from "../../../../../types/docs";
 import type { WithId } from "../../../../lib/db";
 import { commentThreads } from "../../../../lib/comments";
 import { toDisplayParts } from "../../../../lib/displayParts";
-import { canEditSongbook, isEditor, isReviewer } from "../../../../lib/roles";
+import { canEditScoreMetadata, canEditSongbook, isEditor, isReviewer } from "../../../../lib/roles";
 import { useMemberRoleValue } from "../../../../lib/useMemberRoleValue";
-import { resolveScoreMetadata } from "../../../../lib/scoreMetadata";
-import { publicSongbookPath, songbookEditPath, songbookPath } from "../../../../lib/routes";
+import { resolveScoreMetadata, uploadedScoreMetadata } from "../../../../lib/scoreMetadata";
+import { publicSongbookPath, scoreRevisionPath, songbookEditPath, songbookPath } from "../../../../lib/routes";
 import { buildExportDeepLink } from "../../../../../types/exportDeepLink";
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../../featureFlags";
 import { uploadPath } from "../../../../lib/uploadPath";
+import { Button } from "../../../atoms/Button";
 import { Link as ButtonLink } from "../../../atoms/Link";
 import { ProjectBreadcrumb } from "../../../components/navigation/ProjectBreadcrumb";
 import { useDocumentTitle } from "../../../components/navigation/useDocumentTitle";
 import { EditCopyButton, type EditCopyButtonServices } from "../../../components/scores/EditCopyButton";
+import { ScorePageHeader } from "../../../components/scores/detail/ScorePageHeader";
 import { ScoreRevisionListView, type ScoreRevisionListServices } from "../../../components/scores/detail/ScoreRevisionListView";
 
 import type { ScoreDisplayArrangement, ScoreDisplayPart, ScorePin } from "../../../components/scores/detail/ScoreDisplay";
 
-interface LoadedScoreThread {
+interface LoadedScoreThread extends ScoreMetadata {
   songbookId: string;
   songbookTitle: string;
   songbookProjectId: string;
@@ -39,6 +41,7 @@ interface LoadedScoreThread {
   // controls).
   foreign: boolean;
   scoreProjectId: string;
+  scoreProjectTitle: string;
   scorePublished: boolean;
   // The revision this songbook pins, which may be older than the latest.
   revisionId: string;
@@ -46,11 +49,9 @@ interface LoadedScoreThread {
   // The score's latest revision: what an upload or a reformat from here
   // expects to replace, so a pin to an older version doesn't read as stale.
   latestRevisionId: string;
-  title: string;
-  composer: string;
-  arranger?: string;
-  sub: string;
-  tags: string[];
+  uploaded: ScoreMetadata;
+  msczUrl: string;
+  musicXmlUrl: string | null;
   arrangementMidiUrl: string | null;
   arrangement?: ScoreDisplayArrangement;
   parts: ScoreDisplayPart[];
@@ -83,19 +84,27 @@ async function load(
   if (!score || score.deletedAt || !scoreRevision) {
     return "missing";
   }
+  const foreign = score.projectId !== songbook.projectId;
+  const scoreProject = foreign
+    ? await services.getProjectBySlug(score.projectId).catch(() => null)
+    : project;
   return {
     songbookId: songbook.id,
     songbookTitle: songbook.title,
     songbookProjectId: songbook.projectId,
     songbookProjectTitle: project?.title,
     songbookRevisionId: songbook.currentRevisionId,
-    foreign: score.projectId !== songbook.projectId,
+    foreign,
     scoreProjectId: score.projectId,
+    scoreProjectTitle: scoreProject?.title ?? score.projectId,
     scorePublished: !!score.published,
     revisionId,
     revisionNumber: scoreRevision.revisionNumber,
     latestRevisionId: score.latestRevisionId,
     ...resolveScoreMetadata(score),
+    uploaded: uploadedScoreMetadata(score),
+    msczUrl: scoreRevision.mscz.url,
+    musicXmlUrl: scoreRevision.musicxml?.url || null,
     arrangementMidiUrl: scoreRevision.midi.url || null,
     arrangement: scoreRevision.arrangement && {
       svgUrls: scoreRevision.arrangement.svg.map(({ url }) => url),
@@ -134,6 +143,8 @@ export function SongbookScorePageView({
   components: {
     ScoreDisplay: typeof import("../../../components/scores/detail/ScoreDisplay").ScoreDisplay;
     ReviewCommentsPanel: typeof import("../../../components/review/ReviewCommentsPanelView").ReviewCommentsPanelView;
+    ScoreReviewRequests: typeof import("../../../components/review/ScoreReviewRequests").ScoreReviewRequests;
+    ScoreMetadataEditor: typeof import("../../scores/ScoreMetadataEditor").ScoreMetadataEditor;
   };
 }) {
   const { slug: projectId, songbookSlug, scoreId } = useParams<{
@@ -144,6 +155,7 @@ export function SongbookScorePageView({
   const [loaded, setLoaded] = useState<
     LoadedScoreThread | null | "missing" | "loading"
   >("loading");
+  const [editing, setEditing] = useState(false);
   const [comments, setComments] = useState<WithId<ReviewCommentDoc>[]>([]);
   const [commentReloads, setCommentReloads] = useState(0);
   const [selectedCommentId, setSelectedCommentId] = useState<string | null>(
@@ -163,8 +175,13 @@ export function SongbookScorePageView({
     services.getMemberRole,
   );
   const threadRole = threadScore?.foreign ? scoreRole : role;
+  // The score's own project decides who corrects its metadata or handles its
+  // review requests, even when another project's songbook pins it.
+  const canEditMetadata = threadRole !== "loading" && canEditScoreMetadata(threadRole);
+  const canRequestReview = threadRole !== "loading" && isReviewer(threadRole);
+  const threadRevisionId = threadScore?.revisionId;
   const canReadThread = isMember && !!threadScore &&
-    (threadScore.scorePublished || (threadRole !== "loading" && isReviewer(threadRole)));
+    (threadScore.scorePublished || canRequestReview);
 
   useEffect(() => {
     if (!projectId || !songbookSlug || !scoreId || !isMember) {
@@ -176,16 +193,16 @@ export function SongbookScorePageView({
 
   useEffect(() => {
     setComments([]);
-    if (!canReadThread || !threadScore || !scoreId) { return; }
+    if (!canReadThread || !threadRevisionId || !scoreId) { return; }
     let active = true;
     void services
-      .getComments(scoreId, threadScore.revisionId)
+      .getComments(scoreId, threadRevisionId)
       .then(
         (next) => { if (active) { setComments(next); } },
         () => { if (active) { setComments([]); } },
       );
     return () => { active = false; };
-  }, [canReadThread, threadScore, scoreId, commentReloads, services]);
+  }, [canReadThread, threadRevisionId, scoreId, commentReloads, services]);
 
   const threads = useMemo(() => commentThreads(comments), [comments]);
   const pins: ScorePin[] = threads.flatMap((t) =>
@@ -263,12 +280,30 @@ export function SongbookScorePageView({
         songbook={{ slug: songbookSlug, title: loaded.songbookTitle, member: true }}
         current={loaded.title}
       />
-      <div className="d-flex justify-content-between align-items-start gap-2 mb-1 flex-wrap">
-        <div className="d-flex align-items-baseline gap-2">
-          <h2 className="mb-0">{loaded.title}</h2>
-          {loaded.foreign && <Badge variant="muted">de outro projeto</Badge>}
-        </div>
-        <div className="d-flex flex-wrap gap-2">
+      <ScorePageHeader
+        title={loaded.title}
+        revisionNumber={loaded.revisionNumber}
+        badges={loaded.foreign && <Badge variant="muted">de outro projeto</Badge>}
+        context={<>
+          Fixada em{" "}
+          <Link to={songbookPath(projectId, songbookSlug)}>
+            {loaded.songbookTitle}
+          </Link>
+          {canEditSongbook(role) && (
+            <>
+              {" · "}
+              <Link to={songbookEditPath(projectId, songbookSlug)}>Editar caderninho</Link>
+            </>
+          )}
+          {" · "}
+          <Link to={scoreRevisionPath(scoreId, loaded.revisionId)}>Abrir página da partitura</Link>
+        </>}
+        files={{
+          projectTitle: loaded.scoreProjectTitle,
+          msczUrl: loaded.msczUrl,
+          musicXmlUrl: loaded.musicXmlUrl,
+        }}
+        actions={<>
           {isEditor(role) && FEATURE_FLAG_BROWSER_UPLOAD && (
             <>
               <ButtonLink to={uploadPath(uploadContext)} size="sm" variant="primary">
@@ -293,22 +328,26 @@ export function SongbookScorePageView({
               score={{ scoreId, projectId: loaded.scoreProjectId, title: loaded.title, revisionId: loaded.revisionId }}
               user={currentUser}
               services={services}
+              variant="primary"
             />
           )}
-        </div>
-      </div>
-      <p className="text-muted mb-3">
-        Versão #{loaded.revisionNumber} fixada em{" "}
-        <Link to={songbookPath(projectId, songbookSlug)}>
-          {loaded.songbookTitle}
-        </Link>
-        {canEditSongbook(role) && (
-          <>
-            {" · "}
-            <Link to={songbookEditPath(projectId, songbookSlug)}>Editar caderninho</Link>
-          </>
-        )}
-      </p>
+          {canEditMetadata && (
+            <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+              Editar metadados
+            </Button>
+          )}
+        </>}
+      />
+      {canRequestReview && currentUser && (
+        <components.ScoreReviewRequests
+          key={`${scoreId}/${loaded.revisionId}`}
+          projectId={loaded.scoreProjectId}
+          scoreId={scoreId}
+          revisionId={loaded.revisionId}
+          uid={currentUser.uid}
+          admin={canEditMetadata}
+        />
+      )}
       <Row>
         <Col as="section" aria-label="Prévia da partitura" lg={canReadThread && currentUser ? 8 : 12}>
           <components.ScoreDisplay
@@ -362,8 +401,28 @@ export function SongbookScorePageView({
           projectId={loaded.scoreProjectId}
           pinnedRevisionId={loaded.revisionId}
           latestRevisionId={loaded.latestRevisionId}
+          showCommentCounts={canReadThread}
+          reloadKey={commentReloads}
         />
       </section>
+      {editing && (
+        <components.ScoreMetadataEditor
+          show
+          scoreId={scoreId}
+          uploaded={loaded.uploaded}
+          current={loaded}
+          notice="A correção vale para a partitura em todo o site, não só neste caderninho."
+          onHide={() => setEditing(false)}
+          onSaved={(metadataOverride) => setLoaded({
+            ...loaded,
+            ...resolveScoreMetadata({
+              ...loaded.uploaded,
+              cachedMetadata: loaded.uploaded,
+              metadataOverride,
+            }),
+          })}
+        />
+      )}
     </Page>
   );
 }

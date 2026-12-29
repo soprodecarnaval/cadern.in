@@ -27,7 +27,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof ScorePageView>;
 
-export const Review: Story = {};
+export const Review: Story = {
+  play: async ({ canvasElement }) => {
+    const history = await within(canvasElement).findByRole("region", { name: "Histórico de versões" });
+    const [latest] = await within(history).findAllByRole("link");
+    await expect(latest).toHaveTextContent("Mais recente");
+  },
+};
 export const Public: Story = {
   args: { currentUser: null },
   play: async ({ canvasElement }) => {
@@ -95,6 +101,26 @@ export const EditMetadata: Story = {
         await within(document.body).findByRole("dialog"),
       ).toBeVisible();
     });
+  },
+};
+
+// The file never had an arranger: clearing the correction must clear the page.
+export const ClearCorrectedArranger: Story = {
+  args: {
+    services: {
+      ...services,
+      loadScore: () => Promise.resolve({ ...loadedScore, arranger: "Arranjador corrigido" }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/Arranjador corrigido/)).toBeVisible();
+    await userEvent.click(await canvas.findByRole("button", { name: "Editar metadados" }));
+    const dialog = await within(document.body).findByRole("dialog");
+    await userEvent.clear(within(dialog).getByRole("textbox", { name: "Arranjador" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
+    await expect(canvas.queryByText(/Arranjador corrigido/)).toBeNull();
   },
 };
 
