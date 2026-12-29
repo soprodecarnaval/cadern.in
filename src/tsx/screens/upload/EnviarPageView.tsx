@@ -254,35 +254,65 @@ function PartsStep({ state, onRows, lowBrass }: Pick<EnviarPageViewProps, "state
   );
 }
 
-function DataStep({ state, onMetadata, onStep }: Pick<EnviarPageViewProps, "state" | "onMetadata" | "onStep">) {
-  const { metadata } = state;
+/** What the fields start from, and what is shown next to them (042). */
+function dataIntro({ saved, metadata }: Pick<EnviarState, "saved" | "metadata">, launchedFrom: string | undefined): string {
+  const unchanged = "o arquivo .mscz vai como você enviou.";
+  if (!saved) {
+    return `Confira os dados lidos do arquivo. As correções valem para o que é guardado no cadern.in; ${unchanged}`;
+  }
+  const beside = "Junto de cada campo está o dado do arquivo, quando houver, para você comparar.";
+  const title = saved.metadata.title || metadata.title;
+  if (saved.kind === "fork") {
+    return `Este arquivo é de “${title}”, do projeto ${saved.projectTitle ?? "original"}. O envio cria uma cópia neste projeto. ` +
+      `Os campos trazem os dados salvos na partitura original. ${beside} As correções valem para a cópia; ${unchanged}`;
+  }
+  const named = saved.source.scoreId === launchedFrom ? "" : `Este arquivo é uma nova versão de “${title}”. `;
+  return `${named}Os campos trazem os dados já salvos no cadern.in. ${beside} As correções valem para o que é guardado no cadern.in; ${unchanged}`;
+}
+
+function DataStep({ state, context, onMetadata, onStep }: Pick<EnviarPageViewProps, "state" | "context" | "onMetadata" | "onStep">) {
+  const { metadata, saved, fileMetadata } = state;
   // Tags are typed as one comma-separated line; the text is kept as typed.
   const [tagsText, setTagsText] = useState(metadata.tags.join(", "));
   const problem = metadataProblem(metadata);
-  const field = (key: "title" | "composer" | "arranger" | "sub", label: string, hint?: string) => (
-    <div className="enviar-field">
-      <label htmlFor={`enviar-${key}`}>{label}</label>
-      <Input id={`enviar-${key}`} value={metadata[key] ?? ""} required={key === "title"}
-        aria-describedby={hint ? `enviar-${key}-hint` : undefined}
-        onChange={(event) => onMetadata({ ...metadata, [key]: event.target.value })} />
-      {hint && <p id={`enviar-${key}-hint`} className="enviar-hint">{hint}</p>}
-    </div>
-  );
+  const fromFile = (key: keyof ScoreMetadata) => saved ? (key === "tags" ? fileMetadata.tags.join(", ") : fileMetadata[key] ?? "") : "";
+  const hasFileData = (["title", "composer", "arranger", "sub", "tags"] as const).some(fromFile);
+  const field = (key: keyof ScoreMetadata, label: string, value: string, onChange: (text: string) => void, hint?: string) => {
+    const id = `enviar-${key}`;
+    const corrected = !!saved?.corrected.includes(key);
+    const file = fromFile(key);
+    if (corrected) {hint = undefined;}
+    const described = [hint && `${id}-hint`, corrected && `${id}-corrected`, file && `${id}-file`].filter(Boolean).join(" ");
+    return (
+      <div className="enviar-field">
+        <label htmlFor={id}>{label}</label>
+        <Input id={id} value={value} required={key === "title"} readOnly={corrected}
+          aria-describedby={described || undefined}
+          onChange={(event) => onChange(event.target.value)} />
+        {corrected && <p id={`${id}-corrected`} className="enviar-hint">Corrigido por um admin.</p>}
+        {hint && <p id={`${id}-hint`} className="enviar-hint">{hint}</p>}
+        {file && <p id={`${id}-file`} className="enviar-file-value"><span className="enviar-file-label">No arquivo: </span>{file}</p>}
+      </div>
+    );
+  };
+  const text = (key: "title" | "composer" | "arranger" | "sub", label: string) =>
+    field(key, label, metadata[key] ?? "", (value) => onMetadata({ ...metadata, [key]: value }));
   return (
     <section aria-labelledby="enviar-dados">
       <h2 id="enviar-dados" tabIndex={-1}>Dados</h2>
-      <p>Confira os dados lidos do arquivo. As correções valem para o que é guardado no cadern.in; o arquivo .mscz vai como você enviou.</p>
-      <form id="enviar-data-form" className="enviar-data" onSubmit={(event) => { event.preventDefault(); if (!problem) {onStep("formatacao");} }}>
-        {field("title", "Título")}
-        {field("composer", "Compositor")}
-        {field("arranger", "Arranjador")}
-        {field("sub", "Letra")}
-        <div className="enviar-field">
-          <label htmlFor="enviar-tags">Tags</label>
-          <Input id="enviar-tags" value={tagsText} aria-describedby="enviar-tags-hint"
-            onChange={(event) => { setTagsText(event.target.value); onMetadata({ ...metadata, tags: tagsFromText(event.target.value) }); }} />
-          <p id="enviar-tags-hint" className="enviar-hint">Separe as tags com vírgulas.</p>
-        </div>
+      <p>{dataIntro(state, context.scoreId)}</p>
+      <form id="enviar-data-form" className={`enviar-data${hasFileData ? " is-comparing" : ""}`} onSubmit={(event) => { event.preventDefault(); if (!problem) {onStep("formatacao");} }}>
+        {hasFileData && (
+          <div className="enviar-data-sources" aria-hidden="true">
+            <span>No cadern.in</span>
+            <span>No arquivo {state.fileName}</span>
+          </div>
+        )}
+        {text("title", "Título")}
+        {text("composer", "Compositor")}
+        {text("arranger", "Arranjador")}
+        {text("sub", "Letra")}
+        {field("tags", "Tags", tagsText, (value) => { setTagsText(value); onMetadata({ ...metadata, tags: tagsFromText(value) }); }, "Separe as tags com vírgulas.")}
         {problem && <p className="enviar-field-error" role="alert">{problem}</p>}
       </form>
     </section>

@@ -8,7 +8,8 @@
 //   2. a stale songbook link is refused and writes nothing;
 //   3. reformat that revision, then build a songbook PDF from its pages;
 //   4. send test-scores/marcha-do-remador.mscz (its voltas get moved; fingerings never
-//      do) and verify that smart-formatting moves make it into Storage and a songbook PDF.
+//      do) and verify that smart-formatting moves make it into Storage and a songbook PDF;
+//   5. send that file again as a new version: Dados starts from the saved data (task 042).
 // Env: CHROME (a Chrome/Chromium binary; default: Playwright's Chromium),
 // E2E_PORT (default 5199). Fails when an engine asset is missing (the engine
 // cannot load) or when the staleness gate lets a stale link through.
@@ -222,6 +223,7 @@ async function sendThroughScreen(page, { file, tweak = false, metadata = null } 
 
 let revisionId = null;
 let sentScoreId = null;
+let retitledScoreId = null;
 let correctedPart = null;
 let savedCorrection = null;
 try {
@@ -420,6 +422,7 @@ try {
         await page.locator('#enviar-feito').waitFor({ timeout: 300000 });
         const href = await page.getByRole('link', { name: 'Ver a partitura' }).getAttribute('href');
         const [, scoreId, revision] = /\/partituras\/([^/]+)\/versoes\/([^/?]+)/.exec(href);
+        retitledScoreId = scoreId;
         const data = await doc(`scores/${scoreId}/scoreRevisions/${revision}`);
         const [part] = data.parts.arrayValue.values.map((value) => value.mapValue.fields);
         const svg = part.svg.arrayValue.values.map((value) => str(value.mapValue.fields.url));
@@ -455,6 +458,41 @@ try {
         const chunks = [];
         for await (const chunk of pdf) chunks.push(chunk);
         assert(Buffer.concat(chunks).subarray(0, 4).equals(Buffer.from('%PDF')), 'the adjusted revision prints to PDF');
+        await page.close();
+    });
+    await step('starts a new version from the saved data, not the file\'s', async () => {
+        assert(retitledScoreId, 'a score to update');
+        // An admin's correction; the file has no identity and another title.
+        await json(`${FIRESTORE}scores/${retitledScoreId}?updateMask.fieldPaths=metadataOverride`, {
+            method: 'PATCH', headers: { ...ADMIN, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fields: { metadataOverride: { mapValue: { fields: { composer: { stringValue: 'Corrigida E2E' } } } } } }),
+        });
+        const before = str((await doc(`scores/${retitledScoreId}`)).latestRevisionId);
+        const page = await signedInPage(`/acervo-dev/enviar?partitura=${retitledScoreId}&versao=${before}`);
+        await page.locator('input[type=file]').setInputFiles(VOLTA_SCORE);
+        await page.getByRole('heading', { name: 'Partes', exact: true }).waitFor({ timeout: 180000 });
+        const trumpetName = await page.getByRole('checkbox', { name: /^Enviar PETE/ }).first().getAttribute('aria-label');
+        for (const part of await page.getByRole('checkbox', { name: /^Enviar/ }).all()) {
+            if (await part.getAttribute('aria-label') !== trumpetName) await part.uncheck();
+        }
+        await page.getByRole('button', { name: 'Continuar' }).click();
+        assert.equal(await page.getByLabel('Título').inputValue(), 'Ajuste automático E2E');
+        const composer = page.getByLabel('Compositor');
+        assert.equal(await composer.inputValue(), 'Corrigida E2E');
+        assert.equal(await composer.isEditable(), false, 'a corrected field is read-only');
+        assert(await page.locator('.enviar-file-value').count() > 0, 'the file\'s data is shown');
+        // Retitling the version does not move it to another score.
+        await page.getByLabel('Título').fill('Título novo E2E');
+        await page.getByRole('button', { name: /^Formatar/ }).click();
+        await page.getByText(/^1 parte ajustada/).waitFor({ timeout: 120000 });
+        await page.getByRole('button', { name: 'Continuar' }).click();
+        await page.locator('.enviar-summary').waitFor();
+        assert.match(await page.locator('.enviar-summary').innerText(), /Nova versão de “Ajuste automático E2E”/);
+        await page.getByRole('button', { name: 'Enviar partitura' }).click();
+        await page.locator('#enviar-feito').waitFor({ timeout: 300000 });
+        const score = await doc(`scores/${retitledScoreId}`);
+        assert.notEqual(str(score.latestRevisionId), before, 'the same score got the new version');
+        assert.equal(str(score.cachedMetadata.mapValue.fields.title), 'Título novo E2E');
         await page.close();
     });
 } finally {

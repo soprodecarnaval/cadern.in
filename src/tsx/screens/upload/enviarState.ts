@@ -16,6 +16,7 @@ import { DEFAULT_FORMATTING_PROFILE } from "../../../../types/formattingProfile"
 import type { RepinOutcome, UploadChecks } from "../../../lib/uploadFlow";
 import type { UploadProgress } from "../../../lib/uploadScore";
 import type { UploadTarget } from "../../../lib/uploadTarget";
+import type { SavedScore } from "../../../lib/savedScore";
 import type { SmartFormattingProgress, SmartFormattingReason, SmartFormattingResult } from "../../../lib/smartFormatting/types";
 import { applyManualOffsets, manualOffsetsFromMoves } from "../../../lib/scoreRender/collisionSvg";
 import type { LowBrassChoice } from "./lowBrassState";
@@ -239,8 +240,12 @@ export type EnviarState = {
   step: Step;
   status: Status;
   fileName: string | null;
-  /** What is stored as the score's uploaded metadata; starts from the file's tags. */
+  /** What is stored as the version's metadata; starts from the saved score's, or the file's for a new score. */
   metadata: ScoreMetadata;
+  /** The existing score this file is a version or copy of (042); null for a new score or a reformat. */
+  saved: SavedScore | null;
+  /** What the file itself says, shown next to the saved data. */
+  fileMetadata: ScoreMetadata;
   rows: PartRow[];
   profile: FormattingProfile;
   /** The part whose settings the formatting controls edit; null for the whole score. */
@@ -264,6 +269,8 @@ export const initialState = (): EnviarState => ({
   status: { kind: "idle" },
   fileName: null,
   metadata: { title: "", composer: "", arranger: "", sub: "", tags: [] },
+  saved: null,
+  fileMetadata: { title: "", composer: "", arranger: "", sub: "", tags: [] },
   rows: [],
   profile: DEFAULT_FORMATTING_PROFILE,
   editing: null,
