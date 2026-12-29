@@ -9,9 +9,8 @@ type: feature
 ## Objetivo
 
 Publicar o conteúdo de [`CHANGELOG.md`](../../../CHANGELOG.md) em `/novidades`,
-com um link **Novidades** no rodapé compartilhado. A
-[prévia HTML](../../mockups/changelog.html) contém o histórico completo, com
-índice de datas e sem subtítulo, ilustração ou divisor abaixo do título.
+com um link **Novidades** no rodapé compartilhado. A página contém o histórico
+completo, com índice de datas e sem subtítulo, ilustração ou divisor abaixo do título.
 
 ## Recomendação
 
@@ -37,8 +36,7 @@ Depois:  CHANGELOG.md → leitura no GitHub
 
 1. Gerar a página no build do site, preservando todas as datas, entradas,
    links e formatação do Markdown. Derivar o índice e as âncoras `#AAAA-MM-DD`
-   das mesmas datas, da mais recente à mais antiga. Incluir a cópia HTML
-   autônoma só para revisão neste PR; ela não é fonte nem parte do deploy.
+   das mesmas datas, da mais recente à mais antiga.
 2. Antes de lançar, verificar se `novidades` já pertence a um projeto em
    produção. Se houver conflito, escolher outra URL. Ligar a página ao rodapé
    compartilhado, reservar o slug na tabela de rotas e atualizar o
