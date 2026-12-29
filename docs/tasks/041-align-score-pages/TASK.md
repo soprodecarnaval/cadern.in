@@ -59,3 +59,16 @@ Um fluxo de trabalho, um branch (`feat/041-align-score-pages`) e um PR para
   `npm run build-storybook` e `git diff --check`.
 - Inspeção no navegador das duas páginas, em larguras estreita e larga, com
   foco visível.
+
+### Evidências locais
+
+- `VITE_USE_EMULATORS=true npm test -- --run`: 1.042 testes passaram.
+- As 405 histórias passaram no Chromium, com o executor do repositório dividido
+  em dois grupos.
+- Passaram `npm run lint`, `npx tsc --noEmit`, `npm run typecheck:storybook`,
+  `npm run build-storybook` e `git diff --check`.
+- No Chromium, as duas páginas ficaram sem rolagem horizontal a 390 px e a
+  1.200 px; foco visível em **Editar metadados**.
+- As histórias usam uma lista simulada de solicitações de revisão. A página
+  ainda não foi testada com os emuladores do Firebase, nem com o envio pelo
+  navegador ativado.

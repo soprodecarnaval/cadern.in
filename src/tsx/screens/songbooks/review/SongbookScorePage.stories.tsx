@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { expect, fn, userEvent, within } from "@storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "@storybook/test";
 import { Timestamp } from "firebase/firestore";
+import type { ComponentProps } from "react";
+import type { ScoreReviewRequests } from "../../../components/review/ScoreReviewRequests";
 import { ReviewCommentsPanelView } from "../../../components/review/ReviewCommentsPanelView";
 import { SongbookScorePageView } from "./SongbookScorePageView";
 import {
@@ -16,9 +18,21 @@ import {
   user,
 } from "../../../../../.storybook/fixtures/screens";
 
+// The connected list reads Firestore; this shows what the page asks of it.
+function ReviewRequests({ projectId, revisionId, admin }: ComponentProps<typeof ScoreReviewRequests>) {
+  return (
+    <section className="mb-4" aria-label="Solicitações de revisão">
+      <h3 className="h5">Solicitações de revisão</h3>
+      <p>{projectId} · {revisionId} · {admin ? "admin" : "membro"}</p>
+    </section>
+  );
+}
+
 const components = {
   ScoreDisplay: scoreComponents.ScoreDisplay,
   ReviewCommentsPanel: ReviewCommentsPanelView,
+  ScoreReviewRequests: ReviewRequests,
+  ScoreMetadataEditor: scoreComponents.ScoreMetadataEditor,
 };
 
 const meta = {
@@ -195,10 +209,71 @@ export const ForeignPrivateScore: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText("de outro projeto")).toBeVisible();
+    // Owning the songbook's project gives no say over another project's score.
+    await expect(canvas.queryByRole("button", { name: "Editar metadados" })).toBeNull();
+    await expect(canvas.queryByRole("region", { name: "Solicitações de revisão" })).toBeNull();
     await expect(canvas.queryByText(comment.body)).not.toBeInTheDocument();
     await expect(canvas.queryByPlaceholderText("Escreva um comentário sobre esta versão")).not.toBeInTheDocument();
     await expect((await canvas.findAllByRole("link", { name: /Versão #/ })).length).toBeGreaterThan(0);
     await expect(args.services.countComments).not.toHaveBeenCalled();
+  },
+};
+
+// A reviewer here who administers the score's own project.
+export const ForeignScoreAdmin: Story = {
+  args: {
+    role: "reviewer",
+    services: {
+      ...services,
+      getMemberRole: () => Promise.resolve("admin"),
+      getScore: () => Promise.resolve({ ...scoreDoc, projectId: "bloco-vizinho" }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("button", { name: "Editar metadados" })).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "Solicitações de revisão" }))
+      .toHaveTextContent("bloco-vizinho · revision-2 · admin");
+    await expect(canvas.queryByRole("link", { name: "Enviar nova versão" })).toBeNull();
+  },
+};
+
+export const Editor: Story = {
+  args: { role: "editor" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole("region", { name: "Solicitações de revisão" }))
+      .toHaveTextContent("bloco-exemplo · revision-2 · membro");
+    await expect(canvas.queryByRole("button", { name: "Editar metadados" })).toBeNull();
+  },
+};
+
+export const EditMetadata: Story = {
+  args: {
+    role: "admin",
+    services: {
+      ...services,
+      getComments: fn(services.getComments),
+      getScore: () => Promise.resolve({ ...scoreDoc, metadataOverride: { arranger: "Arranjador corrigido" } }),
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/Arranjador corrigido/)).toBeVisible();
+    await expect(await canvas.findByText(comment.body)).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Editar metadados" }));
+    const dialog = await within(document.body).findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByText(/vale para a partitura em todo o site/)).toBeVisible());
+    const title = within(dialog).getByRole("textbox", { name: "Título" });
+    await userEvent.clear(title);
+    await userEvent.type(title, "Título corrigido");
+    await userEvent.clear(within(dialog).getByRole("textbox", { name: "Arranjador" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await expect(await canvas.findByRole("heading", { name: "Título corrigido", level: 2 })).toBeVisible();
+    // Restoring the file's empty arranger clears the old correction.
+    await expect(canvas.queryByText(/Arranjador corrigido/)).toBeNull();
+    await expect(args.services.getComments).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(within(document.body).queryByRole("dialog")).toBeNull());
   },
 };
 
