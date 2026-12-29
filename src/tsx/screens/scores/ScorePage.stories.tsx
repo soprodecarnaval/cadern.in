@@ -27,7 +27,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof ScorePageView>;
 
-export const Review: Story = {};
+export const Review: Story = {
+  play: async ({ canvasElement }) => {
+    const history = await within(canvasElement).findByRole("region", { name: "Histórico de versões" });
+    const [latest] = await within(history).findAllByRole("link");
+    await expect(latest).toHaveTextContent("Mais recente");
+  },
+};
 export const Public: Story = {
   args: { currentUser: null },
   play: async ({ canvasElement }) => {

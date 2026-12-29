@@ -119,7 +119,7 @@ export function ScoreRevisionListView({
               </Badge>
             )}
             {rev.kind === "reformat" && <Badge>reformatação</Badge>}
-            {rev.id === latestRevisionId && <Badge>{pinnedRevisionId ? "Mais recente" : "atual"}</Badge>}
+            {rev.id === latestRevisionId && <Badge>Mais recente</Badge>}
             {rev.id === pinnedRevisionId && <Badge variant="accent">Fixada neste caderninho</Badge>}
           </span>
         </List.Item>

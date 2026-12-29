@@ -1,6 +1,6 @@
 import { Page } from "../../atoms/Page";
 import { Button } from "../../atoms/Button";
-import { useEffect, useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Col, Row, Spinner } from "react-bootstrap";
 import { Badge } from "../../atoms/Badge";
 
@@ -14,12 +14,12 @@ import { canDeleteScore, canEditScoreMetadata, canPublishScore, isEditor, isRevi
 import { FEATURE_FLAG_BROWSER_UPLOAD } from "../../../featureFlags";
 import { buildExportDeepLink } from "../../../../types/exportDeepLink";
 import { Link as ButtonLink } from "../../atoms/Link";
+import { ScorePageHeader } from "../../components/scores/detail/ScorePageHeader";
 import { ProjectBreadcrumb } from "../../components/navigation/ProjectBreadcrumb";
 import { EditCopyButton, type EditCopyButtonServices } from "../../components/scores/EditCopyButton";
 import { uploadPath } from "../../../lib/uploadPath";
 import { projectPath } from "../../../lib/routes";
 import { useMemberRoleValue } from "../../../lib/useMemberRoleValue";
-import { downloadAs, scoreDownloadName } from "../../../lib/scoreDownload";
 
 import type { ScorePin } from "../../components/scores/detail/ScoreDisplay";
 import { useDocumentTitle } from "../../components/navigation/useDocumentTitle";
@@ -192,12 +192,6 @@ export function ScorePageView({
     scoreId: score.scoreId,
     expectedScoreRevisionId: score.latestRevisionId,
   };
-  const msczName = scoreDownloadName(score, "mscz");
-  const musicXmlName = scoreDownloadName(score, "musicxml");
-  const saveAs = (event: MouseEvent, url: string, filename: string) => {
-    event.preventDefault();
-    void downloadAs(url, filename);
-  };
   return (
     <Page className="mt-4">
       {collabEnabled && (
@@ -207,18 +201,17 @@ export function ScorePageView({
           score={{ id: score.scoreId, title: score.title }}
         />
       )}
-      <div className="d-flex align-items-baseline gap-2 mb-1">
-        <h2 className="mb-0">{score.title}</h2>
-        <span className="text-muted">versão #{score.revisionNumber}</span>
-        {collabEnabled && score.revisionId === score.publishedRevisionId && (
+      <ScorePageHeader
+        title={score.title}
+        revisionNumber={score.revisionNumber}
+        badges={collabEnabled && score.revisionId === score.publishedRevisionId && (
           <Badge variant="accent">publicada</Badge>
         )}
-      </div>
-      {!collabEnabled && (
-        <p className="mb-2"><Link to={projectPath(score.projectId)}>{score.projectTitle}</Link></p>
-      )}
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <div className="d-flex flex-wrap gap-2">
+        context={!collabEnabled && (
+          <Link to={projectPath(score.projectId)}>{score.projectTitle}</Link>
+        )}
+        files={score}
+        actions={<>
           {FEATURE_FLAG_BROWSER_UPLOAD && canUpload && (
             <>
               <ButtonLink to={uploadPath(sendContext)} size="sm" variant="primary">
@@ -267,19 +260,9 @@ export function ScorePageView({
               Editar metadados
             </Button>
           )}
-        </div>
-        <div className="d-flex flex-wrap gap-2">
-          <a className="btn btn-outline-secondary ds-button btn-sm" href={score.msczUrl}
-            download={msczName} onClick={(event) => saveAs(event, score.msczUrl, msczName)}>
-            Baixar .mscz
-          </a>
-          {score.musicXmlUrl && (
-            <a className="btn btn-outline-secondary ds-button btn-sm" href={score.musicXmlUrl}
-              download={musicXmlName} onClick={(event) => saveAs(event, score.musicXmlUrl!, musicXmlName)}>
-              Baixar MusicXML
-            </a>
-          )}
-          {role !== "loading" && canDeleteScore(role) && (
+        </>}
+        destructiveAction={
+          role !== "loading" && canDeleteScore(role) && (
             <Button
               variant="danger-secondary"
               size="sm"
@@ -288,9 +271,9 @@ export function ScorePageView({
             >
               Excluir partitura
             </Button>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
       {publishNote && (
         <p className="text-muted small mb-3" role="status">{publishNote}</p>
       )}
@@ -352,8 +335,8 @@ export function ScorePageView({
         )}
       </Row>
       {collabEnabled && (
-        <section className="mt-4">
-          <h5>Versões</h5>
+        <section className="mt-4 pt-3 border-top" aria-labelledby="score-history">
+          <h3 id="score-history" className="h5">Histórico de versões</h3>
           <components.ScoreRevisionList
             scoreId={score.scoreId}
             projectId={score.projectId}
