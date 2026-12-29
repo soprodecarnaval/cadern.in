@@ -44,6 +44,7 @@ export function ScoreMetadataEditorView({
   scoreId,
   uploaded,
   current,
+  notice,
   onHide,
   onSaved,
 }: {
@@ -53,6 +54,8 @@ export function ScoreMetadataEditorView({
   scoreId: string;
   uploaded: ScoreMetadata;
   current: ScoreMetadata;
+  /** What the correction affects, where the page doesn't make it clear. */
+  notice?: string;
   onHide: () => void;
   onSaved: (override: Partial<ScoreMetadata>) => void;
 }) {
@@ -97,6 +100,7 @@ export function ScoreMetadataEditorView({
         <Modal.Title>Editar metadados</Modal.Title>
       </Modal.Header>
       <Modal.Body>
+        {notice && <p>{notice}</p>}
         {FIELDS.map((field) => {
           const fromUpload = toInput(uploaded, field);
           const edited = values[field].trim() !== fromUpload;
